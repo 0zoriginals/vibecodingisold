@@ -1,9 +1,9 @@
 ---
 role: Database Architect
 status: validated-by-brain
-items_total: 39
-mandatory_count: 30
-conditional_count: 6
+items_total: 43
+mandatory_count: 33
+conditional_count: 7
 flag_and_defer_count: 3
 last_updated: 2026-05-02
 worker_model: claude-opus-4-7-1m
@@ -2030,6 +2030,350 @@ Weeks of cultural change. The cost of NOT adopting it is paid every time a deplo
 
 <!-- ITEM-30 COMPLETE -->
 
+### Item 31 — Per-Statement `lock_timeout` and Migration-Tool Lock Discipline
+
+**Category:** Mandatory
+**Triggers when:** always
+
+**1. What exactly:**
+Item 13 sets baseline session timeouts; this item enforces the **migration-specific** discipline that Item 13 cannot encode. Two layers:
+
+(a) **Connection-pool URL** carries `statement_timeout` as defense-in-depth so a forgotten `ALTER ROLE` doesn't silently leave the cluster wide-open. Postgres accepts startup options via the URL's `options` parameter:
+```
+postgres://app:***@host:5432/app?options=-c%20statement_timeout%3D30000%20-c%20lock_timeout%3D5000%20-c%20idle_in_transaction_session_timeout%3D60000
+```
+
+(b) **Migration role** uses an aggressive `lock_timeout` (2s) so a schema change either acquires its lock immediately or aborts cleanly without parking behind a long-running query and queuing every subsequent writer behind itself. The Postgres lock queue is FIFO: once a DDL statement is waiting on `ACCESS EXCLUSIVE`, every later transaction that touches the same table (including SELECTs) queues behind it. A 30s `statement_timeout` does not save you — the wait happens before the statement starts executing. Set `lock_timeout = '2s'` on the migration role, and write migrations as retry loops:
+```sql
+SET lock_timeout = '2s';
+DO $$
+DECLARE attempts int := 0;
+BEGIN
+  LOOP
+    BEGIN
+      ALTER TABLE orders ADD COLUMN shipped_at timestamptz;
+      EXIT;
+    EXCEPTION WHEN lock_not_available THEN
+      attempts := attempts + 1;
+      IF attempts > 10 THEN RAISE; END IF;
+      PERFORM pg_sleep(0.5 + random());
+    END;
+  END LOOP;
+END $$;
+```
+
+**2. Why mandatory (failure mode):**
+The canonical postmortem pattern: a `ALTER TABLE ... ADD COLUMN ... NOT NULL` (or any DDL needing `ACCESS EXCLUSIVE`) parks behind a long-running analytics query, then *every subsequent writer in the application* queues behind the DDL. The DB looks up but is locked-out for 20 minutes; the deploy timeline shows "schema migration locked the table for 20 minutes" while the on-call team scrambles. Stripe's "Online migrations at scale" and the broader gh-ost / pg-osc literature exist precisely because this pattern is endemic. AWS Builders Library "Avoiding insurmountable queue backlogs" describes the same dynamic in the lock queue context: a slow operation upstream creates a backlog faster than the system can drain it.
+
+The defense-in-depth `options=` URL parameter exists because a managed-Postgres failover, a `pg_dumpall && pg_restore`, or a dev who creates a new role for a side-project can quietly produce a role *without* the `ALTER ROLE` defaults — the connection-pool URL is the only place every connecting process sees the timeout regardless of role state.
+
+**3. Minimum implementation:**
+```typescript
+// db/pool.ts — defense-in-depth, applies to every connection regardless of role state
+import { Pool } from 'pg';
+
+export const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  // The URL itself includes ?options=-c%20statement_timeout%3D30000... so even a
+  // role with no per-role defaults still gets bounded behavior.
+  // Belt-and-braces: also set on the client after connect for libraries that
+  // don't preserve the options param (some pgbouncer modes drop startup params):
+  application_name: 'app-web',
+});
+
+pool.on('connect', async (client) => {
+  await client.query(`
+    SET statement_timeout = '30s';
+    SET lock_timeout = '5s';
+    SET idle_in_transaction_session_timeout = '60s';
+  `);
+});
+```
+
+```sql
+-- Migration role (run by the migration tool only):
+ALTER ROLE migration_user SET lock_timeout = '2s';
+ALTER ROLE migration_user SET statement_timeout = '0';   -- DDL itself uncapped
+ALTER ROLE migration_user SET idle_in_transaction_session_timeout = '0';
+```
+
+**4. Failure modes of the minimum implementation:**
+PgBouncer **transaction mode** drops startup parameters (`options=...`) — the URL-level guard then quietly does nothing. Fix: keep the `pool.on('connect', ...)` `SET` (PgBouncer transaction mode preserves session-state changes only within a transaction; for `SET`, use `SET LOCAL` inside each transaction, or run PgBouncer in **session mode** for the writer pool). Some managed services (e.g., Supabase pooler) override these — verify with the validation method below. The migration-loop pattern with `pg_sleep(random())` is per-statement; for migrations spanning many tables, wrap the whole migration in the same retry envelope or move to gh-ost / pg-osc style external rewrites for very large tables.
+
+**5. Validation method:**
+```sql
+-- From an app connection (not migration role):
+SHOW statement_timeout;     -- 30s
+SHOW lock_timeout;          -- 5s
+SHOW idle_in_transaction_session_timeout;  -- 60s
+
+-- From the migration role:
+SHOW lock_timeout;          -- 2s
+```
+Probe lock-queue protection: open transaction A holding a `SELECT ... FOR UPDATE` on `orders`; in transaction B (migration role) run `ALTER TABLE orders ...`; B must error with `ERROR: canceling statement due to lock timeout` within ~2s, not block indefinitely. Watch `pg_locks` during a real deploy: no DDL waits longer than `lock_timeout` should be observable.
+
+**6. Why AI tools systematically miss this:**
+Implicit-assumption gap. LLM-generated migration files (every Drizzle / Prisma / Knex / Alembic example in tutorials) are bare `ALTER TABLE` statements with no timeout policy, no retry loop, no acknowledgment of the lock queue. Default Postgres lock-wait is unbounded, so the migration "works" in dev (single connection, no contention) and detonates in production. The defense-in-depth URL `options=` parameter is a Postgres-specific feature most LLMs only surface when explicitly asked about connection-string options.
+
+**7. Sources (≥2 Tier-1 primary):**
+- PostgreSQL Documentation: Client Connection Defaults — Statement Behavior (`statement_timeout`, `lock_timeout`, `idle_in_transaction_session_timeout`) — https://www.postgresql.org/docs/current/runtime-config-client.html — Tier 1
+- PostgreSQL Documentation: Explicit Locking (`ACCESS EXCLUSIVE`, lock queue semantics) — https://www.postgresql.org/docs/current/explicit-locking.html — Tier 1
+- Stripe Engineering: "Online migrations at scale" — https://stripe.com/blog/online-migrations — Tier 1
+- AWS Builders Library: "Avoiding insurmountable queue backlogs" — https://aws.amazon.com/builders-library/avoiding-insurmountable-queue-backlogs/ — Tier 1
+
+**8. Cross-references:**
+- See also: Item 5 (Forward-only migrations — the same migrations referenced here)
+- See also: Item 6 (Zero-downtime ALTER replacements)
+- See also: Item 13 (Session-level timeout policy this builds on)
+- See also: devops.md (Migration-tool runner config)
+
+**9. Estimated time to retrofit (if added later instead of Day 1):**
+Hours to add the `pool.on('connect')` SETs and the URL options. The migration-tool lock_timeout retry pattern is a few hours of plumbing; weeks of trust before the team stops disabling it under pressure. Before retrofit, every deploy carries an unbounded blast radius for any hot table.
+
+<!-- ITEM-31 COMPLETE -->
+
+### Item 32 — Transaction-ID Wraparound Monitoring and Pre-Emptive Vacuum-Freeze
+
+**Category:** Mandatory
+**Triggers when:** always
+
+**1. What exactly:**
+Postgres assigns each transaction a 32-bit transaction ID (XID); the space is circular and rows whose XID becomes "more than 2 billion in the past" are unreadable. Autovacuum runs `VACUUM FREEZE` to mark old rows as "frozen" (visible to all future XIDs) and advance `datfrozenxid`. If autovacuum cannot keep up — high-write tables, long-running transactions blocking xmin advancement, undersized `autovacuum_freeze_max_age`, replication slot lag — the cluster will refuse new writes when the safety margin runs out. Two-tier monitoring is mandatory:
+
+(a) **Cluster-level Prometheus alert** on `pg_database.datfrozenxid` age relative to `autovacuum_freeze_max_age` (default 200M XIDs) and the absolute 2B ceiling. Alert at 75% of 2B (1.5B) WARN, 90% (1.8B) PAGE.
+
+(b) **Per-table alert** when `age(relfrozenxid)` exceeds 500M XIDs or `pg_class.relfrozenxid` lags > 2× `autovacuum_freeze_max_age`. This catches the "one hot table autovacuum can't finish" pattern before it becomes cluster-wide.
+
+For the highest-write tables, schedule a manual `VACUUM (FREEZE, VERBOSE)` during a maintenance window before autovacuum's emergency anti-wraparound vacuum kicks in (which is non-cancellable and competes with user queries for I/O).
+
+**2. Why mandatory (failure mode):**
+Sentry's well-documented 2015 wraparound near-miss is the canonical case: a multi-day autovacuum stuck on a giant table, the team discovering it via `age(datfrozenxid)` crossing 2B and the cluster shutting down to "prevent assertion failures and possible data loss." Mailchimp's 2019 outage involved related autovacuum / wraparound dynamics. The Postgres docs are explicit: when `vacuum_freeze_max_age` is exceeded, "an autovacuum is forced for that table, and once it finishes it goes back into normal mode" — but that forced vacuum can take hours-to-days on a TB-scale table while user queries fight for I/O. Recovery in the worst case is single-user mode (`postgres --single`) — multi-hour outage with zero writes accepted.
+
+This is exotic enough that no popular Postgres tutorial covers it, yet inevitable on any high-write cluster running for 12+ months. The alert is the difference between a Tuesday-afternoon scheduled maintenance and a 3am all-hands incident.
+
+**3. Minimum implementation:**
+```sql
+-- Cluster-level wraparound query (export to Prometheus via postgres_exporter):
+SELECT
+  datname,
+  age(datfrozenxid) AS xid_age,
+  current_setting('autovacuum_freeze_max_age')::bigint AS freeze_max_age,
+  2000000000 - age(datfrozenxid) AS xids_until_shutdown
+FROM pg_database
+ORDER BY age(datfrozenxid) DESC;
+
+-- Per-table:
+SELECT
+  c.relname,
+  age(c.relfrozenxid) AS table_xid_age,
+  pg_size_pretty(pg_total_relation_size(c.oid)) AS size,
+  s.last_autovacuum
+FROM pg_class c
+JOIN pg_stat_user_tables s ON s.relid = c.oid
+WHERE c.relkind IN ('r','m','t')
+ORDER BY age(c.relfrozenxid) DESC LIMIT 20;
+
+-- Pre-emptive freeze on a hot table during a maintenance window:
+VACUUM (FREEZE, VERBOSE, PARALLEL 4) high_write_table;
+```
+
+```yaml
+# Prometheus alert rules (using postgres_exporter):
+- alert: PostgresXIDWraparoundWarning
+  expr: pg_database_xid_age > 1500000000
+  for: 10m
+  labels: { severity: warning }
+  annotations:
+    summary: "{{ $labels.datname }} XID age {{ $value }}, 75% of wraparound limit"
+- alert: PostgresXIDWraparoundCritical
+  expr: pg_database_xid_age > 1800000000
+  for: 5m
+  labels: { severity: critical, page: "true" }
+- alert: PostgresPerTableXIDAge
+  expr: pg_stat_user_tables_xid_age > 500000000
+  for: 30m
+  labels: { severity: warning }
+```
+
+For high-write tables, also tune autovacuum freeze parameters per-table (cross-ref Item C5):
+```sql
+ALTER TABLE events SET (
+  autovacuum_freeze_max_age = 100000000,        -- freeze earlier than default 200M
+  autovacuum_freeze_min_age = 0,                -- freeze immediately on vacuum
+  autovacuum_multixact_freeze_max_age = 100000000
+);
+```
+
+**4. Failure modes of the minimum implementation:**
+The cluster-level alert fires when `datfrozenxid` lags, but the *cause* is usually one specific table or a long-running transaction holding back xmin (cross-ref Item 13). Always pair with `SELECT pid, age(backend_xmin), query FROM pg_stat_activity ORDER BY age(backend_xmin) DESC NULLS LAST LIMIT 5;` runbook step. Replication slots also block xmin advancement — `SELECT slot_name, age(xmin) FROM pg_replication_slots;` is the third query in the runbook. Multixact-ID wraparound is a separate but related risk (foreign keys + row locks consume mxids); monitor `pg_database.datminmxid` similarly. Postgres-on-32-bit-XIDs is the topology assumed here; even with future 64-bit XID work, the mandatory pattern (alert on age relative to freeze_max_age) does not change.
+
+**5. Validation method:**
+Run the cluster-level query weekly; `xid_age` should grow steadily and reset (drop) when autovacuum freezes the database. If `xid_age` only grows and never resets over a month, autovacuum is not keeping up — investigate.
+Test the alert pipeline end-to-end at least once: temporarily lower the alert threshold (e.g., to current age × 0.95), verify Prometheus fires and pages the on-call. Roll back the threshold.
+On a staging cluster you control, advance XIDs aggressively (`SELECT txid_current()` in a loop or use `pg_burn_xlog`-style tools) to verify the runbook actually recovers the cluster.
+
+**6. Why AI tools systematically miss this:**
+Training-data underrepresentation. Wraparound is exotic enough that mainstream Postgres tutorials skip it; postmortems (Sentry, Mailchimp, smaller orgs) live on engineering blogs and Hacker News threads, not in the doc paths LLMs frequent. LLMs will describe `VACUUM FREEZE` if directly asked but will *never* propose a Prometheus alert with the specific 2B ceiling unprompted. The runbook (xmin holders, replication slot age, multixact age) is operational knowledge that lives in DBA experience, not code patterns.
+
+**7. Sources (≥2 Tier-1 primary):**
+- PostgreSQL Documentation: Routine Vacuuming — "Preventing Transaction ID Wraparound Failures" — https://www.postgresql.org/docs/current/routine-vacuuming.html — Tier 1
+- PostgreSQL Documentation: Multixacts and Wraparound — https://www.postgresql.org/docs/current/routine-vacuuming.html#VACUUM-FOR-MULTIXACT-WRAPAROUND — Tier 1
+- Site Reliability Engineering Book, Ch. 4 (Service Level Objectives — slow degradation classes) — Tier 1
+- AWS Builders Library: "Implementing health checks" (the principle: monitor what only fails after long latency) — https://aws.amazon.com/builders-library/implementing-health-checks/ — Tier 1
+
+**8. Cross-references:**
+- See also: Item 13 (Long-running transactions hold back xmin and are the most common cause)
+- See also: Item C5 (Per-table autovacuum tuning, including freeze parameters)
+- See also: sre.md (Alert delivery and on-call rotation for the wraparound page)
+
+**9. Estimated time to retrofit (if added later instead of Day 1):**
+Hours to add the queries and Prometheus alerts. The harder retrofit is the *first* emergency vacuum on a TB-scale table you've ignored for 18 months — that operation can take days and degrade query performance throughout. Day-1 monitoring + per-table freeze tuning is cheap; a single wraparound incident is a multi-quarter PR problem.
+
+<!-- ITEM-32 COMPLETE -->
+
+### Item 33 — Backup Encryption-Key Custody Separation (Cross-Account / Cross-KMS)
+
+**Category:** Mandatory
+**Triggers when:** always
+
+**1. What exactly:**
+The backup encryption key MUST live in a different cloud account (or different KMS key + different IAM principal at minimum) from the production database account. Concretely:
+
+- **Production DB account** (e.g., `acme-prod`) runs the database, has IAM roles `db-app`, `db-admin`.
+- **Backup account** (e.g., `acme-backups`) owns the S3 bucket / Azure Storage container / GCS bucket holding backups, owns the KMS CMK that encrypts them, and the production account is granted `kms:Encrypt` (write only) — NOT `kms:Decrypt` and NOT `s3:DeleteObject` on the backup bucket.
+- **Restore account** (e.g., `acme-restore`) is the only principal with `kms:Decrypt` and read access to the backup bucket. The restore account is used by drill jobs (cross-ref Item 21, Item 22) and break-glass restores only.
+- S3 bucket policy includes `aws:MultiFactorAuthAge` requirement for `DeleteObject` and Object Lock (Compliance mode) on backup objects with retention ≥ longest RPO window.
+
+A compromise of `acme-prod` (stolen credential, supply-chain attack on the app, insider with admin rights) can encrypt or destroy the production database, but cannot encrypt-or-delete the backups, because the credentials it possesses do not have those permissions on the `acme-backups` resources.
+
+**2. Why mandatory (failure mode):**
+**CodeSpaces (June 2014):** an attacker compromised the company's AWS root-equivalent credentials, deleted all production resources *and* all backups (which lived in the same account), and the company shut down within 12 hours. **GitLab (January 2017):** five backup mechanisms in place, four were silently broken, the only working one was 6 hours stale — the cross-account principle was not the immediate cause but the postmortem explicitly calls out "backups in a separate isolation domain" as a lesson. **Code Spaces and Verkada-class incidents** demonstrate that in 2024-2026 ransomware actors specifically target backup storage as their first move; if the same credential reaches both, the ransom demand is unavoidable.
+
+NIST SP 800-209 ("Security Guidelines for Storage Infrastructure") explicitly recommends that backup encryption keys be managed in a different administrative domain from the production storage. AWS Builders Library "Reliability and constant work" frames this as defense-in-depth; the AWS docs on cross-account KMS access are the operational primitive.
+
+**3. Minimum implementation:**
+```hcl
+# Terraform sketch — three accounts, cross-account KMS + S3 with Object Lock
+
+# In acme-backups account:
+resource "aws_kms_key" "backup_key" {
+  description             = "DB backup encryption — cross-account"
+  deletion_window_in_days = 30
+  policy = jsonencode({
+    Statement = [
+      { # backup account admins manage the key
+        Sid = "AdminMgmt"
+        Effect = "Allow"
+        Principal = { AWS = "arn:aws:iam::${var.backup_account_id}:role/kms-admin" }
+        Action = "kms:*"
+        Resource = "*"
+      },
+      { # prod account can ONLY encrypt (push backups), never decrypt
+        Sid = "ProdEncryptOnly"
+        Effect = "Allow"
+        Principal = { AWS = "arn:aws:iam::${var.prod_account_id}:role/db-backup-writer" }
+        Action = ["kms:Encrypt", "kms:GenerateDataKey"]
+        Resource = "*"
+      },
+      { # restore account is the only principal that can decrypt
+        Sid = "RestoreDecrypt"
+        Effect = "Allow"
+        Principal = { AWS = "arn:aws:iam::${var.restore_account_id}:role/restore-runner" }
+        Action = ["kms:Decrypt"]
+        Resource = "*"
+      },
+    ]
+  })
+}
+
+resource "aws_s3_bucket" "backups" {
+  bucket = "acme-db-backups"
+  object_lock_enabled = true
+}
+
+resource "aws_s3_bucket_object_lock_configuration" "backups" {
+  bucket = aws_s3_bucket.backups.id
+  rule {
+    default_retention {
+      mode = "COMPLIANCE"   # not GOVERNANCE — even root cannot delete during retention
+      days = 35              # longer than your longest scheduled retention
+    }
+  }
+}
+
+resource "aws_s3_bucket_policy" "no_delete_from_prod" {
+  bucket = aws_s3_bucket.backups.id
+  policy = jsonencode({
+    Statement = [{
+      Effect = "Deny"
+      Principal = { AWS = "arn:aws:iam::${var.prod_account_id}:root" }
+      Action = ["s3:DeleteObject", "s3:DeleteObjectVersion", "s3:PutBucketPolicy"]
+      Resource = ["${aws_s3_bucket.backups.arn}", "${aws_s3_bucket.backups.arn}/*"]
+    }]
+  })
+}
+```
+
+```bash
+# Backup write path runs in the prod account, assumes a role with Encrypt-only
+aws s3 cp /backups/$(date -u +%Y%m%dT%H%M%S).dump.gpg \
+  s3://acme-db-backups/$(date -u +%Y/%m/%d)/ \
+  --sse aws:kms --sse-kms-key-id "${BACKUP_KMS_KEY_ARN}"
+
+# Quarterly restore drill runs in the restore account (cross-ref Item 21, Item 22)
+aws s3 cp s3://acme-db-backups/2026/05/02/latest.dump.gpg /tmp/ \
+  --profile restore-account
+```
+
+Equivalent in Azure: separate subscription with separate Key Vault, RBAC denies the production subscription's managed identity any `keys/decrypt` action; storage account in the backup subscription has Immutable Blob Storage with legal hold.
+
+Equivalent in GCP: separate project, Cloud KMS with IAM where the production project's service account has only `cloudkms.cryptoKeyEncrypter`; GCS bucket with Bucket Lock retention policy.
+
+**4. Failure modes of the minimum implementation:**
+A common mistake: putting the cross-account role's STS credentials *into* the production database server's environment, defeating the separation (a single compromise reaches both). The role must be assumed by a separate principal (CI runner in the backup account, or the restore-runner in the restore account). Object Lock COMPLIANCE mode is genuinely irreversible — set the retention shorter than legal-hold needs (say 35 days) and rotate, rather than 7 years and discover Day 1 you can't even delete test backups. KMS key deletion has a 7-30 day waiting period; an attacker with admin rights *could* schedule key deletion if they reach the backup account — mitigate by requiring MFA + manual approval (AWS Organizations SCP) for `kms:ScheduleKeyDeletion`. Cross-region replication of the backup bucket adds geo-redundancy but introduces a second policy surface — replicate to a third account if region-pair sovereignty matters.
+
+**5. Validation method:**
+**Negative test (most important):**
+```bash
+# From a fully-privileged role IN the prod account, attempt to decrypt:
+aws kms decrypt --ciphertext-blob fileb://test.enc \
+  --key-id "${BACKUP_KMS_KEY_ARN}" --profile prod-admin
+# Must fail: AccessDeniedException
+
+# Attempt to delete a backup object:
+aws s3 rm s3://acme-db-backups/2026/05/02/test.dump --profile prod-admin
+# Must fail: AccessDenied (Object Lock + bucket policy)
+```
+**Positive test:**
+```bash
+# From restore account, decrypt and restore:
+aws s3 cp s3://acme-db-backups/2026/05/02/latest.dump /tmp/ --profile restore-account
+gpg --decrypt /tmp/latest.dump > /tmp/latest.sql   # must succeed
+pg_restore -d drill_target /tmp/latest.sql
+```
+Run the negative test quarterly; treat any success as a SEV-1 (the separation is broken).
+
+**6. Why AI tools systematically miss this:**
+Stack-default mismatch. Every "set up RDS backups" / "back up Postgres to S3" tutorial scaffolds the bucket and the KMS key in the same account as the database, because that is the simplest example to get working. The cross-account model is documented in AWS Well-Architected and NIST guidance, but is multi-resource Terraform, requires understanding of trust policies, and looks like over-engineering to an LLM optimizing for "smallest working snippet." Path-of-least-resistance bias: the LLM produces a plausible single-account backup pipeline, the user accepts it, and the architecture has a single-account ransomware kill-switch baked in from Day 1.
+
+**7. Sources (≥2 Tier-1 primary):**
+- AWS Builders Library: "Reliability, and constant work" — https://aws.amazon.com/builders-library/reliability-and-constant-work/ — Tier 1
+- AWS Documentation: Cross-account access in AWS KMS (canonical operational primitive) — https://docs.aws.amazon.com/kms/latest/developerguide/key-policy-modifying-external-accounts.html — Tier 1
+- NIST SP 800-209 "Security Guidelines for Storage Infrastructure" — https://csrc.nist.gov/publications/detail/sp/800-209/final — Tier 1
+- GitLab Postmortem of Database Outage of January 31 — https://about.gitlab.com/blog/2017/02/10/postmortem-of-database-outage-of-january-31/ — Tier 1
+
+**8. Cross-references:**
+- See also: Item 21 (Backup strategy — this is the key-custody half)
+- See also: Item 22 (PITR — same custody model applies to WAL archive)
+- See also: security.md (KMS key rotation policy)
+- See also: devops.md (Three-account / multi-subscription IaC topology)
+- See also: sre.md (Quarterly drill cadence — cross-ref break-glass procedure)
+
+**9. Estimated time to retrofit (if added later instead of Day 1):**
+Days to set up the second/third account, write the Terraform, and migrate the backup destination. Weeks to validate end-to-end (drill cycle). The harder retrofit is *if you have already had an incident* and need to prove to auditors that the new separation is now real — that's months of process and documentation. Day-1 cost: a few hours of architecture diagram and one extra Terraform module.
+
+<!-- ITEM-33 COMPLETE -->
+
 ### Item C1 — Schema-per-Tenant or DB-per-Tenant for Hard Isolation
 
 **Category:** Conditional
@@ -2377,6 +2721,135 @@ Training-data underrepresentation. pg_partman is a specific operational extensio
 Hours to install and configure; days to validate against production load.
 
 <!-- ITEM-C6 COMPLETE -->
+
+### Item C7 — Break-Glass Database Access Procedure
+
+**Category:** Conditional
+**Triggers when:** Production database access has been restricted to a small operations group (the right state per least-privilege) AND incident response may legitimately require ad-hoc query access (every SaaS past first paying customers); OR a SOC 2 / ISO 27001 / HIPAA control requires an auditable elevated-access path.
+
+**1. What exactly:**
+A documented, audited, time-limited path for an on-call engineer to obtain read or read-write access to the production database during an incident, when their everyday role does not include that access. Components:
+
+(a) **Standing access** to prod DB is restricted to a tiny role group (e.g., `db-on-call`); developers' day-to-day roles cannot connect.
+
+(b) **Break-glass role** (e.g., `db-breakglass-readonly`, `db-breakglass-readwrite`) exists but is not bound to any user. Activation requires a workflow: AWS IAM Identity Center (SSO) Privileged Identity Management with a 1-hour session, HashiCorp Vault break-glass with peer approval, or equivalent (Doppler, 1Password, AWS Verified Access). Approval is logged with ticket reference + reason.
+
+(c) **Time-limited credential** (1 hour default, configurable up to 4 hours with second-approver for read-write). Auto-revocation; no manual cleanup that gets forgotten.
+
+(d) **Every query logged** to an immutable audit log in a separate account (cross-ref Item 33's three-account topology) — `pgaudit` extension on the cluster + log shipping to the backup/audit account, where the production-account admins cannot edit or delete.
+
+(e) **Runbook** documents the procedure step-by-step (cross-ref `sre.md` runbook standard) so the on-call doesn't have to figure out the workflow at 3am.
+
+(f) **Quarterly drill** — simulate an incident, run break-glass end-to-end, verify it completes in < 10 minutes from page to first query. Drill failures are SEV-2.
+
+**2. Why mandatory once triggered (failure mode):**
+Two opposite anti-patterns dominate AI-generated IAM scaffolds, both lethal:
+
+(i) **Every developer has standing prod access** (LLM default for "give the team access to the database") — every laptop compromise, every ex-employee, every supply-chain attack on a dev machine becomes a prod breach. SOC 2 CC6.1, ISO 27001 A.8.2, NIST SP 800-53 AC-3 all explicitly require least-privilege; standing prod access fails the audit.
+
+(ii) **Nobody can access prod** (LLM default when asked to "lock down access") — looks great on the org chart, but the first SEV-1 at 3am has the on-call unable to query the failing database, a 2-hour escalation chain to find the one VP with credentials, and a 6-hour MTTR where 1-hour was achievable. Multiple post-incident reviews (Google SRE Workbook Ch. 9 on incident response is the canonical reference) document avoidable downtime caused by access friction.
+
+The break-glass procedure is the only resolution: zero standing access, but a fast, audited path to elevated access with a clock and a paper trail. It is a SOC 2 / ISO requirement (auditable emergency access procedures) and an SRE requirement (MTTR < SLA) simultaneously.
+
+**3. Minimum implementation:**
+```sql
+-- Postgres roles (run by db-admin, who is itself break-glass-only):
+CREATE ROLE db_breakglass_readonly NOLOGIN;
+GRANT pg_read_all_data TO db_breakglass_readonly;
+
+CREATE ROLE db_breakglass_readwrite NOLOGIN;
+GRANT pg_read_all_data, pg_write_all_data TO db_breakglass_readwrite;
+
+-- Audit logging — pgaudit extension (PostgreSQL.org External Project):
+CREATE EXTENSION pgaudit;
+ALTER SYSTEM SET pgaudit.log = 'role, ddl, write';
+ALTER SYSTEM SET pgaudit.log_catalog = on;
+ALTER SYSTEM SET pgaudit.log_parameter = on;
+SELECT pg_reload_conf();
+
+-- Per-role default that auto-cleans the session:
+ALTER ROLE db_breakglass_readonly SET statement_timeout = '5min';
+ALTER ROLE db_breakglass_readonly SET idle_session_timeout = '30min';
+```
+
+```hcl
+# AWS IAM Identity Center — break-glass permission set with PIM
+resource "aws_ssoadmin_permission_set" "db_breakglass" {
+  name                = "DBBreakGlassReadOnly"
+  instance_arn        = var.sso_instance_arn
+  session_duration    = "PT1H"      # 1-hour cap
+  description         = "Break-glass DB read access; requires approval"
+}
+
+# Approval workflow — AWS IAM Identity Center "request access" or external (e.g. Vault):
+resource "vault_approle_auth_backend_role" "breakglass_db" {
+  backend           = "approle"
+  role_name         = "breakglass-db"
+  token_ttl         = 3600
+  token_max_ttl     = 14400
+  token_policies    = ["breakglass-db"]
+}
+
+# Vault Sentinel policy: require 2nd-approver for read-write break-glass
+# (configured separately as Sentinel policy doc; not raw Terraform)
+```
+
+```yaml
+# Runbook excerpt (in repo at runbooks/db-breakglass.md, cross-ref sre.md):
+title: "Database break-glass access"
+trigger: "On-call needs to run ad-hoc queries against production database during incident"
+preconditions:
+  - PagerDuty incident is open (provides the audit reason)
+  - You are the primary or secondary on-call
+steps:
+  1: "Open https://sso.acme.com/breakglass → request DBBreakGlassReadOnly with incident ID"
+  2: "Wait for approver Slack DM (target: < 2 minutes; escalate to backup approver after 5)"
+  3: "Run: aws sso login --profile breakglass-db && psql $(aws-vault exec breakglass-db -- env | grep DB_URL)"
+  4: "Run queries. Every query is logged to acme-audit account."
+  5: "Session auto-expires after 1 hour. Do not extend without re-approval."
+post:
+  - Attach query log + business reason to the incident ticket within 24h
+sla: "< 10 minutes from page to first query"
+```
+
+**4. Failure modes of the minimum implementation:**
+The audit log is only meaningful if it lives in an account where the break-glass user *cannot* edit it (cross-ref Item 33's three-account topology). If `pgaudit` logs ship to S3 in the same prod account, a bad actor with break-glass-readwrite can theoretically tamper with logs — ship to the audit account, write-only. The "1 hour cap" is a session duration, not a query duration: a long-running DDL started at minute 59 will still complete; if that's a concern, set `statement_timeout` on the break-glass role too. Approval workflows that page the same on-call who is requesting the access (single-person escape valve) defeat the audit purpose; require a second human in the loop for read-write at minimum, and pre-define backup approvers for nights/weekends. Drill failures are common at first ("the SSO link is broken," "the approver is on vacation," "Vault times out"); the drills exist because of these failures.
+
+**5. Validation method:**
+**Negative test:** From a developer's normal IAM role, attempt to connect to the production DB:
+```bash
+psql "$PROD_DB_URL"   # must fail: role has no LOGIN, or no network path
+```
+**Positive test (quarterly drill):**
+```
+Time T+0: Page on-call (test page)
+Time T+X: On-call requests break-glass via runbook
+Time T+Y: Approver approves
+Time T+Z: On-call runs SELECT count(*) FROM users
+Record (Z - 0). Target: < 10 minutes.
+```
+**Audit trail test:** Run a sentinel query during the drill, verify it appears in the audit account's log within 5 minutes, verify the prod-account admin cannot delete it.
+
+**6. Why AI tools systematically miss this:**
+Implicit-assumption gap with two failure poles. LLM-generated IAM scaffolds are bimodal: either "give the team admin access to make iteration fast" (insecure) or "lock everything down with least privilege" (no incident path). The break-glass procedure is the third option that requires balancing two objectives — security control + incident-response speed — and the LLM optimizes for one or the other depending on which keyword the user emphasized. The runbook + drill cadence is a process artifact, not code, so it is omitted by default. The audit-log-in-a-separate-account requirement is operational infrastructure (cross-ref Item 33) that LLMs view as out-of-scope for a "give X access to Y" prompt.
+
+**7. Sources (≥2 Tier-1 primary):**
+- NIST SP 800-53 (Rev. 5), AC-3 (Access Enforcement), AC-2(11) (Account Management — Conditions for Use) — https://csrc.nist.gov/publications/detail/sp/800-53/rev-5/final — Tier 1
+- AWS Documentation: Temporary Security Credentials in IAM (the operational primitive for time-limited access) — https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_temp.html — Tier 1
+- The Site Reliability Workbook Ch. 9 (Incident Response — access during incidents) — Tier 1
+- AICPA Trust Services Criteria CC6.1 (Logical Access — restrict access yet provide auditable elevated-access paths) — https://www.aicpa-cima.com/resources/landing/system-and-organization-controls-soc-suite-of-services — Tier 1
+
+**8. Cross-references:**
+- See also: Item 13 (Break-glass session inherits / overrides timeouts)
+- See also: Item 33 (Audit log lives in the cross-account custody domain)
+- See also: security.md (Standing-access policy and SoD)
+- See also: sre.md (Runbook standard, on-call, incident-response drill cadence — break-glass drill is a specific instance)
+- See also: devops.md (SSO / Vault IaC)
+
+**9. Estimated time to retrofit (if added later instead of Day 1):**
+Days to wire SSO/Vault break-glass + pgaudit + audit-log shipping. Weeks of cultural change to get the team to actually use it (the path of least resistance is to keep using whichever standing credential survived). Months to satisfy a SOC 2 auditor that the procedure has been used as designed (drill records, ticket cross-references, no exceptions). Doing it Day 1 is a one-day setup; doing it post-audit-finding is a one-quarter remediation project.
+
+<!-- ITEM-C7 COMPLETE -->
 
 ### Item F1 — Multi-Master / Global Active-Active Replication
 

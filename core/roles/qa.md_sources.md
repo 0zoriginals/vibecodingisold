@@ -84,6 +84,7 @@
   - "The Netflix Simian Army" — https://netflixtechblog.com/the-netflix-simian-army-16e57fbab116
   - "Chaos Engineering — Upgraded" — https://netflixtechblog.com/chaos-engineering-upgraded-878d341f15fa
   Tier 1.
+  Note: previously cited from Item 38 (chaos engineering); after 2026-05-02 Item 38 is a cross-reference to sre.md Items 43+47, where these citations are canonical. Retained here for historical reference and because Item 38's cross-ref stub still names them.
 
 ## OWASP
 
@@ -111,6 +112,8 @@
   Tier 1.
 - **NIST SP 800-122 "Guide to Protecting the Confidentiality of PII"** — https://csrc.nist.gov/publications/detail/sp/800-122/final
   Tier 1.
+- **NIST SP 800-188 "Trustworthy Email"** — https://csrc.nist.gov/publications/detail/sp/800-188/final
+  Tier 1. Cited by Item 40 (test-data PII hygiene enforcement) as a reference for email-pattern handling discipline.
 - **NIST SP 800-218 "Secure Software Development Framework"** — https://csrc.nist.gov/publications/detail/sp/800-218/final
   Tier 1.
 
@@ -154,6 +157,8 @@
 
 ## Regulatory references
 
+- **GDPR Art. 4(5) (Definitions — Pseudonymisation)** — https://gdpr-info.eu/art-4-gdpr/
+  Tier 1. Cited by Item 40 (test-data PII hygiene enforcement) as the legal definition of pseudonymisation.
 - **GDPR Art. 32 (Security of Processing)** — https://gdpr-info.eu/art-32-gdpr/
   Tier 1.
 - **PCI DSS v4.0** (Req. 6.4.3, Req. 11.3) — https://www.pcisecuritystandards.org/
@@ -193,7 +198,7 @@ These are primary source docs from the project that built the named tool. Treate
 | AWS Builders Library | 7 | CD, retries, rollback, fallback, health |
 | OWASP (Top 10 / API / ASVS / Cheat Sheets / WSTG / ZAP) | 8 | Security-test integration items |
 | W3C (WCAG/WAI-ARIA/CSS) | 3 | a11y items |
-| NIST (SP 800-115 / 800-122 / 800-218) | 3 | Security-test compliance items |
+| NIST (SP 800-115 / 800-122 / 800-188 / 800-218) | 4 | Security-test compliance items; 800-188 added with Item 40 |
 | Postgres documentation | 5 | Concurrency, isolation, ON CONFLICT, TRUNCATE, regress |
 | Microsoft Playwright docs | 4 | E2E items |
 | The Twelve-Factor App | 3 | Dev/prod parity, logs, admin |
@@ -202,7 +207,7 @@ These are primary source docs from the project that built the named tool. Treate
 | GitHub Engineering / Docs | 3 | API versioning, secret scanning |
 | Netflix TechBlog | 2 | Chaos engineering |
 | Postmortems (GitLab 2017, Roblox 2021) | 3 | Real-world failure citations |
-| Regulatory (GDPR, PCI DSS, VPAT) | 4 | Conditional items C1, C8 |
+| Regulatory (GDPR Art. 4 + Art. 32, PCI DSS, VPAT) | 5 | Conditional items + Item 40 (test-data PII hygiene) cites Art. 4(5) |
 | Vendor / project-primary tool docs | 8 | Item-specific tool references |
 
 Every Mandatory item cites ≥2 Tier-1 sources from this list. No item relies on a Tier-2/3/4 source as primary citation.

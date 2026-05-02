@@ -17,9 +17,11 @@ generated: 2026-05-02
 | https://aws.amazon.com/builders-library/automating-safe-hands-off-deployments/ | 17, 39, 48 |
 | https://aws.amazon.com/builders-library/ensuring-rollback-safety-during-deployments/ | 15, 18 |
 | https://aws.amazon.com/builders-library/implementing-health-checks/ | 14 |
-| https://aws.amazon.com/builders-library/static-stability-using-availability-zones/ | 27, 38, 40 |
+| https://aws.amazon.com/builders-library/static-stability-using-availability-zones/ | 27, 38, 40, 52, 53 |
 | https://aws.amazon.com/builders-library/avoiding-insurmountable-queue-backlogs-in-distributed-systems/ | 33 |
 | https://aws.amazon.com/builders-library/workload-isolation-using-shuffle-sharding/ | 21, 35 |
+| https://aws.amazon.com/builders-library/reliability-and-constant-work/ | 50 |
+| https://aws.amazon.com/message/12721/ | 53 |
 
 ## AWS Documentation — Tier 1
 
@@ -53,14 +55,14 @@ generated: 2026-05-02
 | https://sre.google/workbook/alerting-on-slos/ (Workbook Ch. 5) | 13 |
 | https://sre.google/workbook/managing-load/ (Workbook Ch. 13) | 16 |
 | https://sre.google/workbook/configuration-specifics/ (Workbook Ch. 14) | 21, 33, 36, 41, 47 |
-| https://sre.google/workbook/incident-response/ (Workbook Ch. 9) | 25, 40 |
+| https://sre.google/workbook/incident-response/ (Workbook Ch. 9) | 25, 40, 53 |
 
 ## Twelve-Factor App — Tier 1
 
 | URL | Cited by item(s) |
 |---|---|
 | https://12factor.net/ | 21 |
-| https://12factor.net/config (§III) | 24, 33 |
+| https://12factor.net/config (§III) | 24, 33, 50 |
 | https://12factor.net/build-release-run (§V) | 9, 37 |
 | https://12factor.net/dev-prod-parity (§X) | 20, 42 |
 
@@ -104,6 +106,7 @@ generated: 2026-05-02
 | https://docs.github.com/en/code-security/dependabot | 31 |
 | https://docs.github.com/en/actions/automating-builds-and-tests | 23 |
 | https://docs.github.com/en/actions/deployment | 44 |
+| https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions#using-third-party-actions | 51 |
 
 ## Stripe Engineering — Tier 1
 
@@ -131,6 +134,7 @@ generated: 2026-05-02
 | URL | Cited by item(s) |
 |---|---|
 | https://docs.docker.com/build/cache/backends/ | 5 |
+| https://docs.docker.com/build/building/secrets/ | 50 |
 
 ## CIS Benchmarks — Tier 1
 
@@ -145,8 +149,8 @@ generated: 2026-05-02
 
 | URL | Cited by item(s) |
 |---|---|
-| https://csrc.nist.gov/pubs/sp/800/204/d/final (SP 800-204D Software Supply Chain) | 6, 10, 11, 31, 32, 45 |
-| https://csrc.nist.gov/pubs/sp/800/190/final (SP 800-190 Container Security) | 8, 10, 12 |
+| https://csrc.nist.gov/pubs/sp/800/204/d/final (SP 800-204D Software Supply Chain) | 6, 10, 11, 31, 32, 45, 51 |
+| https://csrc.nist.gov/pubs/sp/800/190/final (SP 800-190 Container Security) | 8, 10, 12, 50 |
 | https://csrc.nist.gov/pubs/sp/800/209/final (SP 800-209 Storage Security) | 43 |
 | https://csrc.nist.gov/pubs/sp/800/81/r2/upd1/final (SP 800-81r2 DNS Security) | 29 |
 
@@ -165,7 +169,9 @@ generated: 2026-05-02
 | https://docs.sigstore.dev/cosign/signing/overview/ | 11 |
 | https://docs.sigstore.dev/cosign/verifying/attestation/ | 32 |
 | https://www.cisa.gov/sbom | 32 |
+| https://www.cisa.gov/news-events/cybersecurity-advisories/aa25-077a | 51 |
 | https://github.com/ossf/wg-best-practices-os-developers/blob/main/docs/Concise-Guide-for-Developing-More-Secure-Software.md | 45 |
+| https://github.com/ossf/scorecard/blob/main/docs/checks.md#pinned-dependencies | 51 |
 | https://spdx.dev/specifications/ | 45 |
 
 ## CNCF / Linkerd / Istio / Argo — Tier 1
@@ -209,6 +215,46 @@ generated: 2026-05-02
 | URL | Cited by item(s) |
 |---|---|
 | https://about.gitlab.com/blog/2017/02/10/postmortem-of-database-outage-of-january-31/ | 25, 26, 43 |
+| https://corp.roblox.com/newsroom/2022/01/roblox-return-to-service-10-28-10-31-2021 | 53 |
+| https://docs.microsoft.com/en-us/microsoftteams/troubleshoot/teams-administration/teams-outage-feb-2020 | 52 |
+
+## US SEC filings — Tier 1 (regulatory primary source)
+
+| URL | Cited by item(s) |
+|---|---|
+| https://www.sec.gov/litigation/admin/2013/34-70694.pdf | 49 |
+
+## OpenFeature / Unleash — Tier 1 (CNCF + tool primary docs)
+
+| URL | Cited by item(s) |
+|---|---|
+| https://openfeature.dev/specification/ | 49 |
+| https://docs.getunleash.io/topics/feature-flags/best-practices-using-feature-flags-at-scale | 49 |
+
+## ICANN — Tier 1 (registrar/registry standards)
+
+| URL | Cited by item(s) |
+|---|---|
+| https://www.icann.org/resources/pages/errp-2013-02-28-en | 52 |
+| https://www.icann.org/en/system/files/files/sac-040-en.pdf | 29, 52 |
+
+## Let's Encrypt — Tier 1 (TLS automation primary)
+
+| URL | Cited by item(s) |
+|---|---|
+| https://letsencrypt.org/docs/integration-guide/#monitor-renewals | 52 |
+
+## Atlassian Statuspage — Tier 1 (status-page operator primary)
+
+| URL | Cited by item(s) |
+|---|---|
+| https://support.atlassian.com/statuspage/docs/about-our-infrastructure/ | 53 |
+
+## Tier 2 — Supplementary
+
+| URL | Cited by item(s) |
+|---|---|
+| https://martinfowler.com/articles/feature-toggles.html | 49 (vocabulary anchor) |
 
 ## Google Cloud Architecture (Tier 1 as Google's primary operator-source for GCP)
 

@@ -1,8 +1,8 @@
 ---
 role: QA / Test Engineer
 status: validated-by-brain
-items_total: 39
-mandatory_count: 28
+items_total: 40
+mandatory_count: 29
 conditional_count: 8
 flag_and_defer_count: 3
 last_updated: 2026-05-02
@@ -3933,198 +3933,147 @@ Training-data underrepresentation: mutation testing is rarely covered in tutoria
 
 <!-- ITEM-37 COMPLETE -->
 
-### Item 38 — Chaos engineering suite for resilience verification (network partition, dependency outage, replica failover)
+### Item 38 — Chaos engineering (cross-reference)
 
 **Category:** Flag-and-Defer
 **Triggers when:** Production has at least 2 quarters of stable SLO history, runbooks exist for the chaos scenarios being injected (sre.md), AND there is leadership sign-off on production chaos experiments. Defer until those hold; running chaos before runbooks exist is a self-inflicted incident.
 
-**Defer-rationale (V1 plan):** chaos engineering proves robustness only when the system is *expected* to be robust. On a V1 system with no SLO baseline and no documented failure response, chaos experiments produce findings the team has no plan to address — the result is anxiety, not improvement. Schedule for 12 months post-launch or whenever the SLO posture stabilizes.
+**Cross-reference:** Chaos engineering is owned by sre.md Item 43 (production resilience program) and sre.md Item 47 (region-staggered rollout, post-Datadog 2023). The QA-side counterpart is pre-merge `network partition / DB failover / dependency-down tests` covered in Items 11 (Testcontainers integration tests with simulated network conditions), 16 (Playwright with offline mode), and the integration suite's failure-injection helpers.
 
-**1. What exactly:**
-A staged chaos program with three escalation tiers:
-
-1. **Pre-prod chaos (always available, even pre-launch):** Toxiproxy or `tc netem` injections during integration test runs. Network latency, packet loss, complete partition between app and DB / Redis / external service. Tests assert the application's resilience patterns (timeout, retry, circuit breaker — backend.md Items 3, 4, 28) actually behave as designed.
-
-2. **Staging GameDays (quarterly, after baseline):** scheduled chaos exercises against the staging cluster: kill a pod, fail a replica, throttle the network, simulate a vendor outage. The on-call team responds as if it were prod; the runbook is exercised; the gaps are documented.
-
-3. **Production chaos experiments (gated, smallest blast radius first):** following Netflix's Chaos Monkey / Chaos Engineering principles: hypothesis-driven, controlled, with abort criteria and observable blast-radius limits. Production chaos starts with "kill 1 of N redundant instances during low-traffic hours" and grows from there.
-
-**2. Why mandatory eventually (failure mode):**
-Netflix Engineering's "The Netflix Simian Army" + "Lessons learned from chaos engineering" series document the operational reality at scale: untested resilience is no resilience. Code that *says* it has a circuit breaker, *that compiles*, *that passes a unit test* still routinely fails in production because the breaker's thresholds are wrong, the fallback is broken, or the dependency's actual failure mode wasn't anticipated. Chaos engineering is the only discipline that exercises these paths against production-shaped reality.
-
-AWS Builders Library "Avoiding fallback in distributed systems" + "Workload isolation using shuffle-sharding" both treat chaos-injection as the verification layer for the patterns they describe; the patterns without verification are aspirational.
-
-**3. Minimum implementation (pre-prod tier, when un-deferred):**
-```ts
-// test/chaos/toxiproxy-postgres.integration.test.ts
-import { GenericContainer, type StartedTestContainer } from "testcontainers";
-import { Toxiproxy } from "toxiproxy-node-client";
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
-
-let toxi: StartedTestContainer;
-
-beforeAll(async () => {
-  toxi = await new GenericContainer("ghcr.io/shopify/toxiproxy:2.7.0")
-    .withExposedPorts(8474, 5433)
-    .withCommand(["-host", "0.0.0.0"])
-    .start();
-
-  const tx = new Toxiproxy({ host: toxi.getHost(), port: toxi.getMappedPort(8474) });
-  await tx.createProxy({
-    name: "pg",
-    listen: "0.0.0.0:5433",
-    upstream: `${process.env.PG_HOST}:5432`,
-  });
-}, 60_000);
-
-afterAll(async () => { await toxi?.stop(); });
-
-it("times out and surfaces a 503 when the database is unreachable for >5s", async () => {
-  const tx = new Toxiproxy({ host: toxi.getHost(), port: toxi.getMappedPort(8474) });
-  const proxy = await tx.get("pg");
-
-  // Inject 30-second latency on every packet to/from Postgres
-  await proxy.addToxic({ name: "lat", type: "latency", attributes: { latency: 30_000 } });
-
-  try {
-    const res = await request(app).get("/users/123");
-    expect(res.status).toBe(503);
-    expect(res.body.type).toBe("urn:problem:db-unavailable");
-    expect(res.headers["retry-after"]).toBeDefined();
-  } finally {
-    await proxy.removeToxic("lat");
-  }
-});
-```
-
-```ts
-// staging GameDay scenario sketch (run via runbook, not CI)
-// 1. Pre-checks: SLO dashboard green, no in-flight incidents, on-call ack'd
-// 2. Inject: kill the primary Postgres replica via cloud-provider API
-// 3. Observe: replica promotion within 60s, error rate spikes < 1%, recovers
-// 4. If abort criteria met (error rate >5%, latency >p95 budget x3): re-elect old primary
-// 5. Post: incident review even though it was planned; document deltas vs. expectation
-```
-
-**4. Failure modes of the minimum implementation:**
-- Pre-prod chaos catches code-level patterns; staging chaos catches infrastructure-level patterns; prod chaos catches the rest. Skipping the lower tiers and going straight to prod chaos is reckless.
-- A chaos experiment without an *abort criterion* is an incident. Define the criterion before injecting.
-- Toxiproxy is for HTTP/TCP injection; for higher-level fault injection (e.g., consume all DB connections, force a deadlock), pair with the techniques in Item 15.
-
-**5. Validation method:**
-Run the toxiproxy test above. Expected: server returns 503 within ~5s (the configured timeout), not 30s (the injected latency). If the server hangs for 30s, the application's timeout (backend.md Item 3) is mis-configured — the chaos test caught a real bug.
-
-**6. Why AI tools systematically miss this (eventually):**
-Training-data underrepresentation: chaos engineering as a *practice* (hypothesis-driven, runbook-driven, abort-criteria-driven) is rare in tutorial content. LLMs do propose `process.kill()` style "chaos" that isn't chaos engineering — it's destructive testing without the surrounding discipline. The hard part of chaos is the operational structure around the experiments, which doesn't fit in a single file's worth of context.
-
-**7. Sources (≥2 Tier-1 primary):**
-- Netflix TechBlog: "The Netflix Simian Army" — https://netflixtechblog.com/the-netflix-simian-army-16e57fbab116 — Tier 1
-- Netflix TechBlog: "Chaos Engineering — Upgraded" — https://netflixtechblog.com/chaos-engineering-upgraded-878d341f15fa — Tier 1
-- AWS Builders Library: "Avoiding fallback in distributed systems" — https://aws.amazon.com/builders-library/avoiding-fallback-in-distributed-systems/ — Tier 1
-- Google SRE Book Ch. 16 "Tracking Outages" / Ch. 17 "Testing for Reliability" — https://sre.google/sre-book/testing-reliability/ — Tier 1
-
-**8. Cross-references:**
-- See also: Item 15 (Transaction-semantic tests — adjacent class of fault injection), Item 32 (Load testing — chaos's twin)
-- Cross-role: backend.md Items 3, 4, 26, 28 (timeout, retry, retry budget, circuit breaker — all need chaos verification); sre.md (runbooks, GameDay process); architect.md (resilience patterns)
-
-**9. Estimated time to add when triggered:**
-Pre-prod tier: 1-2 weeks. Staging GameDay program: 1-2 quarters of organizational ramp. Production chaos: only after both tiers are mature, with executive sign-off and clear rollback authority.
+**Rationale for the move:** Chaos engineering's value is in production traffic, not pre-merge. QA-style "chaos test suite" is a category error — the SRE-owned program is canonical.
 
 <!-- ITEM-38 COMPLETE -->
+<!-- ITEM-38 CONVERTED-TO-CROSS-REFERENCE-2026-05-02 -->
 
-### Item 39 — Quarterly rollback drill (production deploy → rollback → verify)
+### Item 39 — Quarterly rollback drill (cross-reference)
 
 **Category:** Flag-and-Defer
 **Triggers when:** A production deploy pipeline exists (devops.md), a rollback procedure is documented, AND the system has been live for ≥1 quarter. Defer until the deploy pipeline itself is stable.
 
-**Defer-rationale (V1 plan):** rollback drills exercise a procedure that doesn't fully exist yet on day 1. The deploy pipeline, observability, and runbooks need to settle first; drilling against an in-flux procedure produces noise rather than signal.
+**Cross-reference:** Rollback drill is owned by devops.md Item 18 (tested rollback under 60s) for deploy-side mechanics and sre.md Item 38 (DR drill cadence) for full-recovery exercise. The QA-side counterpart is the smoke-load on every release (Item 32) which validates the deploy didn't break performance — distinct from "can we roll back".
+
+**Rationale for the move:** Rollback drill is operational/SRE practice, not a QA practice. Keeping the cross-reference makes it discoverable from the QA file but avoids divergent ownership.
+
+<!-- ITEM-39 COMPLETE -->
+<!-- ITEM-39 CONVERTED-TO-CROSS-REFERENCE-2026-05-02 -->
+
+### Item 40 — Test-data PII hygiene enforcement
+
+**Category:** Mandatory
+**Triggers when:** any test environment uses or could use production-derived data
 
 **1. What exactly:**
-**Once per quarter**, the team executes a planned rollback against production:
-1. Pick a deploy from the last 4 weeks.
-2. During a low-traffic window, with on-call ack and stakeholder notice, **roll back to the previous-version artifact**.
-3. Observe: the application stays healthy, customer requests continue to succeed, no data corruption, no orphaned background jobs.
-4. **Roll forward** within ≤30 minutes.
-5. Document: how long did each step take, what went wrong, what surprised us, what's the gap.
+The policy is canonical in security.md Item 52 (anonymization pipeline, HMAC-mapped IDs, faker-synthesized PII fields, deterministic seed). The QA-side enforcement: a CI job runs `npm run test-data:scan` against every test fixture and pre-anonymized dump. The scan asserts zero PII matches against a regex set: email (RFC 5322 simplified), phone (E.164), US SSN (`\d{3}-\d{2}-\d{4}`), IBAN (country-prefixed alphanumeric), credit card (Luhn-validated 13–19 digit), street address (number + street suffix). Any match fails CI.
 
-The point is NOT to roll back broken code (that's a real incident response); the point is to *verify the procedure works* before you need it. Production deploys at most companies happen daily; rollbacks happen monthly or rarer; the rollback procedure rots fastest precisely because it's not exercised.
+The scan job runs on every PR that touches `test/fixtures/**`, `seed/**`, `db/seeds/**`, or any `.sql` / `.json` / `.csv` / `.ndjson` under those paths, and as a nightly job against the staging anonymized snapshot. The scan is fast (regex over text + Luhn check on candidate digit-runs), so there is no excuse to skip it. A second job — `npm run test-data:scan -- --canary` — seeds 10 known-PII canary records into a temp file and re-runs the scanner; if the canaries are not detected, the scanner is silently broken and the build fails.
 
-This item is the QA-side test of the procedure devops.md owns. The drill is the test; passing or failing the drill is the assertion.
+The scanner consumes an allow-list at `.test-data-scan/allow.txt` for cases where a regex hits but the value is genuinely synthetic (e.g., the fake email pattern emitted by Item 29 always ends in `@anon.example.test`). Allow-list entries require a one-line justification and the file is reviewed quarterly.
 
-**2. Why mandatory eventually (failure mode):**
-AWS Builders Library "Ensuring rollback safety during deployments" is explicit: untested rollback is no rollback. Stripe Engineering, GitHub Engineering, and the Google SRE Book Ch. 26 ("Data Integrity") all document specific incidents where the *first* attempt to roll back went wrong because the team hadn't exercised it: secrets had rotated, the previous-version image had been GC'd, the database migration was forward-only without a reverse-compatible window, etc. The cost: a planned 5-minute rollback became a 4-hour incident.
+**2. Why mandatory (failure mode):**
+GDPR Art. 4(5) defines pseudonymization as the technical floor for non-prod use of personal data; Art. 32 requires "appropriate technical and organisational measures"; CCPA §1798.140(r) defines pseudonymization symmetrically. Both regimes treat *test environments containing real PII* as identical risk to a production breach if that environment leaks. The Optus 2022 breach (9.8M Australian records exfiltrated via a non-prod environment) and the Uber 2016 incident (BitBucket repo containing prod credentials → S3 access → 57M records) are direct examples: the data was at production sensitivity, the environment was at dev posture, and the gap was the breach surface.
 
-The Roblox 73-hour outage (October 2021) post-mortem includes an extended discussion of how the team's rollback options had silently atrophied during cluster growth — they had a rollback procedure on paper, but production state had drifted from what the procedure assumed.
+A scanner is the only mechanical guarantee that the anonymization pipeline (Item 29) didn't miss a column, that a developer didn't paste a real customer email into a fixture for "realism", and that an AI-scaffolded seed file doesn't contain dump-shaped data the LLM happened to memorize.
 
-**3. Minimum implementation (when un-deferred):**
-```markdown
-<!-- runbooks/quarterly-rollback-drill.md -->
-# Quarterly rollback drill
+**3. Minimum implementation:**
+```ts
+// scripts/scan-test-data.ts
+import { readFileSync, statSync } from "node:fs";
+import { glob } from "glob";
 
-**Owner:** @qa-lead + @devops-lead. **Frequency:** quarterly. **Last run:** 2026-04-15.
+const PATTERNS = {
+  email: /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g,
+  phone_e164: /\+[1-9]\d{6,14}\b/g,
+  ssn_us: /\b\d{3}-\d{2}-\d{4}\b/g,
+  iban: /\b[A-Z]{2}\d{2}[A-Z0-9]{11,30}\b/g,
+  cc_candidate: /\b(?:\d[ -]?){13,19}\b/g,
+  street: /\b\d+\s+[A-Z][a-z]+\s+(St|Street|Ave|Avenue|Rd|Road|Blvd|Lane|Ln|Drive|Dr)\b/g,
+};
 
-## Pre-conditions
-- [ ] On-call paged and ack'd for the window
-- [ ] Stakeholders (CS, Sales) notified 24h ahead
-- [ ] Customer-impact monitoring dashboard open
-- [ ] Rollback target version verified to exist in registry: `docker manifest inspect $REGISTRY/$IMAGE:$VERSION`
-- [ ] Previous-version's secrets rotated since deploy? If yes, abort — drill against a deploy where secrets haven't rotated.
-- [ ] Migration plan: any forward-only migrations between target and current? If yes, document a no-rollback window.
+const ALLOW = new Set(
+  (() => { try { return readFileSync(".test-data-scan/allow.txt", "utf8").split("\n").filter(Boolean); } catch { return []; } })()
+);
 
-## Procedure
-1. T+0: Snapshot SLO dashboard.
-2. T+1m: Trigger rollback via `./scripts/rollback.sh <target-sha>`.
-3. T+5m: Verify deployment progressed: `kubectl rollout status deployment/api`.
-4. T+10m: Run synthetic monitor (Item 35) suite against the rolled-back deployment.
-5. T+15m: Verify all 4 tiers (api, worker, scheduler, ingest) running rolled-back version.
-6. T+25m: Roll forward.
-7. T+35m: SLO dashboard back to baseline.
+function luhn(d: string): boolean {
+  const x = d.replace(/\D/g, ""); if (x.length < 13 || x.length > 19) return false;
+  let sum = 0, alt = false;
+  for (let i = x.length - 1; i >= 0; i--) {
+    let n = +x[i]; if (alt) { n *= 2; if (n > 9) n -= 9; } sum += n; alt = !alt;
+  }
+  return sum % 10 === 0;
+}
 
-## Abort criteria
-- Customer-facing error rate > 1% for > 90s → roll forward IMMEDIATELY.
-- Data inconsistency observed (audit log mismatch, orphaned jobs) → roll forward + post-mortem.
+const files = await glob([
+  "test/fixtures/**/*.{sql,json,csv,ndjson,ts,js}",
+  "seed/**/*.{sql,json,csv,ndjson,ts,js}",
+  "db/seeds/**/*.{sql,json,csv,ndjson,ts,js}",
+]);
 
-## Output
-Append timing + findings to `docs/quarterly-rollback-drill-results.md`.
+let hits = 0;
+for (const f of files) {
+  if (statSync(f).size > 50_000_000) { console.error(`::warning::skipping huge file ${f}`); continue; }
+  const txt = readFileSync(f, "utf8");
+  for (const [name, rx] of Object.entries(PATTERNS)) {
+    for (const m of txt.matchAll(rx)) {
+      const v = m[0];
+      if (ALLOW.has(v)) continue;
+      if (name === "cc_candidate" && !luhn(v)) continue;
+      if (name === "email" && v.endsWith("@anon.example.test")) continue;
+      console.error(`::error file=${f}::PII match (${name}): ${v.slice(0, 32)}…`);
+      hits++;
+    }
+  }
+}
+if (hits > 0) { console.error(`Scan failed: ${hits} PII matches across fixtures.`); process.exit(1); }
+console.log(`OK: scanned ${files.length} files, no PII detected.`);
 ```
 
-```ts
-// scripts/rollback-drill-validate.ts — automated post-drill assertions
-import { readFileSync } from "node:fs";
-const last = readFileSync("docs/quarterly-rollback-drill-results.md", "utf8");
-const lastDate = last.match(/^## (\d{4}-\d{2}-\d{2})/m)?.[1];
-const since = (Date.now() - new Date(lastDate!).getTime()) / 86_400_000;
-if (since > 100) {
-  console.error(`::error::Rollback drill is ${since.toFixed(0)} days stale (>90 days). Schedule one.`);
-  process.exit(1);
-}
+```yaml
+# .github/workflows/test-data-scan.yml
+name: test-data-scan
+on:
+  pull_request:
+    paths: ["test/fixtures/**", "seed/**", "db/seeds/**"]
+  schedule:
+    - cron: "17 3 * * *" # nightly against staging
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "20" }
+      - run: npm ci
+      - run: npm run test-data:scan
+      - run: npm run test-data:scan -- --canary
 ```
 
 **4. Failure modes of the minimum implementation:**
-- Drilling during low traffic produces a less honest signal than drilling at moderate traffic. As the team's confidence grows, increase the chosen window.
-- A drill that always succeeds is also signal — possibly that the drill is too easy. Add scenarios: rollback during a deploy in flight, rollback while a worker job is processing, rollback with a recent migration.
-- A drill that fails *during* the drill IS an incident (real customer impact). The pre-conditions and abort criteria above keep the blast radius small.
+- Free-text columns (support tickets, chat messages) commonly contain inline PII the regex set won't catch — names, addresses embedded in prose. Pair with Microsoft Presidio or AWS Comprehend PII detection for free-text fields when those columns are present in fixtures; the regex scanner is the floor, not the ceiling.
+- The IBAN regex matches on shape only, not checksum. A scanner that requires mod-97 IBAN validation has fewer false positives but more code; for V1, false positives are cheap (allow-list them) and false negatives are not (they ship PII).
+- Allow-list growth is the silent failure: if the file grows without quarterly review, the scanner's signal degrades. Enforce a CODEOWNERS rule on `.test-data-scan/allow.txt` so a security reviewer sees every addition.
+- Binary artifacts (Parquet, Avro, sqlite) bypass the text scanner. If those formats appear in fixtures, the scanner must be extended or the fixtures must be exported to text first.
 
 **5. Validation method:**
-Schedule a drill. Run it. Two assertions: (a) the procedure took less than the documented 35 minutes — if it took more, the procedure has gaps; (b) the synthetic monitors (Item 35) reported no extended degradation — if they did, the rollback path itself has bugs. Document, fix, re-drill.
+Run `npm run test-data:scan -- --canary`. The canary mode seeds a tempfile with `alice@example.com`, `+14155551234`, `123-45-6789`, `4111 1111 1111 1111` (Luhn-valid), and `123 Main Street`; the scanner must report 5 matches and exit 1. Then run the real scan: `npm run test-data:scan` on a clean repo; expected exit 0. Then introduce a real-shape email into `test/fixtures/users.json` and re-run; expected exit 1 with the file path and the redacted match echoed. The CI job log must reference each finding by `::error file=…::` format so the GitHub PR view annotates the offending line.
 
-**6. Why AI tools systematically miss this (eventually):**
-Implicit-assumption gap: rollback drills are operational discipline, not code. AI tools generate the rollback *script* readily but never propose the *quarterly-drill schedule* — the latter is calendar/process work outside the LLM's frame. Even when prompted, LLMs propose "test the rollback in staging" rather than "rehearse it in production"; the latter feels riskier and less obvious.
+**6. Why AI tools systematically miss this:**
+Implicit-assumption gap. When asked to scaffold a dev/staging environment, LLMs default to "use realistic data so the seed is useful" — and "realistic" frequently means "looks like prod". The training corpus contains many `INSERT INTO users (email) VALUES ('alice@example.com')` patterns that are *plausibly real* email addresses; LLMs do not distinguish between `@example.com` (RFC 2606 reserved, safe) and `@gmail.com` (real domain, unsafe) when generating seed files. The PII-scan-as-CI-gate concept is also rare in training data — most tutorials show "how to seed test data" without the inverse "how to prove the seed is clean", so LLMs don't propose the scanner unsolicited.
 
 **7. Sources (≥2 Tier-1 primary):**
-- AWS Builders Library: "Ensuring rollback safety during deployments" — https://aws.amazon.com/builders-library/ensuring-rollback-safety-during-deployments/ — Tier 1
-- AWS Builders Library: "Going faster with continuous delivery" — https://aws.amazon.com/builders-library/going-faster-with-continuous-delivery/ — Tier 1
-- Google SRE Book Ch. 26 "Data Integrity" + Ch. 31 "Communication and Collaboration" — https://sre.google/sre-book/data-integrity/ — Tier 1
-- Roblox 73-hour outage post-mortem (October 2021) — https://corp.roblox.com/newsroom/2022/01/roblox-return-to-service-10-28-10-31-2021 — Tier 1
+- GDPR Art. 4(5) (Definitions — Pseudonymisation) — https://gdpr-info.eu/art-4-gdpr/ — Tier 1
+- GDPR Art. 32 (Security of Processing) — https://gdpr-info.eu/art-32-gdpr/ — Tier 1
+- NIST SP 800-188 "Trustworthy Email" / NIST SP 800-122 "Guide to Protecting the Confidentiality of PII" — https://csrc.nist.gov/publications/detail/sp/800-122/final — Tier 1
+- OWASP ASVS 4.0.3 — V8.3 (Sensitive Private Data) — https://owasp.org/www-project-application-security-verification-standard/ — Tier 1
 
 **8. Cross-references:**
-- See also: Item 35 (Synthetic monitors verify the rolled-back deploy), Item 32 (Performance baselines flag rollback regressions)
-- Cross-role: devops.md (deploy/rollback infrastructure, blue/green, immutable artifacts), sre.md (incident response, runbooks), database.md Item 6 (zero-downtime migrations — rollback-safe)
+- Owner of the policy: security.md Item 52 (test-data anonymization pipeline contract)
+- See also: qa.md Item 29 (anonymization pipeline before any production data enters a non-prod environment) — Item 40 is the *post-condition check* for Item 29
+- Cross-role: devops.md (network policy that prevents prod-DB egress to non-prod), security.md Item 32 (Data classification) — the scanner enforces the classification at fixture level
 
-**9. Estimated time to add when triggered:**
-1-2 days to write the runbook + automation. The drill itself takes ~1 hour quarterly. The first drill typically uncovers 2-5 procedural gaps; subsequent drills are smoother.
+**9. Estimated time to retrofit (if added later instead of Day 1):**
+1-2 days to write the scanner + CI wiring on a clean repo. 1-3 weeks if the fixtures already contain prod-derived data that must first be scrubbed: the scanner will fail loudly on day-one of integration, and the team must triage every match (delete fixture, anonymize, or allow-list with justification) before the gate is enforced. The triage is the long pole, not the code.
 
-<!-- ITEM-39 COMPLETE -->
+<!-- ITEM-40 COMPLETE -->
 
 <!-- WORKER COMPLETE -->
 

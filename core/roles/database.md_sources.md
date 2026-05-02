@@ -12,6 +12,9 @@ Each unique source listed once with its tier and the items in which it appears.
 - https://gdpr-info.eu/art-17-gdpr/ — GDPR Article 17 (Right to Erasure) — items: 26
 - https://edpb.europa.eu/our-work-tools/our-documents/guidelines/guidelines-042019-article-25-data-protection-design-and_en — EDPB Guidelines 04/2019 on Article 25 (Data Protection by Design and by Default) — items: 26
 - ISO/IEC 9075-2:2016 SQL Foundation (SQL:2011 system-versioning specification) — items: F2
+- https://csrc.nist.gov/publications/detail/sp/800-209/final — NIST SP 800-209 "Security Guidelines for Storage Infrastructure" — items: 33
+- https://csrc.nist.gov/publications/detail/sp/800-53/rev-5/final — NIST SP 800-53 (Rev. 5), AC-3 / AC-2(11) — items: C7
+- https://www.aicpa-cima.com/resources/landing/system-and-organization-controls-soc-suite-of-services — AICPA Trust Services Criteria CC6.1 (Logical Access) — items: C7
 
 ### PostgreSQL official documentation (postgresql.org/docs)
 
@@ -31,8 +34,9 @@ Each unique source listed once with its tier and the items in which it appears.
 - https://www.pgbouncer.org/config.html — PgBouncer Configuration — items: 11
 - https://www.postgresql.org/docs/current/runtime-config-connection.html — Server Configuration: Connections — items: 11
 - https://www.postgresql.org/docs/current/transaction-iso.html — Transaction Isolation — items: 12
-- https://www.postgresql.org/docs/current/runtime-config-client.html — Client Connection Defaults: Statement Behavior — items: 13
-- https://www.postgresql.org/docs/current/routine-vacuuming.html — Routine Vacuuming — items: 13, 29, C5
+- https://www.postgresql.org/docs/current/runtime-config-client.html — Client Connection Defaults: Statement Behavior — items: 13, 31
+- https://www.postgresql.org/docs/current/explicit-locking.html — Explicit Locking (ACCESS EXCLUSIVE, lock queue semantics) — items: 31
+- https://www.postgresql.org/docs/current/routine-vacuuming.html — Routine Vacuuming (incl. "Preventing Transaction ID Wraparound Failures" and "VACUUM-FOR-MULTIXACT-WRAPAROUND") — items: 13, 29, 32, C5
 - https://www.postgresql.org/docs/current/datatype-json.html — JSON Types and JSON Indexing — items: 14
 - https://www.postgresql.org/docs/current/ddl-generated-columns.html — Generated Columns — items: 15
 - https://www.postgresql.org/docs/current/queries-limit.html — SELECT: LIMIT and OFFSET — items: 16
@@ -58,21 +62,28 @@ Each unique source listed once with its tier and the items in which it appears.
 
 - https://pgbackrest.org/ — pgBackRest Documentation — items: 22
 - https://github.com/pgpartman/pg_partman — pg_partman — items: C6
+- https://github.com/pgaudit/pgaudit — pgaudit (PostgreSQL.org External Project — query-level audit logging) — items: C7
 
 ### AWS Builders Library
 
 - https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/ — Timeouts, retries, and backoff with jitter — items: 13
 - https://aws.amazon.com/builders-library/caching-challenges-and-strategies/ — Caching challenges and strategies — items: 11, 18, C6
 - https://aws.amazon.com/builders-library/avoiding-fallback-in-distributed-systems/ — Avoiding fallback in distributed systems — items: 7, 20
-- https://aws.amazon.com/builders-library/avoiding-insurmountable-queue-backlogs/ — Avoiding insurmountable queue backlogs — items: 16, 25
-- https://aws.amazon.com/builders-library/implementing-health-checks/ — Implementing health checks — items: 3, 21, C4
+- https://aws.amazon.com/builders-library/avoiding-insurmountable-queue-backlogs/ — Avoiding insurmountable queue backlogs — items: 16, 25, 31
+- https://aws.amazon.com/builders-library/implementing-health-checks/ — Implementing health checks — items: 3, 21, C4, 32
 - https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/ — Making retries safe with idempotent APIs — items: 24
 - https://aws.amazon.com/builders-library/beyond-five-9s-lessons-from-our-highest-available-data-planes/ — Beyond five 9s: Lessons from our highest available data planes — items: 22, C3, F1
+- https://aws.amazon.com/builders-library/reliability-and-constant-work/ — Reliability, and constant work — items: 33
 
 ### AWS SaaS Lens (Well-Architected)
 
 - https://docs.aws.amazon.com/wellarchitected/latest/saas-lens/data-partitioning.html — Multi-tenant data partitioning patterns — items: 9
 - https://docs.aws.amazon.com/wellarchitected/latest/saas-lens/tenant-isolation.html — Tenant isolation strategies — items: 10, C1
+
+### AWS Documentation (operational primitives)
+
+- https://docs.aws.amazon.com/kms/latest/developerguide/key-policy-modifying-external-accounts.html — Cross-account access in AWS KMS — items: 33
+- https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_temp.html — Temporary Security Credentials in IAM — items: C7
 
 ### Engineering blogs
 
@@ -98,6 +109,8 @@ Each unique source listed once with its tier and the items in which it appears.
 - DDIA Ch. 8 (The Trouble with Distributed Systems) — items: 2
 - DDIA Ch. 9 (Consistency and Consensus) — items: F3
 - DDIA Ch. 11 (Stream Processing) — items: 3, 25, F2
+- Site Reliability Engineering Book Ch. 4 (Service Level Objectives — slow-degradation classes) — items: 32
+- The Site Reliability Workbook Ch. 9 (Incident Response — access during incidents) — items: C7
 
 ## Tier 2
 
@@ -110,10 +123,13 @@ URLs were chosen from the briefing's `_shared/source-tier-index.md` whitelist or
 - All `postgresql.org/docs/current/...` URLs follow the canonical Postgres docs path pattern.
 - All `aws.amazon.com/builders-library/...` URLs follow the documented Builders Library slug pattern listed in the source-tier-index.
 - All Notion / Stripe / GitHub / Discord / GitLab / Cloudflare URLs match the documented engineering-blog domains in the source-tier-index.
-- pgBackRest and pg_partman are listed under PostgreSQL.org External Projects (Tier 1 by virtue of being the canonical project sites).
-- DDIA chapter references are book chapters, not URLs (acceptable per source-tier-index.md citation format).
+- pgBackRest, pg_partman, and pgaudit are listed under PostgreSQL.org External Projects (Tier 1 by virtue of being the canonical project sites).
+- DDIA, SRE Book, and SRE Workbook chapter references are book chapters, not URLs (acceptable per source-tier-index.md citation format).
 - RFC 9562 URL follows the canonical IETF datatracker path.
 - GDPR Article 17 and EDPB guidelines URLs follow the canonical EU data-protection paths.
 - OWASP ASVS and API Security Top 10 URLs follow canonical OWASP project paths.
+- NIST SP 800-209 and SP 800-53 URLs follow the canonical `csrc.nist.gov/publications/detail/sp/...` path.
+- AWS Documentation URLs (`docs.aws.amazon.com/...`) for KMS cross-account access and IAM temporary credentials are well-known stable doc paths within the AWS documentation domain.
+- AICPA SOC 2 trust criteria URL points to the canonical AICPA landing page (the trust-services criteria are gated behind a free download from this page; citing the parent page is preferred over a fabricated PDF URL).
 
 If a spot-check finds any specific article URL that has moved or been retitled, the parent index (engineering-blog root, Postgres docs root) is acceptable per the briefing's anti-hallucination protocol.

@@ -1,8 +1,8 @@
 ---
 role: Software Architect
 status: validated-by-brain
-items_total: 38
-mandatory_count: 29
+items_total: 39
+mandatory_count: 30
 conditional_count: 6
 flag_and_defer_count: 3
 last_updated: 2026-05-02
@@ -295,7 +295,7 @@ Stack-default mismatch: LLMs trained on Express tutorials inline ORM calls into 
 
 **7. Sources (≥2 Tier-1 primary):**
 - DDIA Ch. 1 (Reliable, Scalable, Maintainable Applications) — Tier 1
-- AWS Builders Library: "Reducing the scope of impact with cell-based architecture" — https://aws.amazon.com/builders-library/reducing-the-scope-of-impact-with-cell-based-architecture/ — Tier 1
+- AWS Builders Library: "Reducing the scope of impact with cell-based architecture" — https://docs.aws.amazon.com/wellarchitected/latest/reducing-scope-of-impact-with-cell-based-architecture/reducing-scope-of-impact-with-cell-based-architecture.html — Tier 1
 - Stripe Engineering: "Online migrations at scale" — https://stripe.com/blog/online-migrations — Tier 1
 
 **8. Cross-references:**
@@ -1054,7 +1054,7 @@ Stack-default mismatch: AWS SDK tutorials show `s3.send(new PutObjectCommand(...
 
 **7. Sources (≥2 Tier-1 primary):**
 - The Twelve-Factor App: "IV. Backing services — Treat backing services as attached resources" — https://12factor.net/backing-services — Tier 1
-- AWS Builders Library: "Reducing the scope of impact with cell-based architecture" — https://aws.amazon.com/builders-library/reducing-the-scope-of-impact-with-cell-based-architecture/ — Tier 1
+- AWS Builders Library: "Reducing the scope of impact with cell-based architecture" — https://docs.aws.amazon.com/wellarchitected/latest/reducing-scope-of-impact-with-cell-based-architecture/reducing-scope-of-impact-with-cell-based-architecture.html — Tier 1
 - Cloudflare Blog: "Announcing R2 Storage" + R2-S3-compat docs — https://blog.cloudflare.com/r2-open-beta/ — Tier 1
 
 **8. Cross-references:**
@@ -1908,7 +1908,7 @@ Replace the SES adapter with `inMemoryNotifier` for tests; assert that calling t
 Stack-default mismatch: LLMs often scaffold "use nodemailer to send via Gmail" — which is wrong for production (rate limits, deliverability, breaks under load). Or they emit `await ses.send(...)` directly in handlers. The port + adapter separation is omitted unless explicitly requested.
 
 **7. Sources (≥2 Tier-1 primary):**
-- AWS Builders Library: "Reducing the scope of impact with cell-based architecture" — https://aws.amazon.com/builders-library/reducing-the-scope-of-impact-with-cell-based-architecture/ — Tier 1
+- AWS Builders Library: "Reducing the scope of impact with cell-based architecture" — https://docs.aws.amazon.com/wellarchitected/latest/reducing-scope-of-impact-with-cell-based-architecture/reducing-scope-of-impact-with-cell-based-architecture.html — Tier 1
 - The Twelve-Factor App: "IV. Backing services" — https://12factor.net/backing-services — Tier 1
 - AWS SESv2 API reference — https://docs.aws.amazon.com/ses/latest/APIReference-V2/Welcome.html — Tier 1
 
@@ -2151,7 +2151,7 @@ Implicit-assumption gap: LLMs scaffold code but never the meta-documents that ju
 
 **7. Sources (≥2 Tier-1 primary):**
 - The Twelve-Factor App — https://12factor.net/ — Tier 1 (a public, versioned set of decisions for an organization, the spirit of ADRs)
-- AWS Architecture Blog (and AWS Builders Library): the cell-based architecture article references ADR-style decision recording — https://aws.amazon.com/builders-library/reducing-the-scope-of-impact-with-cell-based-architecture/ — Tier 1
+- AWS Architecture Blog (and AWS Builders Library): the cell-based architecture article references ADR-style decision recording — https://docs.aws.amazon.com/wellarchitected/latest/reducing-scope-of-impact-with-cell-based-architecture/reducing-scope-of-impact-with-cell-based-architecture.html — Tier 1
 - Michael Nygard's original ADR pattern (canonical reference, hosted in github.com/joelparkerhenderson/architecture-decision-record) — Tier 2 (used as supplementary)
 
 **8. Cross-references:**
@@ -2507,7 +2507,7 @@ Implicit-assumption gap: LLMs add JOINs without reflecting on read-vs-write asym
 - DDIA Ch. 11 (Stream Processing — derived data, materialized views) — Tier 1
 - Microsoft Azure Architecture Center: "CQRS pattern" — https://learn.microsoft.com/en-us/azure/architecture/patterns/cqrs — Tier 2 (used as supplementary)
 - Notion Engineering: "The Great Re-shard" / blocks read-model writeups — https://www.notion.so/blog — Tier 1
-- AWS Builders Library: "Reducing the scope of impact with cell-based architecture" — https://aws.amazon.com/builders-library/reducing-the-scope-of-impact-with-cell-based-architecture/ — Tier 1 (frames data-tier separation)
+- AWS Builders Library: "Reducing the scope of impact with cell-based architecture" — https://docs.aws.amazon.com/wellarchitected/latest/reducing-scope-of-impact-with-cell-based-architecture/reducing-scope-of-impact-with-cell-based-architecture.html — Tier 1 (frames data-tier separation)
 
 **8. Cross-references:**
 - Required for: Item 13 (Outbox — feeds projections), Item 17 (Read/write separation)
@@ -2740,7 +2740,7 @@ The ADR exists and is referenced in PR templates ("If your change adds inter-ser
 Implicit-assumption gap: LLMs either over-engineer (recommend Istio from Day 1 because it "looks production-grade") or ignore (no mesh story at all). Neither is correct. The Flag-and-Defer pattern requires recording the deferral, which LLMs don't do because there's no immediate code output.
 
 **7. Sources (≥2 Tier-1 primary):**
-- AWS Builders Library: "Reducing the scope of impact with cell-based architecture" — https://aws.amazon.com/builders-library/reducing-the-scope-of-impact-with-cell-based-architecture/ — Tier 1
+- AWS Builders Library: "Reducing the scope of impact with cell-based architecture" — https://docs.aws.amazon.com/wellarchitected/latest/reducing-scope-of-impact-with-cell-based-architecture/reducing-scope-of-impact-with-cell-based-architecture.html — Tier 1
 - CNCF / Linkerd documentation: "Linkerd architecture" — https://linkerd.io/2/reference/architecture/ — Tier 1
 - Istio production deployment guidance — https://istio.io/latest/docs/ops/best-practices/ — Tier 1
 
@@ -2877,7 +2877,7 @@ Stack-default mismatch: LLMs either scaffold "one big Express app" (no extractab
 **7. Sources (≥2 Tier-1 primary):**
 - Shopify Engineering: "Deconstructing the monolith — Designing software that maximizes developer productivity" — https://shopify.engineering/deconstructing-monolith-designing-software-maximizes-developer-productivity — Tier 1
 - GitHub Engineering: "GitHub's journey from monolith to microservices" / "Move fast and fix things" articles — https://github.blog/category/engineering/ — Tier 1
-- AWS Builders Library: "Reducing the scope of impact with cell-based architecture" — https://aws.amazon.com/builders-library/reducing-the-scope-of-impact-with-cell-based-architecture/ — Tier 1
+- AWS Builders Library: "Reducing the scope of impact with cell-based architecture" — https://docs.aws.amazon.com/wellarchitected/latest/reducing-scope-of-impact-with-cell-based-architecture/reducing-scope-of-impact-with-cell-based-architecture.html — Tier 1
 
 **8. Cross-references:**
 - Required for: Item 11 (Bounded contexts), Item 13 (Outbox), Item 15 (No shared DB), Item 16 (RPC)
@@ -2887,5 +2887,117 @@ Stack-default mismatch: LLMs either scaffold "one big Express app" (no extractab
 The deferral itself is days (write the ADR, audit the checklist). Skipping the modular-monolith discipline and trying to extract from a tangled codebase is months-to-years.
 
 <!-- ITEM-38 COMPLETE -->
+
+### Item 39 — Kill-switch / runtime feature-flag commitment: every state-changing user-visible feature ships behind a runtime flag with %-rollout, tenant-allowlist, and instant-0% kill, all without a deploy
+
+**Category:** Mandatory
+**Triggers when:** always
+
+**1. What exactly:**
+Every state-changing user-visible code path — new write endpoints, payment-flow changes, schema-touching backfills, vendor swaps, anything that can corrupt data or move money — ships gated by a runtime feature flag, not an env-var. The flag system MUST provide three affordances on Day 1:
+1. **Percentage rollout** at canonical steps `0 / 1 / 5 / 25 / 100` (not arbitrary integers — the discrete steps prevent the "ramp to 7% then forget" anti-pattern and align dashboards with rollout SOPs).
+2. **Tenant allowlist override** — an explicit list of tenant IDs (and an explicit denylist) that wins over the % rollout, so internal/design-partner tenants can opt in early and one bad tenant can be opted out without affecting the rollout.
+3. **Instant 0% kill from a UI without a deploy** — a single click flips the flag to 0% globally, evaluated by every running instance within ≤30s of the change. The kill action MUST be possible from a phone in an incident; a CI-pipeline-required PR to revert is not a kill switch.
+Flags carry an `expires_at` on creation. An open flag whose `expires_at` is in the past, OR whose `created_at` is older than 90 days with no `expires_at`, is a CI failure on every build until it is removed (the flag was either retired and the code merged, or it lapsed and the surrounding code is now flag-debt). Use `OpenFeature` semantics so the backing provider (LaunchDarkly, Statsig, Unleash, self-hosted) stays swappable. Kill switches MUST be tested in staging at least quarterly — a flag that has never been flipped to 0% in anger is a flag that doesn't work; the staging drill flips each kill-switch flag, asserts the gated code path stops executing within the SLO, and flips it back. Distinct from Item 29 (config-tier discipline, which decides *which values live in which tier*); this item enforces that runtime-flippable flags actually exist for the high-blast-radius paths and that the operational surface (UI, %-steps, kill latency, expiry) is contractually wired up.
+
+**2. Why mandatory (failure mode):**
+Knight Capital Group, 1 August 2012: a partial deploy left dead code (`Power Peg`) reachable on one of eight servers. With no runtime kill switch, the only way to stop the runaway order router was a redeploy — by the time the bad path was disabled, $440 million was lost in approximately 45 minutes and the firm was effectively destroyed. SEC Release 34-70694 (Securities Exchange Act of 1934 administrative proceeding, 16 October 2013) details the failure of staged-rollout-without-kill-switch as the single root cause. Modern equivalents — GitHub's deploy that disabled pull requests, Robinhood's March 2020 outage, every "we had to wait for the redeploy" postmortem — share the same shape: the fix was *known* in minutes; the *application* of the fix waited on the deploy pipeline. Without this item, the worst-case incident is bounded below by your CI/CD time, not by your detection time. The architectural commitment is that every state-changing path has a sub-30-second runtime disable that does not require touching the deploy pipeline.
+
+**3. Minimum implementation:**
+```typescript
+// flags/flag-registry.ts — schema enforced at flag creation, expires_at required
+import { z } from 'zod';
+
+export const FlagSpec = z.object({
+  key: z.string().regex(/^[a-z][a-z0-9-]{2,64}$/),
+  description: z.string().min(20),
+  // % rollout MUST be one of the canonical steps
+  rollout_percent: z.union([
+    z.literal(0), z.literal(1), z.literal(5), z.literal(25), z.literal(100),
+  ]),
+  tenant_allowlist: z.array(z.string().uuid()).default([]),
+  tenant_denylist: z.array(z.string().uuid()).default([]),
+  // expires_at is mandatory; CI fails the build when it lapses
+  expires_at: z.string().datetime(),
+  // Kill switches MUST be drilled in staging at least quarterly
+  last_kill_test_at: z.string().datetime().nullable(),
+  is_kill_switch: z.boolean().default(false),
+});
+export type FlagSpec = z.infer<typeof FlagSpec>;
+
+// flags/client.ts — OpenFeature SDK, swappable provider
+import { OpenFeature, EvaluationContext } from '@openfeature/server-sdk';
+// Provider is set at boot — LaunchDarkly, Statsig, Unleash, or self-hosted.
+// The application code does not depend on the provider choice.
+import { ConfiguredProvider } from './adapters/provider';
+await OpenFeature.setProviderAndWait(new ConfiguredProvider());
+const flags = OpenFeature.getClient();
+
+export async function isEnabled(
+  flagKey: string,
+  ctx: { tenantId: string; userId?: string },
+): Promise<boolean> {
+  const evalCtx: EvaluationContext = {
+    targetingKey: ctx.tenantId,        // primary bucketing key — % rollout is per-tenant
+    tenantId: ctx.tenantId,
+    userId: ctx.userId,
+  };
+  // Default of false is mandatory: if the flag system is unreachable, the
+  // gated path is OFF (fail-closed), not ON. This is the kill-switch contract:
+  // the absence of an explicit "yes" must mean "no", or a network blip
+  // re-enables the path you killed.
+  return flags.getBooleanValue(flagKey, false, evalCtx);
+}
+
+// usage at every state-changing code path:
+//   if (!(await isEnabled('new-billing-flow', { tenantId }))) return legacyBilling(req);
+//   return newBilling(req);
+
+// ci/check-flag-expiry.ts — runs in CI, fails build on lapsed flags
+import { readFileSync } from 'node:fs';
+import { FlagSpec } from '../flags/flag-registry';
+
+const flags: FlagSpec[] = JSON.parse(readFileSync('./flags/registry.json', 'utf8'));
+const now = Date.now();
+const NINETY_DAYS_MS = 90 * 24 * 60 * 60 * 1000;
+const lapsed = flags.filter((f) => {
+  const expiresAt = new Date(f.expires_at).getTime();
+  if (expiresAt < now) return true;                  // past expiry
+  if (expiresAt - now > NINETY_DAYS_MS) return true; // > 90 days out — set a real expiry
+  return false;
+});
+if (lapsed.length > 0) {
+  console.error(`Flag-debt CI gate failed. Lapsed flags:\n${lapsed.map((f) => `  - ${f.key} (expires_at=${f.expires_at})`).join('\n')}`);
+  process.exit(1);
+}
+```
+
+**4. Failure modes of the minimum implementation:**
+A self-hosted env-var-backed provider satisfies the API but not the operational contract — it cannot deliver instant <30s global flip, because env reload requires a process restart. Upgrade trigger: when the first kill switch is registered (or before launch, whichever comes first), swap to a real provider (LaunchDarkly, Statsig, Unleash, OpenFeature with a streaming backend) so flag changes propagate via SSE/poll within seconds. Second failure mode: per-call provider latency on hot paths. Mitigation is per-request flag evaluation caching (evaluate once per request, reuse across handlers) — never a long-lived process-wide cache, which defeats the kill switch. Third failure mode: flag-graph explosion. The `expires_at` CI gate is the brake; if it ever silently passes, flag debt compounds and the system becomes unreviewable. Fourth: the kill-switch staging drill becomes a checkbox. Mitigation is a synthetic alert: if `last_kill_test_at` is older than 90 days for any `is_kill_switch=true` flag, page the on-call.
+
+**5. Validation method:**
+Three drills, all reproducible:
+1. **Kill-latency drill (staging):** Wire a synthetic state-changing path behind a flag at 100%. Hit the path on a loop with `curl` from two regions. Flip the flag to 0% in the UI, start a stopwatch. Assert the synthetic path returns the gated-off response on every instance within 30 seconds. Output: `kill_latency_seconds` metric. Gate: <30s.
+2. **CI-expiry gate:** Land a PR that adds a flag with `expires_at` in the past. The CI must fail with the specific error from `ci/check-flag-expiry.ts`. Land a fix that removes the flag — CI must pass.
+3. **Quarterly kill-switch drill:** Run the kill-latency drill against every flag with `is_kill_switch=true` once per quarter, append the timestamp to `last_kill_test_at`, and verify each one's gated path is actually exercised by an integration test (a kill switch on a code path that is no longer reachable is dead code).
+
+**6. Why AI tools systematically miss this:**
+Path-of-least-resistance bias. Every "add a feature flag" tutorial in the LLM training corpus generates the shortest pattern: `if (process.env.NEW_FEATURE === 'true') { ... }`. That code is correct in form and trivially explainable, so LLMs prefer it. But it requires a redeploy to flip — it is not a kill switch, it is a build-time toggle in a runtime costume. The runtime-flippable variant requires (a) an SDK setup, (b) a provider account, (c) a registry of flags with expiry, (d) a CI gate, (e) a staging drill — five extra scaffolding steps the LLM omits unless explicitly prompted with the words "kill switch" or "runtime flag". Equally damaging is the LLM's silent default that the env-var version is "good enough for now": it will write `if (process.env.NEW_FEATURE)` while generating code described as a "feature flag", and the user reading the diff will not notice the operational gap until the first incident requires a 0% disable and there isn't one. Compounding: LLMs almost never set an `expires_at` on a flag, because the training data does not show flag-debt CI gates as a default pattern.
+
+**7. Sources (≥2 Tier-1 primary):**
+- U.S. Securities and Exchange Commission: "In the Matter of Knight Capital Americas LLC — Release No. 34-70694" (16 October 2013) — https://www.sec.gov/litigation/admin/2013/34-70694.pdf — Tier 1 (primary regulatory filing documenting the $440M / 45-min incident root cause: deploy without kill switch)
+- OpenFeature Specification — https://openfeature.dev/specification/ — Tier 1 (vendor-neutral standard for flag evaluation, targeting context, and provider semantics)
+- AWS Builders Library: "Going faster with continuous delivery" — https://aws.amazon.com/builders-library/going-faster-with-continuous-delivery/ — Tier 1 (operational framing of feature flags as the runtime-disable lifeboat that decouples deploy risk from feature risk)
+
+**8. Cross-references:**
+- Builds on: Item 29 (Configuration-tier discipline — names feature flags as one of three tiers; this item enforces the operational contract on the flag tier itself)
+- Cross-references: devops.md (rollout mechanics — canary deploys, blue/green, percentage-traffic ramping at the infrastructure layer; this item handles the application-layer disable that is independent of the deploy pipeline)
+- Required for: sre.md (incident response — the kill-switch UI is reachable in <60s during an incident), backend.md (state-changing endpoints gate behind `isEnabled` checks)
+- Conflicts with: any pattern that uses `process.env.FEATURE_X` as a feature flag — env-vars are not runtime-flippable and are not kill switches
+
+**9. Estimated time to retrofit (if added later instead of Day 1):**
+Weeks. Identifying every state-changing code path that lacks a flag, gating each one (with the discipline that the gated-off path must be a working fallback or a clean refusal — not a half-broken state), provisioning a flag provider, registering existing flags into the registry with retroactive `expires_at`, and running the first staging drill is multi-week work for a moderately-sized SaaS. Adding it during a live incident — when you discover you need a kill switch and don't have one — is the Knight scenario; the cost is bounded only by how fast the code can be redeployed.
+
+<!-- ITEM-39 COMPLETE -->
 
 <!-- WORKER COMPLETE -->

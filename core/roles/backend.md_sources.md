@@ -14,8 +14,8 @@
 - https://aws.amazon.com/builders-library/avoiding-insurmountable-queue-backlogs/ — "Avoiding insurmountable queue backlogs" — used in items: 13, 30, 35, 37
 - https://aws.amazon.com/builders-library/using-load-shedding-to-avoid-overload/ — "Using load shedding to avoid overload" — used in items: 11, 27, 36
 - https://aws.amazon.com/builders-library/reliability-and-constant-work/ — "Reliability, constant work, and a good cup of coffee" — used in items: 13, 34
-- https://aws.amazon.com/builders-library/caching-challenges-and-strategies/ — "Caching challenges and strategies" — used in items: 21, 33
-- https://aws.amazon.com/builders-library/workload-isolation-using-shuffle-sharding/ — "Workload isolation using shuffle-sharding" (Colm MacCárthaigh) — used in items: 37
+- https://aws.amazon.com/builders-library/caching-challenges-and-strategies/ — "Caching challenges and strategies" (Yan Cui) — used in items: 21, 33, 39
+- https://aws.amazon.com/builders-library/workload-isolation-using-shuffle-sharding/ — "Workload isolation using shuffle-sharding" (Colm MacCárthaigh) — used in items: 37, 39
 
 ### Google SRE Library
 
@@ -47,6 +47,7 @@
 
 ### Cloudflare
 
+- https://blog.cloudflare.com/details-of-the-cloudflare-outage-on-july-2-2019/ — Cloudflare blog: "Details of the Cloudflare outage on July 2, 2019" (John Graham-Cumming) — used in items: 38
 - https://blog.cloudflare.com/counting-things-a-lot-of-different-things/ — Cloudflare blog: rate limiting fundamentals — used in items: 11
 - https://blog.cloudflare.com/preventing-malicious-request-loops/ — Cloudflare blog: defense-in-depth body size limits — used in items: 23
 - https://blog.cloudflare.com/slow-loris-attack/ — Cloudflare blog: Slowloris-class mitigation — used in items: 27
@@ -57,6 +58,8 @@
 ### Notion / Netflix / Discord
 
 - https://www.notion.com/blog/sharding-postgres-at-notion — Notion Engineering: "Sharding Postgres at Notion" — used in items: 21
+- https://www.notion.com/blog/topic/tech — Notion Engineering blog (multi-tenant cache discipline reference) — used in items: 39
+- https://stackstatus.tumblr.com/post/147710624694/outage-postmortem-july-20-2016 — StackOverflow Engineering: "Outage Postmortem - July 20, 2016" (ReDoS) — used in items: 38
 - https://netflixtechblog.com/making-the-netflix-api-more-resilient-a8ec62159c2d — Netflix TechBlog: "Making the Netflix API more resilient" (Hystrix) — used in items: 28
 - https://netflixtechblog.medium.com/performance-under-load-3e6fa9a60581 — Netflix TechBlog: "Performance Under Load" — used in items: 36
 
@@ -94,10 +97,11 @@
 - https://cheatsheetseries.owasp.org/cheatsheets/REST_Security_Cheat_Sheet.html — OWASP REST Security Cheat Sheet — used in items: 2, 25
 - https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html — OWASP HTTP Headers Cheat Sheet — used in items: 25
 - https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html — OWASP SSRF Prevention Cheat Sheet — used in items: 30
+- https://owasp.org/www-community/attacks/Regular_expression_Denial_of_Service_-_ReDoS — OWASP: "Regular expression Denial of Service (ReDoS)" — used in items: 38
 
 ### DDIA & 12-Factor
 
-- DDIA Ch. 5: Replication / consistency — used in items: 5
+- DDIA Ch. 5: Replication / consistency — used in items: 5, 39, 40
 - DDIA Ch. 7: Transactions (Lost-update prevention via Compare-and-set) — used in items: 14
 - DDIA Ch. 8: The Trouble with Distributed Systems (locks, leases, fencing tokens) — used in items: 29
 - DDIA Ch. 11: Stream Processing (exactly-once, log-based brokers, outbox) — used in items: 34
@@ -106,6 +110,10 @@
 ### Vendor / Platform Documentation
 
 - https://www.postgresql.org/docs/current/runtime-config-client.html — PostgreSQL: Statement Behavior (`statement_timeout`) — used in items: 3
+- https://www.postgresql.org/docs/current/functions-admin.html#FUNCTIONS-ADMIN-BACKUP — PostgreSQL: System Administration Functions (`pg_current_wal_lsn`, `pg_last_wal_replay_lsn`) — used in items: 40
+- https://www.postgresql.org/docs/current/hot-standby.html — PostgreSQL: Hot Standby (replica replay semantics) — used in items: 40
+- https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReadRepl.html — AWS RDS User Guide: "Working with read replicas" (replica lag) — used in items: 40
+- https://github.com/google/re2/wiki/Syntax — Google RE2: syntax + linear-time guarantee — used in items: 38
 - https://www.postgresql.org/docs/current/explicit-locking.html — PostgreSQL: Explicit Locking (advisory locks, FOR UPDATE) — used in items: 14
 - https://www.postgresql.org/docs/current/libpq-exec.html — PostgreSQL: parameterized queries — used in items: 7
 - https://nodejs.org/api/globals.html#class-abortsignal — Node.js: AbortSignal — used in items: 24

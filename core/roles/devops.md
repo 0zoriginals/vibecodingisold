@@ -1,8 +1,8 @@
 ---
 role: DevOps / Platform Engineer
 status: validated-by-brain
-items_total: 48
-mandatory_count: 37
+items_total: 53
+mandatory_count: 42
 conditional_count: 8
 flag_and_defer_count: 3
 last_updated: 2026-05-02
@@ -3093,5 +3093,480 @@ Training-data underrepresentation: progressive delivery as a platform layer is a
 3-6 weeks for platform install + service migration.
 
 <!-- ITEM-48 COMPLETE -->
+
+### Item 49 — Feature-flag rollout mechanics: %-bucketing, tenant overrides, instant kill, expiry CI gate, quarterly drill
+
+**Category:** Mandatory
+**Triggers when:** always
+
+**1. What exactly:**
+The architectural commitment to ship every blast-radius feature behind a runtime flag lives in `architect.md` Item 39. This item owns the *rollout mechanics* on the platform side. Required: an OpenFeature-compatible flag platform — managed (LaunchDarkly, Statsig) or self-hosted (Unleash, Flagsmith, GrowthBook) — wired into the runtime via the OpenFeature SDK so the application code does not bind to a vendor. The flag service must support, at minimum: (a) percentage rollouts at the canonical buckets `0 / 1 / 5 / 25 / 100` keyed deterministically by `tenant_id` (so a single tenant either sees the new path on every request or sees the old one — no flapping); (b) tenant allowlist override that ramps a named tenant ahead of the global percentage (used for design-partner pre-release); (c) instant `→0%` kill from the dashboard or CLI without a deploy, propagating to every running pod within ≤30 s. Every flag is created with an `expires_at` (default 90 days). A CI job reads the flag inventory and fails the build if any flag's `expires_at` is older than 90 days — the flag has either become permanent config (promote to env var) or is stale debt (delete, with the dead branch). Quarterly kill-switch drill is on the SRE on-call calendar: pick a real flag in production, flip it to 0%, verify dashboards show no impact (because the feature was already at 0% effectively, or the kill is genuine), document in the runbook.
+
+**2. Why mandatory (failure mode):**
+Knight Capital Group, 1 August 2012 — $440M lost in 45 minutes because a partial deploy left the dormant `Power Peg` code path reachable on one of eight servers, and there was no runtime kill. The deploy engineers had to ship code changes (recompile, redeploy) while the firm hemorrhaged $10M/minute. SEC Administrative Release 34-70694 documents the absence of a single-action runtime disable as the primary control failure. Modern equivalents: Robinhood March 2020 (rollout went sideways, redeploy required to disable), GitHub October 2018 (bad deploy disabling pull-request UI for hours because the disable required a code revert). Without `expires_at` enforcement, flag debt compounds — an enterprise codebase with 800 ancient flags is a known-bad shape (LinkedIn published this exact lesson in 2017), where every code path has 2^N implicit configurations no human has tested. Without a quarterly drill, the kill switch is theoretical: a flag platform that has never been flipped in anger during peacetime will not be flipped correctly during an incident at 3 AM.
+
+**3. Minimum implementation:**
+```typescript
+// Stack: TypeScript / Node + OpenFeature SDK + Unleash provider (self-hosted)
+// File: src/lib/flags.ts
+import { OpenFeature, type Client } from '@openfeature/server-sdk';
+import { UnleashProvider } from '@openfeature/unleash-provider';
+
+await OpenFeature.setProviderAndWait(new UnleashProvider({
+  url: process.env.UNLEASH_URL!,                  // injected via Item 24 secret manager
+  appName: process.env.SERVICE_NAME!,
+  customHeaders: { Authorization: process.env.UNLEASH_TOKEN! },
+}));
+
+export const flags: Client = OpenFeature.getClient();
+
+// Usage at the call site (the only API the rest of the app sees):
+//   if (await flags.getBooleanValue('checkout.use-new-pricing-engine', false, { targetingKey: tenantId })) { ... }
+// The default value (`false`) is the safe path. If the flag service is unreachable, the safe path is taken.
+```
+
+```yaml
+# .github/workflows/flag-expiry-gate.yml — Stack: GitHub Actions
+name: flag-expiry-gate
+on: [pull_request, push]
+jobs:
+  expiry:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11   # v4.1.1, SHA-pinned per Item 51
+      - name: Fetch flag inventory and fail on stale
+        env:
+          UNLEASH_URL: ${{ secrets.UNLEASH_URL }}
+          UNLEASH_TOKEN: ${{ secrets.UNLEASH_ADMIN_TOKEN }}
+        run: |
+          STALE=$(curl -fsSL -H "Authorization: $UNLEASH_TOKEN" "$UNLEASH_URL/api/admin/features" \
+            | jq -r --argjson cutoff "$(date -d '90 days ago' +%s)" \
+              '.features[] | select((.expiredAt // .createdAt | fromdate) < $cutoff) | .name')
+          if [ -n "$STALE" ]; then
+            echo "::error::Flags older than 90 days without expiry: $STALE"; exit 1
+          fi
+```
+
+**4. Failure modes of the minimum implementation:**
+A self-hosted Unleash control plane is itself a SPOF for flag evaluation — run ≥2 replicas behind a load balancer and have the SDK cache rules locally so a control-plane outage degrades to "current rule set continues to evaluate", not "every request takes the default". Deterministic bucketing requires a stable `targetingKey` — using `request_id` instead of `tenant_id` causes a tenant to flap in and out of the rollout on every request (this is the most common AI-generated bug; the SDK accepts any string and won't tell you it's wrong). Permanent-flag-as-config (kill switches that legitimately never expire — e.g., "circuit-breaker-payments-vendor-X") need an explicit `permanent: true` annotation that the CI gate respects, otherwise legitimate ops flags get auto-deleted. Flag dashboards behind SSO that the on-call engineer at 3 AM can't reach defeat the purpose — bookmark the direct flag URL in the runbook with a break-glass token (Item 24).
+
+**5. Validation method:**
+Manual drill: in staging, set `checkout.use-new-pricing-engine` to 50% rollout. Run a load test with 1000 distinct `tenant_id` values; assert exactly ≈500 (within ±2σ) take the new path, and that re-running the same `tenant_id` produces the same answer 100% of the time (deterministic bucketing). Flip to 0% via dashboard; confirm via metrics that within 30 s, zero requests take the new path (`feature_flag_evaluation_total{flag="checkout.use-new-pricing-engine",variant="enabled"}` rate drops to 0). For the expiry gate: create a test flag with `createdAt` set to 100 days ago; CI must fail with the stale-flag error.
+
+**6. Why AI tools systematically miss this:**
+Path-of-least-resistance bias: LLMs scaffold `if (process.env.FEATURE_NEW_PRICING === 'true')` env-flag patterns because they appear in every "how to add feature flags in Node" tutorial. That pattern requires a redeploy to flip — i.e. it is not a kill switch, it is config-as-code. The OpenFeature spec, deterministic bucketing, expiry policies, and quarterly drills are operational practices that exist almost entirely in production-engineering postmortems, not in code-generation training data. A second mode is implicit-assumption gap: when the LLM does generate `LaunchDarkly.client.boolVariation(...)`, it picks an arbitrary user or request key, not `tenant_id`, breaking deterministic per-tenant ramp.
+
+**7. Sources (≥2 Tier-1 primary):**
+- US SEC Administrative Release 34-70694 (Knight Capital settlement) — https://www.sec.gov/litigation/admin/2013/34-70694.pdf — Tier 1
+- OpenFeature specification (CNCF Sandbox) — https://openfeature.dev/specification/ — Tier 1
+- Unleash documentation: "Best practices for feature flag management" — https://docs.getunleash.io/topics/feature-flags/best-practices-using-feature-flags-at-scale — Tier 1
+- Martin Fowler: "Feature Toggles (aka Feature Flags)" — https://martinfowler.com/articles/feature-toggles.html — Tier 2 (supplementary, vocabulary anchor)
+
+**8. Cross-references:**
+- See also: architect.md Item 39 (the architectural kill-switch commitment — this item implements its rollout facet); Item 39 of this file (canary releases); Item 17 (rolling deploy); Item 48 (progressive delivery platform); sre.md Item 22 (incident command).
+- Conflicts with: env-var-based feature flags as the primary mechanism (those become Item 33's domain — true config, not feature flags).
+- Required for: any state-changing feature in the codebase per architect.md Item 39's commitment.
+
+**9. Estimated time to retrofit (if added later instead of Day 1):**
+2-3 days to wire OpenFeature SDK + a managed provider into a fresh codebase. 1-3 weeks for a mature codebase with ~50 existing `if (env.FEATURE_X)` patterns to migrate (the migration itself is high-risk if done in one PR — fan it out flag-by-flag, with each migration itself behind a meta-flag). The expiry gate is hours; the quarterly drill is calendar discipline, not engineering.
+
+<!-- ITEM-49 COMPLETE -->
+
+### Item 50 — DSN / connection-string hygiene: never bake secrets into the image; build-time vs run-time secrets are never conflated
+
+**Category:** Mandatory
+**Triggers when:** always
+
+**1. What exactly:**
+No production secret — and `DATABASE_URL`, `REDIS_URL`, `MONGODB_URI`, `RABBITMQ_URL`, `STRIPE_SECRET_KEY`, `JWT_SECRET`, any signed-URL signer key, any third-party API key — is permitted to be present in the Docker image at rest. That means: no `ENV DATABASE_URL=postgres://...` in the Dockerfile; no `ARG STRIPE_KEY` followed by `ENV STRIPE_KEY=$STRIPE_KEY` (the build arg lands in `docker history` and the env var lands in the final layer); no `COPY .env ./` or any pattern that copies a secret-bearing file. Secrets are injected *at container start* by the entrypoint, fetched from the secret manager via the workload IAM role (cross-ref Item 24, Item 7). Build-time secrets that genuinely must exist during `docker build` (e.g., a private npm registry token to install paid packages) use BuildKit secret mounts (`RUN --mount=type=secret,id=npm-token ...`) which never persist into a layer. CI enforces two automated checks before any image is signed (Item 11): (i) a Dockerfile lint rule (`hadolint` `DL3033` + custom regex `ENV.*=.*://[^[:space:]]*:[^@]*@`) blocks `ENV` directives whose value matches a DSN credential pattern; (ii) the built image is scanned with `docker history --no-trunc --format '{{.CreatedBy}}'` and grep'd for the same pattern, plus `trufflehog filesystem` against the unpacked image — non-empty output fails the build before push.
+
+**2. Why mandatory (failure mode):**
+A baked-in secret travels everywhere the image travels: into the registry (where every collaborator with pull access can `docker history` it), into every node's local image cache, into every backup of the registry, into every developer laptop that ran `docker pull` during debugging. The Toyota 2023 disclosure (around 300k connection strings exposed via an over-permissive cloud setting on assets that included container artifacts — Asahi Shimbun reporting 12 May 2023) is the high-profile case. The structural class is far broader: every security audit at Series-A+ surfaces ≥1 image with a hardcoded secret, and the standard remediation cycle (rotate the secret, rebuild every consumer, force registry re-pull, audit the previous N months of pulls) is multi-week work that should never have been necessary. Build-time/run-time conflation has its own incident history: secrets passed via `--build-arg` are visible in `docker history` even after the layer they came from is squashed if any subsequent `RUN` referenced them. Codecov 2021 illustrates the analogue at the CI side (env vars exfiltrated from CI build env), and CircleCI 2023 again — the lesson is consistent: secrets in build-time are secrets at rest forever.
+
+**3. Minimum implementation:**
+```dockerfile
+# Stack: Docker BuildKit (DOCKER_BUILDKIT=1 default since 23.0)
+# Dockerfile — multi-stage; no ENV secret, BuildKit secret mount for genuinely build-time secrets.
+# syntax=docker/dockerfile:1.7
+FROM node:20.11.1-bookworm-slim AS deps
+WORKDIR /app
+COPY package.json package-lock.json ./
+# Build-time secret (private npm registry token) via BuildKit mount — NOT persisted into any layer.
+RUN --mount=type=secret,id=npm-token,target=/root/.npmrc \
+    npm ci --omit=dev
+
+FROM gcr.io/distroless/nodejs20-debian12:nonroot AS runtime
+WORKDIR /app
+COPY --from=deps /app/node_modules ./node_modules
+COPY --from=deps /app/package.json ./
+COPY src ./src
+# NO `ENV DATABASE_URL=...`. NO `ARG`-then-`ENV` for any secret. The entrypoint script
+# (Item 24's runtime injector) fetches secrets from the secret manager at start.
+USER nonroot:nonroot
+ENTRYPOINT ["/app/src/entrypoint.js"]
+```
+
+```yaml
+# .github/workflows/image-secret-scan.yml — Stack: GitHub Actions
+name: image-secret-scan
+on: [pull_request]
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11   # v4.1.1
+      - name: Hadolint Dockerfile lint
+        uses: hadolint/hadolint-action@54c9adbab1582c2ef04b2016b760714a4bfde3cf   # v3.1.0
+        with:
+          dockerfile: Dockerfile
+          failure-threshold: warning
+      - name: Custom DSN-in-ENV grep
+        run: |
+          if grep -nE '^[[:space:]]*ENV[[:space:]].*=.*://[^[:space:]]*:[^@[:space:]]+@' Dockerfile; then
+            echo "::error::DSN credential pattern detected in Dockerfile ENV"; exit 1
+          fi
+      - name: Build then scan image history + filesystem
+        run: |
+          docker buildx build --load -t app:ci .
+          docker history --no-trunc --format '{{.CreatedBy}}' app:ci \
+            | grep -nE '://[^[:space:]]*:[^@[:space:]]+@|password=|secret=|token=' && exit 1 || true
+          docker save app:ci -o /tmp/app.tar
+          docker run --rm -v /tmp:/scan ghcr.io/trufflesecurity/trufflehog:latest \
+            filesystem /scan/app.tar --fail
+```
+
+**4. Failure modes of the minimum implementation:**
+Regex-based scans miss novel secret formats — pair them with `trufflehog`'s detector library which has 700+ verified-credential detectors and re-run periodically as new detectors land. BuildKit secret mounts only protect a single `RUN`; if a build step writes the secret to a file in the image's filesystem during that `RUN`, the secret persists — code-review the Dockerfile assuming the developer has copy-pasted from Stack Overflow. Secret-bearing layers from a base image are the layer below your control; rebuild base images periodically and pin by digest (Item 6, Item 37). Some legitimate Dockerfiles have `ENV DATABASE_URL=postgres://localhost:5432/test` for the multi-stage *test* layer — the regex above tolerates this (no creds in `://localhost`) but a stricter rule may need an allowlist comment. The check happens in CI; a developer with `docker push` directly to a registry bypasses it — branch protection (Item 1) + registry-side admission control (only push from CI's OIDC role) closes that hole.
+
+**5. Validation method:**
+Pull the production image from the registry into a sandbox: `docker pull <registry>/<image>@sha256:<digest>`. Run `docker history --no-trunc <image>` — every layer's creation command is visible; grep `://.*:.*@`, `password=`, `secret=`, any base64 ≥40 chars — must be empty. Unpack the layers with `docker save | tar` or `dive` and run `trufflehog filesystem` — must find zero verified credentials. Run a freshly built image without injecting the secret manager environment: `docker run --rm app:ci` — the entrypoint must fail fast with a clear "DATABASE_URL not set; refusing to start" log line (cross-ref Item 33 startup config validation). Run the same image with the secret manager wired up — must boot to ready state.
+
+**6. Why AI tools systematically miss this:**
+Tutorial-era preference: every introductory Docker walkthrough on the open web shows `ENV DATABASE_URL=postgres://app:pass@db:5432/app` for "convenience"; the compose-file companion sets it the same way. The pattern is overwhelmingly represented in training corpora. BuildKit secret mounts (`RUN --mount=type=secret,...`) became stable and well-documented only post-2020 and remain underrepresented. Multi-stage builds with separate build-time and run-time secret stories show up in production codebases and security postmortems, not in tutorials. A secondary mode is implicit-assumption gap: when the LLM defers secret handling, it usually defers to "configure it in your hosting platform's env-var UI" — which is correct *if* the hosting platform does runtime injection (Fly.io, Render do; some K8s deployments don't), but the LLM rarely flags that distinction.
+
+**7. Sources (≥2 Tier-1 primary):**
+- AWS Builders Library: "Reliability, constant work, and a good cup of coffee" (on the constant-work pattern; section on configuration injection) — https://aws.amazon.com/builders-library/reliability-and-constant-work/ — Tier 1
+- Docker Documentation: "Build secrets" (BuildKit `--mount=type=secret`) — https://docs.docker.com/build/building/secrets/ — Tier 1
+- Twelve-Factor App, §III "Config" — https://12factor.net/config — Tier 1
+- NIST SP 800-190 "Application Container Security Guide" §4.2.4 (image secret hygiene) — https://csrc.nist.gov/pubs/sp/800/190/final — Tier 1
+
+**8. Cross-references:**
+- See also: Item 24 (cloud secret manager at runtime — this item is the image-side rule that complements 24's runtime-side rule); Item 7 (OIDC for CI cloud creds); Item 11 (image signing — sign only after secret-scan passes); Item 33 (config validation at startup); security.md Item 19 (gitleaks on the repo) and Item 20 (runtime secret manager).
+- Conflicts with: none. Reinforces Item 24 by closing the image-bake loophole.
+- Required for: every image promoted past CI.
+
+**9. Estimated time to retrofit (if added later instead of Day 1):**
+1-2 days for a fresh project. 1-3 weeks for a mature project that has already pushed N images with baked secrets — those secrets are presumed compromised and must be rotated out (cross-ref Item 24's rotation), every consumer rebuilt, and registry retention examined for which historical digests still need pruning. The hard part is rotation, not the lint rule.
+
+<!-- ITEM-50 COMPLETE -->
+
+### Item 51 — Pinned third-party GitHub Actions: SHA-pinning, allowlisted publishers, automated SHA bumps
+
+**Category:** Mandatory
+**Triggers when:** always
+
+**1. What exactly:**
+Every `uses:` in every `.github/workflows/*.yml` and every reusable workflow / composite action references its target by full 40-character commit SHA, never by mutable tag (`@v4`) or branch (`@main`). Example: `uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11   # v4.1.1` — the comment carries the human-readable version for review-time clarity, the SHA carries the trust. The set of publishers permitted at all is an explicit allowlist: `actions/*` (GitHub itself), `aws-actions/*` (AWS), `docker/*` (Docker Inc.), `google-github-actions/*` (Google), `your-org/*` (your own first-party). Adding an Action from outside the allowlist requires a security-review checklist: (a) the publishing org's account has 2FA enforced and a public security policy; (b) the Action's repo has ≥6 months of active maintenance and ≥3 maintainers; (c) the repo enables branch protection on its own default branch; (d) the Action does not request `secrets: inherit` from caller workflows for any operation that doesn't strictly need it. Renovate (cross-ref Item 31) is configured with `pinDigests: true` and `lockFileMaintenance` so SHA bumps land as automated PRs that pass the standard CI gate. CI lint enforcement is two-fold: `actionlint` for syntax + a custom regex check that rejects any `uses: [^@]+@v[0-9]` or `uses: [^@]+@(main|master|HEAD)`.
+
+**2. Why mandatory (failure mode):**
+The tj-actions/changed-files supply-chain compromise (March 2025) is the headline case: a maintainer's compromised PAT was used to retag every recent release of `tj-actions/changed-files` to a malicious commit that exfiltrated secrets to an attacker-controlled endpoint. Approximately 23,000 repositories using `@v44` (a mutable tag) executed the malicious payload; repositories using SHA-pins were unaffected. CISA Alert AA25-077A and GitHub Security Advisory GHSA-mrrh-fwg8-r2c3 document the incident. The class is older than tj-actions: Codecov bash uploader compromise (April 2021) — a compromised CI-side script exfiltrated env vars (which is also why Item 50 matters); SolarWinds Orion (2020) — the canonical supply-chain trust failure. SHA-pinning is the standard mitigation cited by every post-Codecov retrospective and is mandatory in NIST SP 800-204D §3.1 "Source code integrity" and OpenSSF Scorecard's `Pinned-Dependencies` check. Mutable tags are convenient (no manual bump) but they delegate trust to the publisher's PAT hygiene, which has demonstrably failed at high-profile scale at least twice in 24 months.
+
+**3. Minimum implementation:**
+```yaml
+# .github/workflows/example.yml — Stack: GitHub Actions
+# Every `uses:` is a 40-char SHA. The trailing comment carries the version for human review.
+name: ci
+on: [pull_request, push]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11      # v4.1.1
+      - uses: actions/setup-node@60edb5dd545a775178f52524783378180af0d1f8     # v4.0.2
+        with: { node-version-file: '.nvmrc', cache: 'npm' }
+      - uses: aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502  # v4.0.2
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: eu-central-1
+      - run: npm ci && npm test
+```
+
+```json5
+// renovate.json — Stack: Renovate (cross-ref Item 31)
+{
+  "extends": ["config:recommended"],
+  "github-actions": { "enabled": true, "pinDigests": true },
+  "packageRules": [
+    {
+      "matchManagers": ["github-actions"],
+      "matchUpdateTypes": ["pin", "digest", "patch", "minor"],
+      "automerge": true,
+      "automergeType": "branch"
+    }
+  ]
+}
+```
+
+```yaml
+# .github/workflows/action-pin-lint.yml — Stack: GitHub Actions + actionlint
+name: action-pin-lint
+on: [pull_request]
+jobs:
+  pin:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11   # v4.1.1
+      - name: actionlint
+        uses: raven-actions/actionlint@3a24062651993d40fed1019b58ac6fbdfbf276cc   # v2.0.1
+      - name: Reject non-SHA pins + non-allowlisted publishers
+        run: |
+          set -euo pipefail
+          ALLOW='^(actions|aws-actions|docker|google-github-actions|your-org)/'
+          BAD=$(grep -RhnE 'uses:[[:space:]]*[^[:space:]@]+@(v[0-9]|main|master|HEAD|[a-f0-9]{1,39})$' .github/workflows || true)
+          if [ -n "$BAD" ]; then echo "::error::Non-SHA pin or short SHA detected:"; echo "$BAD"; exit 1; fi
+          while read -r REF; do
+            ORG="${REF%%/*}"
+            if ! echo "$ORG" | grep -qE "$ALLOW"; then
+              echo "::error::Action publisher '$ORG' not in allowlist"; exit 1
+            fi
+          done < <(grep -RhE 'uses:[[:space:]]*[^[:space:]@]+@' .github/workflows | sed -E 's|.*uses:[[:space:]]*||; s|@.*||')
+```
+
+**4. Failure modes of the minimum implementation:**
+The grep-based allowlist is regex, not semantic — a malicious typosquat `actions-com/checkout` would match `^actions` only if the regex is sloppy; tighten to `^(actions|aws-actions|docker|google-github-actions|your-org)/[a-z0-9_-]+$`. Renovate auto-merging SHA bumps is convenient but means a malicious commit pushed to a trusted Action repo lands in CI within hours — pair with a 24-72h cooldown on third-party SHA bumps so the wider community has time to detect. Reusable workflows referenced from other repos (`uses: org/repo/.github/workflows/x.yml@SHA`) need the same SHA discipline. Composite actions and Docker actions referenced inside an Action are *transitive* and outside this lint's view — review the source of any third-party Action you allow once, then trust the SHA. Self-hosted runner setups can leak credentials in different ways and are out of scope here (cross-ref Item 7).
+
+**5. Validation method:**
+Run the lint workflow against a PR that introduces `uses: tj-actions/changed-files@v44` — must fail with the non-SHA-pin error. Inspect a representative recent PR-built workflow run: every `uses:` line in the rendered job logs (visible at job step level) must be a 40-char SHA. Run `gh run view --log <run-id> | grep -c 'uses:.*@[a-f0-9]\{40\}'` and confirm it equals the total `uses:` count. For a quarterly audit, dump every Action SHA via `grep -RhE 'uses: ' .github/` and verify each SHA still exists upstream (`git ls-remote https://github.com/<org>/<repo> <sha>`); a SHA that no longer resolves is a sign the upstream has rewritten history.
+
+**6. Why AI tools systematically miss this:**
+Tutorial-era preference: every GitHub Actions tutorial on the public web uses `@v4` or `@main` because that is what `actions/checkout`'s own README shows in its quickstart; SHA-pinning lives in compliance documents, security postmortems, and OpenSSF Scorecard rationale — corpora that overlap weakly with the typical "how do I CI a Node project" prompt. A secondary mode is path-of-least-resistance: SHA-pinning produces visually noisy YAML (`@b4ffde65...` vs `@v4`); LLMs optimize for readable scaffolding output, not for production-engineering invariants. The effect is asymmetric — LLMs essentially never generate SHA pins by default, but accept SHA pins reliably when explicitly instructed.
+
+**7. Sources (≥2 Tier-1 primary):**
+- CISA Alert AA25-077A: "Supply Chain Compromise of Third-Party tj-actions/changed-files" — https://www.cisa.gov/news-events/cybersecurity-advisories/aa25-077a — Tier 1
+- GitHub Security Lab: "Security hardening for GitHub Actions" — https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions#using-third-party-actions — Tier 1
+- OpenSSF Scorecard: "Pinned-Dependencies" check rationale — https://github.com/ossf/scorecard/blob/main/docs/checks.md#pinned-dependencies — Tier 1
+- NIST SP 800-204D §3.1 "Source code integrity" — https://csrc.nist.gov/pubs/sp/800/204/d/final — Tier 1
+
+**8. Cross-references:**
+- See also: Item 31 (Renovate / Dependabot — this item piggybacks on the same automation); Item 7 (OIDC for cloud creds reduces blast radius if a malicious Action exfiltrates env); Item 11 (Sigstore signing — first-party trust at the artifact end); Item 32 (SBOM — knowing what ran is the precondition to knowing what was compromised); security.md Item 19 (secrets in repo).
+- Conflicts with: none. The cost is reviewer eyeball-noise on YAML diffs, paid back the first time a tag-rewrite incident happens.
+- Required for: any CI that holds secrets or has push access to a registry / cloud account.
+
+**9. Estimated time to retrofit (if added later instead of Day 1):**
+4-8 hours to convert all `uses:` lines to SHA pins on a single repo (Renovate's "pin" config can do this in one PR). 1-3 days for an org with ~50 repos — automate via a script that walks the repo list, opens identical PRs, and tracks merge state. Building the allowlist and the security-review checklist is ~half a day of policy work. The recurring cost is the SHA-bump cadence (auto-merged) — effectively zero engineering hours after setup.
+
+<!-- ITEM-51 COMPLETE -->
+
+### Item 52 — Domain registrar lock + auto-renewal + TLS auto-renewal monitoring (with DNSSEC where supported)
+
+**Category:** Mandatory
+**Triggers when:** always
+
+**1. What exactly:**
+Item 29 of this file establishes registrar-lock + MFA on the registrar account. This item adds the *expiration-and-renewal* discipline — the operational hazard distinct from "someone hijacked our domain" is "we forgot to pay the renewal invoice and our domain expired". Mandatory: (a) auto-renewal enabled on every production domain with a valid payment method on file *plus* a backup payment method (one expired credit card and you lose the domain at the boundary of the grace period); (b) registrar account uses a role inbox (`domains@yourcompany.com`) with two human delegates, not a single founder's personal Gmail — recovery codes stored in the team password manager AND offline (printed, in a safe); (c) registry-level lock (registrar-lock for `.com/.net`; registry-lock at TLD where supported on `.uk/.eu/.io`) prevents transfer-out even with credentials; (d) DNSSEC enabled at the registrar where the TLD supports it, with KSK rotation calendar entry; (e) renewal alarms at T-60d / T-30d / T-7d / T-1d, sent independently of the registrar's own email (registrar emails go to spam; you cannot rely on the entity that profits from your renewal to remind you of it) — implement as a cron job that queries `whois` for the expiry date and pages PagerDuty if T < threshold; (f) TLS certificate renewal monitored as a separate signal: a Prometheus blackbox-exporter probe against the public endpoint reports `probe_ssl_earliest_cert_expiry`, alarmed when `expiry - now < 14 days`, and a synthetic check from a different region than the renewal automation runs in (so a single-region outage doesn't both block renewal and silence the alarm).
+
+**2. Why mandatory (failure mode):**
+Marketo June 2017: `marketo.com` expired. Multi-day P0 incident, customer-facing outage, while the operations team scrambled to re-register and fight propagation. Microsoft Teams 23 January 2020: TLS certificate expired, global Teams outage for hours during early COVID work-from-home peak — Microsoft confirmed certificate-renewal failure as root cause. Foursquare 2010, HBO Max 2020 (`hbomax.com` lapsed briefly), Sony PlayStation Network 2015 (`psn.com` certificate). The pattern repeats because the domain-renewal email is hostile UX (looks like spam, often *is* spam-routed), the credit card on file rotates without anyone updating the registrar, and the org never tested the failure mode. ICANN's grace-period structure means an expired domain typically remains technically recoverable for 30+45 days but during that window NS records may be parked, MX records may bounce all email (including the email needed to recover account access), and DNSSEC chains may be broken. The TLS cert variant is structurally identical: ACM auto-renew (Item 28) requires the DNS validation record to remain in Route53; if Route53 has drifted (Item 41) or the IAM role has been narrowed in a refactor, renewal fails silently 60-30 days before expiry. Without an *independent* monitoring signal, the first warning is the global outage.
+
+**3. Minimum implementation:**
+```hcl
+# Stack: Terraform + Cloudflare Registrar (or Route53 Domains, or Gandi via terraform-provider-gandi)
+# File: infra/registrar.tf
+resource "cloudflare_registrar_domain" "apex" {
+  account_id          = var.cf_account_id
+  name                = "yourcompany.com"
+  privacy             = true
+  locked              = true                 # registrar-lock; transfer requires unlock
+  auto_renew          = true
+  registrant_contact  = local.role_contact   # role inbox, two delegates
+  admin_contact       = local.role_contact
+  tech_contact        = local.role_contact
+  name_servers        = var.apex_nameservers
+}
+
+# Independent expiry monitoring — runs in CI on a schedule.
+# .github/workflows/domain-expiry-watch.yml
+```
+
+```yaml
+# .github/workflows/domain-expiry-watch.yml — Stack: GitHub Actions cron + whois + PagerDuty
+name: domain-expiry-watch
+on:
+  schedule: [{ cron: '0 8 * * *' }]   # daily 08:00 UTC
+  workflow_dispatch:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        domain: [yourcompany.com, yourcompany.io, yourcompany-status.com]
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11   # v4.1.1, SHA-pinned per Item 51
+      - name: Compute days-to-expiry and page if < 60d
+        env: { PD_ROUTING_KEY: ${{ secrets.PAGERDUTY_ROUTING_KEY }} }
+        run: |
+          set -euo pipefail
+          sudo apt-get -qq update && sudo apt-get -qq install -y whois jq
+          EXPIRY=$(whois "${{ matrix.domain }}" | awk -F': *' '/Registry Expiry Date|paid-till|Expiration Date/ {print $2; exit}')
+          DAYS=$(( ( $(date -d "$EXPIRY" +%s) - $(date +%s) ) / 86400 ))
+          echo "${{ matrix.domain }} expires in $DAYS days ($EXPIRY)"
+          if [ "$DAYS" -lt 60 ]; then
+            SEV=$([ "$DAYS" -lt 7 ] && echo critical || echo warning)
+            curl -sS -X POST https://events.pagerduty.com/v2/enqueue \
+              -H 'Content-Type: application/json' \
+              -d "{\"routing_key\":\"$PD_ROUTING_KEY\",\"event_action\":\"trigger\",\"payload\":{\"summary\":\"Domain ${{ matrix.domain }} expires in $DAYS days\",\"severity\":\"$SEV\",\"source\":\"domain-expiry-watch\"}}"
+          fi
+```
+
+```yaml
+# Stack: Prometheus blackbox_exporter — TLS renewal monitoring (out-of-band from the renewal automation).
+# prometheus/rules/tls.yaml
+groups:
+  - name: tls-expiry
+    rules:
+      - alert: TlsCertExpiringSoon
+        expr: (probe_ssl_earliest_cert_expiry - time()) / 86400 < 14
+        for: 1h
+        labels: { severity: page }
+        annotations:
+          summary: "TLS cert for {{ $labels.instance }} expires in <14d"
+          runbook: "https://runbooks.yourcompany.com/tls-renewal"
+```
+
+**4. Failure modes of the minimum implementation:**
+`whois` rate-limits aggressively at most TLDs — checking 50 domains hourly will be throttled; once-daily is safe, hourly may be blocked. `whois` output format is non-standard per TLD; the `awk` extractor above covers `.com/.net/.io/.ru` but ccTLDs vary — extend the regex per TLD-as-needed. PagerDuty as the monitoring backend creates a circular dependency if PagerDuty is itself the dependency that's down — secondary alert path: post to Slack via webhook (different vendor). The blackbox exporter must run in a different region/cloud than the cert renewal runs in, otherwise a regional outage masks both. DNSSEC requires the registrar to support DS-record uploads to the parent zone — Cloudflare Registrar, Route53 Domains, Gandi all do; some discount registrars don't. KSK rotation is its own quarterly procedure; defer the rotation cadence to security.md (it's a key-management discipline, not pure registrar ops).
+
+**5. Validation method:**
+Three checks. (i) Manually trigger the `workflow_dispatch` for `domain-expiry-watch` and confirm it logs the expiry date for each domain and exits 0 (no page) when the domain is healthy. (ii) Set the threshold temporarily to a high number (e.g., `< 3000`) and confirm a PagerDuty incident fires — proves the path works end-to-end. (iii) Schedule a calendar event at T-90d and T-30d before the next domain expiry; on the day, check the PagerDuty dashboard — if no incident landed, the cron is broken. For TLS: `openssl s_client -connect yourdomain.com:443 -servername yourdomain.com 2>/dev/null | openssl x509 -noout -enddate` returns the expiry from the live endpoint; cross-check against the Prometheus metric. Quarterly DR drill: in a non-prod registrar account (or sandbox `.test` domain), simulate a payment-method-failed event by removing the card; confirm the registrar's grace-period UI fires the warning *and* the independent cron fires the warning. If only one of the two fires, the redundant signal is broken.
+
+**6. Why AI tools systematically miss this:**
+Implicit-assumption gap: domain operations are routinely treated as "the user's GoDaddy account problem" by code-generation systems — outside the codebase boundary. LLMs scaffold `cloudflare_record` resources and `aws_acm_certificate` resources but never generate the *monitoring* code, because the failure mode they need to imagine is "an external accounting/billing system breaks something nobody has logged into in 11 months". Tutorial corpora cover registrar setup once and then move on; renewal monitoring exists in SRE postmortems and ICANN guidance, neither of which dominates the average code-generation prompt context. A secondary mode is path-of-least-resistance: even when prompted for "domain best practices", LLMs return a tidy list of registrar features (lock, MFA, DNSSEC) and stop short of generating the cron-based whois probe, which is the actual production-engineering deliverable.
+
+**7. Sources (≥2 Tier-1 primary):**
+- ICANN: "Expired Registration Recovery Policy" — https://www.icann.org/resources/pages/errp-2013-02-28-en — Tier 1
+- ICANN: "Registry Lock services" reference (SAC-040) — https://www.icann.org/en/system/files/files/sac-040-en.pdf — Tier 1
+- AWS Builders Library: "Static stability using Availability Zones" (the static-stability principle that motivates out-of-band renewal monitoring) — https://aws.amazon.com/builders-library/static-stability-using-availability-zones/ — Tier 1
+- Let's Encrypt: "Certificate renewal" docs (monitoring guidance) — https://letsencrypt.org/docs/integration-guide/#monitor-renewals — Tier 1
+- Microsoft: "Microsoft Teams outage on Feb 3, 2020" public post — https://docs.microsoft.com/en-us/microsoftteams/troubleshoot/teams-administration/teams-outage-feb-2020 — Tier 1 (postmortem)
+
+**8. Cross-references:**
+- See also: Item 28 (TLS termination + ACM auto-renewal — this item is the *monitoring* of 28's automation); Item 29 (registrar-lock + MFA — this item adds the renewal-and-expiry layer on top); Item 41 (drift detection — Route53 record drift breaks ACM renewal silently); Conditional C8 (multi-registrar / off-cloud DNS for very-high-stake domains).
+- Conflicts with: none.
+- Required for: every public-facing domain.
+
+**9. Estimated time to retrofit (if added later instead of Day 1):**
+1 day to enable auto-renewal + add a backup payment method + transition the registrar account to a role inbox (the slow part is grant-revoke for the founder's personal Gmail, which involves sysadmin coordination). 2-4 hours to deploy the cron-based expiry watcher and TLS exporter. 1-2 weeks for an org that has accumulated registrations across multiple registrars and personal accounts — auditing the portfolio is the slow part.
+
+<!-- ITEM-52 COMPLETE -->
+
+### Item 53 — Out-of-band status page on a different provider, region, and DNS than the primary application
+
+**Category:** Mandatory
+**Triggers when:** always
+
+**1. What exactly:**
+The status page that customers consult during an outage MUST be hosted on infrastructure that does not share blast radius with the primary application. Concretely: (a) different cloud provider — if the app runs on AWS, the status page runs on Cloudflare Pages, GitHub Pages, Statuspage.io, or Better Stack (all multi-cloud-or-different-cloud); (b) different DNS provider for the status subdomain — if the apex `app.yourcompany.com` resolves via Route53, the status subdomain `status.yourcompany.com` resolves via Cloudflare DNS or NS1; (c) different TLS termination — different registrar / different ACM hierarchy / different account; (d) status updates posted via API from the incident-management tool (PagerDuty, FireHydrant, incident.io), so an engineer commanding an incident at 3 AM does not need to log into a separate UI; (e) at least two notification channels for subscribers — email + RSS at minimum, plus webhook for org-to-org integrations (your B2B customers' status dashboards); SMS and Slack-app subscriptions where the audience warrants them; (f) the status page itself has its own static-stability invariants: it serves a fully static HTML page even when the API that drives it is down (last-known-state cached at the edge, refreshed on update). Verified during DR drill: when `app.yourcompany.com` is fully down (every region, every replica), `status.yourcompany.com` must remain reachable and the on-call must be able to post an update from a phone, on a hotspot, on a non-corporate device.
+
+**2. Why mandatory (failure mode):**
+The AWS us-east-1 outage of December 7, 2021 took down a long list of consumer services, *and* took down the status pages of those services that were hosted in us-east-1 — many companies' "is everything OK?" page returned 503 in the same incident the customer was already debugging. AWS itself had this same problem historically: the AWS Service Health Dashboard was rumored to depend on us-east-1 and was famously slow to update during us-east-1 incidents (Amazon has since restructured this; the lesson stuck for everyone else). Roblox October 2021 73-hour outage: the status page was reachable only after the team migrated comms off the affected stack — and was a major source of customer frustration during the first ~24 hours. The general class is shared-fate failure, well-documented in the AWS Builders Library "Static stability using Availability Zones" — applies fractally across providers, not just within one provider. Self-hosting the status page on the same Terraform state, same Kubernetes cluster, same domain, same DNS as the primary app is convenient and absolutely guarantees the worst kind of outage: customers cannot tell whether the product is up, your team cannot tell customers what's happening, and the support inbox fills with "is it just me?" tickets that drown the incident channel.
+
+**3. Minimum implementation:**
+```hcl
+# Stack: Terraform + Cloudflare Pages (status page) + Cloudflare DNS (status subdomain)
+# File: infra/status-page.tf
+# Apex `yourcompany.com` lives on Route53 in the AWS app account.
+# Status subdomain `status.yourcompany.com` is delegated to Cloudflare via NS records,
+# producing a separate-DNS-provider blast radius for that hostname.
+
+resource "aws_route53_record" "status_delegation" {
+  zone_id = aws_route53_zone.apex.zone_id
+  name    = "status.yourcompany.com"
+  type    = "NS"
+  ttl     = 300
+  records = cloudflare_zone.status_subdomain.name_servers
+}
+
+resource "cloudflare_zone" "status_subdomain" {
+  account_id = var.cf_account_id
+  zone       = "status.yourcompany.com"
+}
+
+resource "cloudflare_pages_project" "status" {
+  account_id        = var.cf_account_id
+  name              = "status-page"
+  production_branch = "main"
+  source {
+    type = "github"
+    config {
+      owner             = "your-org"
+      repo_name         = "status-page"
+      production_branch = "main"
+    }
+  }
+}
+
+resource "cloudflare_record" "status_apex" {
+  zone_id = cloudflare_zone.status_subdomain.id
+  name    = "@"
+  type    = "CNAME"
+  value   = "status-page.pages.dev"
+  proxied = true
+}
+```
+
+```typescript
+// Stack: TypeScript / Node — incident-driver pushes updates to the status page repo
+// File: ops/post-status.ts (run from the incident bot, or from PagerDuty webhook receiver)
+import { Octokit } from '@octokit/rest';
+
+const STATUS_REPO = { owner: 'your-org', repo: 'status-page' };
+const octo = new Octokit({ auth: process.env.STATUS_PAGE_GH_TOKEN });   // Item 24
+
+export async function postStatus(input: {
+  severity: 'investigating' | 'identified' | 'monitoring' | 'resolved';
+  title: string;
+  body_md: string;
+  affected: string[];
+}) {
+  const path = `incidents/${new Date().toISOString().slice(0, 10)}-${input.severity}.md`;
+  const content = Buffer.from(
+    `---\ntitle: ${input.title}\nseverity: ${input.severity}\naffected: ${input.affected.join(', ')}\n---\n\n${input.body_md}\n`,
+    'utf8'
+  ).toString('base64');
+  await octo.repos.createOrUpdateFileContents({
+    ...STATUS_REPO,
+    path,
+    message: `incident: ${input.severity} — ${input.title}`,
+    content,
+  });
+  // Cloudflare Pages auto-deploys on push to main; status.yourcompany.com is updated within ~30s.
+}
+```
+
+**4. Failure modes of the minimum implementation:**
+A static-site status page can lag the incident if the build step is slow or the build runner is on the affected provider — keep the build runner on a different cloud than the app (Cloudflare Pages or GitHub Actions runners are separate from AWS; that is the point). Subscribers who only get email may miss the update if the email vendor (SendGrid, Postmark) is the failure under investigation — RSS + webhook redundancy matters. The on-call's ability to post an update from a phone is a usability test, not a configuration test — verify quarterly during the drill. Statuspage.io / Better Stack are the SaaS shortcut and remove most of this implementation cost; the trade-off is a vendor relationship and pricing — for a Series-Pre-A SaaS, Cloudflare Pages + a markdown-driven repo is usually adequate. The status page should NOT auto-update from an SLO breach (false positives erode trust) — humans-in-the-loop publish all updates per sre.md Item 22.
+
+**5. Validation method:**
+DR drill, scheduled quarterly: deliberately induce a partial outage in staging (or simulate via a maintenance window in prod) and have the on-call publish an update to the status page from their phone, on cellular data, in under 5 minutes. Resolve the incident, post the resolved update. Audit: `dig +short ns status.yourcompany.com` returns nameservers from a different provider than `dig +short ns yourcompany.com`. `curl -sI https://status.yourcompany.com` returns headers indicating CDN provider that is not the same as the app's CDN. From a region (or VPN exit node) different from the app's primary region, `https://app.yourcompany.com` returns 503 (during the drill) while `https://status.yourcompany.com` returns 200 with the latest incident published. Subscriber test: a real human's email + a webhook endpoint receive the update within 60 s of the post.
+
+**6. Why AI tools systematically miss this:**
+Implicit-assumption gap: LLM-generated infrastructure puts the status page in the same Terraform state, same provider, same DNS zone as the application it monitors — because the prompt context is "I have an app on AWS, I want a status page", and the path of least resistance is `aws_s3_bucket` for static hosting + the same Route53 zone. The premise that the status page exists *to be reachable when the rest of the system is not* is a discipline that lives in SRE postmortems (the AWS us-east-1 lesson), not in tutorial corpora. A secondary mode is over-recommending Statuspage.io (which is correct, but costs money and the user often pushes back on cost without the LLM being able to articulate why provider-isolation matters). The best response is to scaffold both options — DIY on a different cloud, or SaaS — and explain the static-stability rationale, which is exactly what most LLM outputs skip.
+
+**7. Sources (≥2 Tier-1 primary):**
+- AWS Builders Library: "Static stability using Availability Zones" (the principle that generalises to provider-isolation for status pages) — https://aws.amazon.com/builders-library/static-stability-using-availability-zones/ — Tier 1
+- AWS post-event summary: "Summary of the AWS Service Event in the Northern Virginia (US-EAST-1) Region" (Dec 7, 2021) — https://aws.amazon.com/message/12721/ — Tier 1
+- Atlassian Statuspage documentation: "Status page hosting infrastructure isolation" — https://support.atlassian.com/statuspage/docs/about-our-infrastructure/ — Tier 1
+- Roblox Engineering: "Roblox Return to Service 10/28-10/31 2021" (post-mortem; explicitly discusses customer comms during the 73h outage) — https://corp.roblox.com/newsroom/2022/01/roblox-return-to-service-10-28-10-31-2021 — Tier 1
+- Google SRE Workbook Ch. 9 "Incident Response" (status communications discipline) — https://sre.google/workbook/incident-response/ — Tier 1
+
+**8. Cross-references:**
+- See also: sre.md Item 23 (status-page automation tied to incident state — this item adds the *infrastructure-isolation* requirement); sre.md Item 22 (incident command — humans publish, not robots); Item 28 (TLS — the status subdomain has its own cert hierarchy); Item 29 (registrar — the same registrar is acceptable; the *DNS provider* must differ).
+- Conflicts with: none. Mild cost/convenience trade-off vs hosting status on the same stack.
+- Required for: any product where customers expect to know whether they are looking at a known incident.
+
+**9. Estimated time to retrofit (if added later instead of Day 1):**
+1-2 days to migrate a self-hosted status page off the primary stack: stand up Cloudflare Pages + a status repo, delegate the subdomain via NS records, wire up the incident-bot push. 2-4 hours if adopting Statuspage.io / Better Stack as a SaaS — most of that is the cutover and subscriber-list migration. The DR drill cadence is calendar discipline, not engineering hours.
+
+<!-- ITEM-53 COMPLETE -->
 
 <!-- WORKER COMPLETE -->

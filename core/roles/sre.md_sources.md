@@ -15,10 +15,11 @@ The two books are the primary framework for this role per briefing §4. Chapter-
 ### Book chapters (SRE Book, Beyer et al. 2016)
 | Reference | Cited by item(s) |
 |---|---|
-| Ch. 3 ("Embracing Risk") | 3 |
+| Ch. 3 ("Embracing Risk") | 3, 46 |
 | Ch. 4 ("Service Level Objectives") | 1, 2, 5, 29 |
-| Ch. 6 ("Monitoring Distributed Systems") | 10, 11, 12, 13, 14, 17, 21, 28, 29, 32, 37 |
-| Ch. 11 ("Being On-Call") | 18, 20, 21, 31, 44, 45 |
+| Ch. 6 ("Monitoring Distributed Systems") | 10, 11, 12, 13, 14, 17, 21, 28, 29, 32, 37, 46 |
+| Ch. 8 ("Release Engineering") | 47 |
+| Ch. 11 ("Being On-Call") | 18, 20, 21, 31, 44, 45, 46 |
 | Ch. 14 ("Managing Incidents") | 19, 22, 23, 25 |
 | Ch. 15 ("Postmortem Culture: Learning from Failure") | 24 |
 | Ch. 16 ("Tracking Outages") | 6, 7, 8, 33, 35 |
@@ -40,6 +41,7 @@ The two books are the primary framework for this role per briefing §4. Chapter-
 | Ch. 9 ("Incident Response") | 14, 19, 22, 25 |
 | Ch. 10 ("Postmortem Culture: Learning from Failure") | 24 |
 | Ch. 11 ("Managing Load") | 42 |
+| Ch. 16 ("Canarying Releases") | 47 |
 
 ### Public mirror URLs (where used directly)
 | URL | Cited by item(s) |
@@ -63,6 +65,9 @@ The two books are the primary framework for this role per briefing §4. Chapter-
 | https://aws.amazon.com/builders-library/implementing-health-checks/ | 26, 27 |
 | https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/ | 27, 30 |
 | https://aws.amazon.com/builders-library/avoiding-insurmountable-queue-backlogs-in-distributed-systems/ | 11 |
+| https://aws.amazon.com/builders-library/static-stability-using-availability-zones/ | 46 |
+| https://aws.amazon.com/builders-library/going-faster-with-continuous-delivery/ | 47 |
+| https://aws.amazon.com/builders-library/automating-safe-hands-off-deployments/ | 47 |
 
 ## AWS Documentation — Tier 1
 
@@ -182,6 +187,8 @@ The two books are the primary framework for this role per briefing §4. Chapter-
 | URL | Cited by item(s) |
 |---|---|
 | https://about.gitlab.com/blog/2017/02/10/postmortem-of-database-outage-of-january-31/ | 38 |
+| https://blog.roblox.com/2022/01/roblox-return-to-service-10-28-10-31-2021/ | 46 |
+| https://www.datadoghq.com/blog/2023-03-08-multiregion-infrastructure-connectivity-issue/ | 47 |
 
 ## Book references — Tier 1 (chapter-only citations)
 

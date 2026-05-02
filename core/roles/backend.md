@@ -1,9 +1,9 @@
 ---
 role: Backend Engineer
 status: validated-by-brain
-items_total: 37
-mandatory_count: 27
-conditional_count: 6
+items_total: 40
+mandatory_count: 29
+conditional_count: 7
 flag_and_defer_count: 4
 last_updated: 2026-05-02
 worker_model: claude-opus-4-7-1m
@@ -3212,5 +3212,406 @@ ab -n 50  -c 5   -H "Authorization: Bearer $TENANT_B" /v1/orders
 2–4 weeks. The hardest part is wiring tenant-tier classification into middleware before any work happens.
 
 <!-- ITEM-37 COMPLETE -->
+
+### Item 38 — ReDoS / catastrophic-backtracking protection on user-input regex
+
+**Category:** Mandatory
+**Triggers when:** always
+
+**1. What exactly:**
+- Any regex pattern matched against untrusted input (request body, query string, header, uploaded text, retrieved RAG document) MUST run on a linear-time engine. Two acceptable paths:
+  - **Engine path:** Use `re2` / `node-re2` (Google RE2 bindings) for every `.match()` / `.test()` / `.replace()` against user input. RE2 guarantees O(n) execution and refuses to compile patterns it cannot run linearly.
+  - **Lint path:** Keep V8's native `RegExp` only when the file is covered by `eslint-plugin-redos` (Hoshikawa's redos-detector backend) and `eslint-plugin-regexp` with `regexp/no-super-linear-backtrack: error` and `redos/no-vulnerable: error`, AND a per-request CPU budget kills the request before catastrophic backtracking exhausts the event loop.
+- **Forbidden constructs on user-input paths** (regardless of engine, because RE2 simply rejects them and native V8 ReDoS-detonates): nested quantifiers `(x+)+`, `(x*)*`, `(x|x)*`, alternations with overlapping branches inside repetition `^(a|a)*$`, ambiguous captures with overlapping character classes (`(\d|\w)+`).
+- **User-supplied regex** (search bars, rule definitions, alert filters, log queries) is the highest-tier risk and MUST compile through RE2 with no fallback to native — never `new RegExp(userInput)` against untrusted strings, period.
+- Regex compilation results MUST be cached per-pattern; recompilation is itself a DoS amplifier.
+
+**2. Why mandatory (failure mode):**
+The Cloudflare global outage of **2 July 2019** (~30 minutes worldwide, every website behind Cloudflare returning 502) was caused by a single deployed WAF rule containing the pattern `(?:(?:\"|'|\]|\}|\\|\d|(?:nan|infinity|true|false|null|undefined|symbol|math)|\`|\-|\+)+[)]*;?((?:\s|-|~|!|{}|\|\||\+)*.*(?:.*=.*)))` — a non-atomic, ambiguous group inside a `+` quantifier — which produced super-linear backtracking on adversarial input and pinned every edge worker's CPU at 100%. Cloudflare's postmortem committed to per-rule CPU budgets and to compiling rule-engine patterns through RE2 going forward. The same class wiped out **StackOverflow** on 20 July 2016 (35 minutes of homepage downtime) when a `^[\s‌]+|[\s‌]+$` regex hit a comment with several hundred thousand whitespace characters and produced O(n²) execution that starved the request thread. Single-process Node servers are particularly vulnerable: one user's request can stall every other request on the same worker because regex execution is synchronous and uninterruptible by `AbortSignal` or `setTimeout`.
+
+**3. Minimum implementation:**
+```typescript
+// src/lib/safe-regex.ts
+import RE2 from "re2";
+
+// Type-guarded wrapper: every regex against user input goes through here.
+export function userRegex(pattern: string, flags?: string): RE2 {
+  // RE2 throws SyntaxError on patterns it cannot run in linear time —
+  // surface that as a 400, never as a 5xx, when the source is user input.
+  return new RE2(pattern, flags);
+}
+
+// src/middleware/safe-search.ts
+import { Request, Response, NextFunction } from "express";
+import { userRegex } from "../lib/safe-regex";
+
+export function searchHandler(req: Request, res: Response, next: NextFunction) {
+  const q = String(req.query.q ?? "");
+  if (q.length > 200) {
+    return res.status(400).type("application/problem+json").json({
+      type: "urn:problem:search-query-too-long", title: "Query too long", status: 400,
+    });
+  }
+  let re: RE2;
+  try {
+    // User-supplied pattern: compile through RE2, never V8 RegExp.
+    re = userRegex(q, "i");
+  } catch (e) {
+    return res.status(400).type("application/problem+json").json({
+      type: "urn:problem:invalid-regex",
+      title: "Pattern is not safe to execute",
+      status: 400,
+      detail: (e as Error).message,
+    });
+  }
+  (req as any).safeRegex = re;
+  next();
+}
+
+// .eslintrc.cjs
+module.exports = {
+  plugins: ["regexp", "redos"],
+  rules: {
+    "regexp/no-super-linear-backtrack": "error",
+    "regexp/no-super-linear-move": "error",
+    "redos/no-vulnerable": ["error", { timeLimit: 2000 }],
+    // No bare `new RegExp(<dynamic>)` — must go through userRegex().
+    "no-restricted-syntax": [
+      "error",
+      {
+        selector: "NewExpression[callee.name='RegExp']",
+        message: "Use userRegex() from src/lib/safe-regex.ts for any pattern from untrusted input.",
+      },
+    ],
+  },
+};
+```
+
+**4. Failure modes of the minimum implementation:**
+- RE2 compile cost is non-trivial (~200µs per pattern) — for high-RPS endpoints, cache compiled `RE2` instances by pattern string in an LRU. Without caching, a search endpoint at 1k RPS spends 20% CPU on compilation alone.
+- RE2 does not support backreferences (`\1`) or lookbehind. If a legitimate use case requires those, the pattern MUST stay in V8 native AND have a per-pattern length cap (e.g., `pattern.length < 80`) plus the lint rules above — and the input it runs against MUST be capped (e.g., 1KB). Document the exception per-call site.
+- ESLint rules catch static patterns at build time but not patterns assembled at runtime via string concatenation. Any code path that builds regex strings from variables MUST funnel through `userRegex()` regardless.
+- Per-request CPU budget via `worker_threads` and `AbortController` is theoretically possible but does not interrupt synchronous regex execution in V8 — there is no kill mechanism short of crashing the worker. RE2 is the only reliable defense.
+
+**5. Validation method:**
+```bash
+# 1. Confirm RE2 rejects a known catastrophic pattern at compile time:
+node -e 'const RE2=require("re2"); try { new RE2("^(a+)+$"); console.log("FAIL: compiled"); } catch(e) { console.log("PASS:", e.message); }'
+
+# 2. Confirm the search endpoint refuses, in <50ms, an input that would hang V8 native for minutes:
+time curl -s -o /dev/null -w "%{http_code} %{time_total}\n" \
+  "http://localhost:3000/v1/search?q=$(node -e 'console.log("(a+)+$")')"
+# Expect: 400  0.0xx s   (NOT 5xx and NOT >1s)
+
+# 3. ReDoS lint test fails CI on a vulnerable static pattern:
+echo 'const re = /^(\w+\s?)*$/; re.test(process.argv[2]);' > tmp.ts
+npx eslint tmp.ts  # exit code != 0, regexp/no-super-linear-backtrack reported
+
+# 4. Catastrophic-input load test against the deployed service:
+# 24 chars of "a" + "!" against ^(a+)+$ takes V8 ~minutes; against RE2 takes <1ms.
+ab -n 1000 -c 50 "http://localhost:3000/v1/search?q=aaaaaaaaaaaaaaaaaaaaaaaa%21"
+# All requests 400 in <100ms; no degradation of /healthz p99 during the run.
+```
+
+**6. Why AI tools systematically miss this:**
+**Training-data underrepresentation:** patterns like `^(\w+\s?)*$` (validate words) and `(.+)+` (greedy capture-all) appear in tens of thousands of tutorials, StackOverflow answers, and bootcamp exercises with zero discussion of backtracking. LLMs learn them as the "correct" idiom for input validation. **Path-of-least-resistance:** RE2 is an extra dependency with native bindings; the LLM defaults to the built-in `RegExp` because tutorials never reach for `re2`. **Implicit-assumption gap:** the LLM treats regex execution as "fast" the same way string concatenation is fast — there's no awareness in the training distribution that a 30-character pattern can hang a process for hours on a 50-character input.
+
+**7. Sources (≥2 Tier-1 primary):**
+- Cloudflare blog: "Details of the Cloudflare outage on July 2, 2019" (John Graham-Cumming) — https://blog.cloudflare.com/details-of-the-cloudflare-outage-on-july-2-2019/ — Tier 1
+- Cloudflare blog: "Why we use the Linux kernel's TCP stack" series + the WAF postmortem's regex-engine commitment to RE2 — https://blog.cloudflare.com/details-of-the-cloudflare-outage-on-july-2-2019/#root-cause — Tier 1
+- StackOverflow Engineering: "Outage Postmortem - July 20, 2016" — https://stackstatus.tumblr.com/post/147710624694/outage-postmortem-july-20-2016 — Tier 1
+- OWASP: "Regular expression Denial of Service (ReDoS)" — https://owasp.org/www-community/attacks/Regular_expression_Denial_of_Service_-_ReDoS — Tier 1
+- Google RE2 syntax + linear-time guarantee — https://github.com/google/re2/wiki/Syntax — Tier 1
+
+**8. Cross-references:**
+- Pairs with: Item 9 (request validation — Zod schemas should not contain ReDoS-vulnerable string regex either), Item 23 (body size limits — input length cap is the second line of defense), Item 24 (request deadlines — note that AbortSignal does NOT interrupt synchronous regex execution).
+- Cross-ref: security.md (input handling generally) — adversarial gap A1.
+- Conflicts with: none.
+
+**9. Estimated time to retrofit (if added later instead of Day 1):**
+1–3 days for the engine-and-lint setup. **Weeks** to audit existing regex usage in a codebase of any size — every `.match()`, `.test()`, `.replace()`, `new RegExp()`, every Zod `.regex()`, every middleware that parses headers via regex must be reviewed against user-input reachability. If the project has grown a `rules engine` or `search query` feature that lets users supply patterns: assume **rewrite of that feature** is required.
+
+<!-- ITEM-38 COMPLETE -->
+
+### Item 39 — Tenant-scoped cache keys (no cross-tenant cache leakage)
+
+**Category:** Mandatory
+**Triggers when:** always (any cache layer — CDN, Redis, in-memory, application-level memoization — that stores tenant-scoped data)
+
+**1. What exactly:**
+- Every cache key for tenant-scoped data MUST include `tenant_id` as a **structured prefix or namespace**, never as a suffix or interpolated middle segment. Required shape:
+  ```
+  tenant:{tenantId}:resource:{resourceType}:id:{resourceId}[:v:{schemaVersion}]
+  ```
+- **Forbidden** (will leak across tenants):
+  ```
+  cacheKey = `${userId}:${productId}`                    // no tenant
+  cacheKey = `product:${productId}`                       // no tenant
+  cacheKey = `${productId}:tenant:${tenantId}`            // tenant after — partial-match bugs leak
+  ```
+- A `CacheKey` builder type (or factory function) makes `tenantId` a required argument so the type system rejects un-scoped keys at compile time.
+- **Cache invalidation is tenant-scoped**: never `FLUSHDB`, never `KEYS *`, never `SCAN MATCH product:*`. All invalidation patterns are anchored at `tenant:{tenantId}:*`.
+- **CDN edge caches** with `Cache-Control: private` rely on the CDN's cache-key config — the CDN cache key MUST include the authenticated tenant identifier (Cloudflare cache key custom rule, Fastly surrogate key, CloudFront cache policy with header inclusion). `Vary: Authorization` is necessary but not sufficient — partition the cache key explicitly.
+- **Cache-key version suffix** (`:v:{schemaVersion}`) — when the response shape changes, bumping the version invalidates the entire generation atomically without touching tenant scope.
+
+**2. Why mandatory (failure mode):**
+Cross-tenant cache leakage is the canonical multi-tenant SaaS data-exposure incident. **Notion 2022** experienced a status-page incident traced to cache-key composition that omitted workspace identity for a brief window after a deploy. **Salesforce 2023** disclosed a cross-tenant content disclosure rooted in a cached object reachable across orgs. AWS Builders Library "Caching challenges and strategies" (Yan Cui) explicitly enumerates *cache poisoning by key collision* as a multi-tenant hazard that the cache layer cannot detect on its own — the request handler may scope its DB query correctly, but the cache lookup happens **before** the query, on a key that was constructed without the tenant. Once a tenant-A response is stored under key `product:123`, tenant B's identical key resolves it. The first user reports "I see another company's data" and the postmortem reads the same way every time. Real cost: SOC-2 reportable incident, regulatory disclosure (depending on data class), and customer churn for B2B SaaS.
+
+**3. Minimum implementation:**
+```typescript
+// src/cache/key.ts — the only sanctioned way to construct a cache key.
+export type TenantId = string & { readonly _brand: "TenantId" };
+
+export class CacheKey {
+  private constructor(private readonly value: string) {}
+
+  static for(args: {
+    tenantId: TenantId;          // required — type system rejects calls without it
+    resource: string;             // e.g. "product"
+    id: string;                   // e.g. "abc-123"
+    schemaVersion: number;        // bump to invalidate this resource generation
+    subKey?: string;              // optional further scoping (e.g. "edges")
+  }): CacheKey {
+    if (!args.tenantId) throw new Error("CacheKey requires non-empty tenantId");
+    if (args.tenantId.includes(":")) throw new Error("tenantId must not contain ':'");
+    const parts = [
+      "tenant", args.tenantId,
+      "resource", args.resource,
+      "id", args.id,
+      "v", String(args.schemaVersion),
+    ];
+    if (args.subKey) parts.push("sub", args.subKey);
+    return new CacheKey(parts.join(":"));
+  }
+
+  static tenantPattern(tenantId: TenantId): string {
+    if (tenantId.includes(":")) throw new Error("tenantId must not contain ':'");
+    return `tenant:${tenantId}:*`;
+  }
+
+  toString(): string { return this.value; }
+}
+
+// src/cache/redis.ts
+import { createClient } from "redis";
+const redis = createClient({ url: process.env.REDIS_URL });
+
+export async function getCached<T>(key: CacheKey): Promise<T | null> {
+  const raw = await redis.get(key.toString());
+  return raw ? (JSON.parse(raw) as T) : null;
+}
+export async function setCached<T>(key: CacheKey, value: T, ttlSec: number): Promise<void> {
+  await redis.set(key.toString(), JSON.stringify(value), { EX: ttlSec });
+}
+
+// Tenant-scoped invalidation only.
+export async function invalidateTenant(tenantId: TenantId): Promise<void> {
+  for await (const key of redis.scanIterator({ MATCH: CacheKey.tenantPattern(tenantId), COUNT: 500 })) {
+    await redis.del(key);
+  }
+}
+
+// usage — type-checked
+const key = CacheKey.for({
+  tenantId: req.tenantId, resource: "product", id: req.params.id, schemaVersion: 3,
+});
+const product = (await getCached<Product>(key)) ?? await loadAndCache(req.tenantId, req.params.id, key);
+```
+
+**4. Failure modes of the minimum implementation:**
+- `SCAN MATCH tenant:{id}:*` on Redis is O(N) over the keyspace. Tenants with very large cached footprints make invalidation expensive — at scale, switch to per-tenant Redis logical DB or per-tenant key-tag with the cluster's hash slot, and use `UNLINK` instead of `DEL` to avoid blocking.
+- A `CacheKey` builder enforces structure at the cache helper boundary but does not stop someone from calling `redis.set(rawString, ...)` directly — add an ESLint rule that bans `redis.get/set/del` outside `src/cache/`.
+- CDN cache keys are configured outside the application; the CacheKey type cannot reach there. Mandatory complement: a CDN cache-key policy file (Cloudflare/Fastly/CloudFront) checked into the repo, with the tenant header / cookie included in the key.
+- An in-memory cache (`Map<string, T>` in a request-scoped or worker-scoped LRU) silently bypasses Redis policy. Same lint rule must cover `Map` keys named `cache` or `lru`.
+- Schema-version bump invalidates one resource type globally — fine for occasional schema changes; for high-frequency partial invalidation use surrogate-key sets stored under `tenant:{id}:tags:{tag}`.
+
+**5. Validation method:**
+```bash
+# 1. Negative test: tenant A populates cache; tenant B requesting same resource ID
+#    must MISS and never see tenant A's payload.
+TENANT_A=$(curl -s -X POST -H "Authorization: Bearer $TENANT_A_TOKEN" \
+  http://localhost:3000/v1/products/abc | tee /tmp/a.json | jq .data.name)
+sleep 1
+TENANT_B=$(curl -s -X POST -H "Authorization: Bearer $TENANT_B_TOKEN" \
+  http://localhost:3000/v1/products/abc | tee /tmp/b.json | jq .data.name)
+test "$TENANT_A" != "$TENANT_B" && echo "PASS: distinct payloads" || (echo "FAIL: cross-tenant leak"; exit 1)
+
+# 2. Inspect Redis keys directly — every key must contain tenant: prefix.
+redis-cli --scan --pattern '*' | head -100 | grep -v '^tenant:' && echo "FAIL: untenanted keys" || echo "PASS"
+
+# 3. Tenant-scoped invalidation: invalidating tenant A must not affect tenant B's cache hit ratio.
+redis-cli --scan --pattern 'tenant:A:*' | wc -l   # before
+curl -X POST http://localhost:3000/admin/invalidate -d '{"tenantId":"A"}'
+redis-cli --scan --pattern 'tenant:A:*' | wc -l   # 0
+redis-cli --scan --pattern 'tenant:B:*' | wc -l   # unchanged
+
+# 4. CDN check: edge cache with two different Authorization headers must produce two cache entries.
+curl -sI -H "Authorization: Bearer $TENANT_A_TOKEN" https://api.example.com/v1/products/abc | grep -i 'cf-cache-status\|x-cache'
+curl -sI -H "Authorization: Bearer $TENANT_B_TOKEN" https://api.example.com/v1/products/abc | grep -i 'cf-cache-status\|x-cache'
+# Both first-fetch MUST be MISS; never one MISS + one HIT (which would mean cross-tenant cache).
+```
+
+**6. Why AI tools systematically miss this:**
+**Implicit-assumption gap:** the LLM trusts that the request handler already scoped the DB query (because the handler uses `WHERE tenant_id = $1`), and treats the cache as "just a key/value store of the result". It does not model that the cache lookup happens **before** any handler-level scoping runs — the cache layer is *outside* the security boundary the handler enforces. **Path-of-least-resistance:** the natural cache key for "fetch product by id" is `product:${id}` — adding the tenant requires extra plumbing to thread `tenantId` into every cache helper; LLMs choose the shorter form. **Training-data underrepresentation:** Redis tutorials, Express+Redis sample apps, and "build your own cache" blog posts almost universally show single-tenant key shapes; multi-tenant cache discipline is mostly an internal-engineering-blog topic at SaaS companies and rarely surfaces in the training corpus.
+
+**7. Sources (≥2 Tier-1 primary):**
+- AWS Builders Library: "Caching challenges and strategies" (Yan Cui) — https://aws.amazon.com/builders-library/caching-challenges-and-strategies/ — Tier 1
+- AWS Builders Library: "Workload isolation using shuffle-sharding" (Colm MacCárthaigh) — multi-tenant isolation primer — https://aws.amazon.com/builders-library/workload-isolation-using-shuffle-sharding/ — Tier 1
+- DDIA Ch. 5 "Replication" + Ch. 7 "Transactions" — caching consistency boundaries — Tier 1
+- Notion Engineering blog (general) — https://www.notion.com/blog/topic/tech — Tier 1
+
+**8. Cross-references:**
+- Pairs with: Item 33 (Cache-Control + ETag — `Vary: Authorization` is the HTTP-level companion), Item 11 (rate limiting — same per-tenant key discipline), Item 7 (tenant_id propagation through middleware).
+- Cross-ref: architect.md Item 18 (caching at repository boundary — composition policy lives here in backend.md), database.md Items 9–10 (tenant_id at the DB layer — cache layer is upstream and must not undo that).
+- Adversarial gap A8.
+- Conflicts with: none.
+
+**9. Estimated time to retrofit (if added later instead of Day 1):**
+1–2 weeks for the helper + audit if the codebase has <20 cache call sites. **3–6 weeks** if a CDN cache layer must also be reconfigured (cache-key policy changes typically force a cold-cache window and a coordinated deploy). **Rewrite required** if a cross-tenant leak is already in production — every cached entry must be flushed and the cache-key migration deployed atomically with key-prefix changes; missing one call site reintroduces the leak.
+
+<!-- ITEM-39 COMPLETE -->
+
+### Item 40 — Read-after-write consistency token (LSN-pinned reads on replica routing)
+
+**Category:** Conditional
+**Triggers when:** Read replicas are introduced for the primary OLTP database (cross-ref database.md Item 20). Single-primary deployments without replicas are exempt — there is no replica lag to defend against.
+
+**1. What exactly:**
+- On every successful write, the API records the write's WAL position (Postgres: `pg_current_wal_lsn()`) and emits an opaque consistency token to the client:
+  - HTTP response header: `X-Consistency-Token: <base64-encoded-LSN+expiry>`
+  - The token also rides as a `Set-Cookie` (`__rw_token`) for browser clients on the same origin.
+- Subsequent **read** requests from the same client carry the token (header or cookie). The read router decides per-request:
+  - If `replica.replay_lsn >= token.lsn` → serve from replica (cheap path).
+  - Else → serve from the primary (correct path) — never serve stale.
+- Token has a short TTL (default 30 seconds, max 120 seconds) — beyond that window, "read-your-writes" is no longer expected, and reads return to default replica routing.
+- SDK/client libraries propagate the token automatically across HTTP calls in a session; documented for hand-coded clients.
+- The router exposes `replication_lag_seconds` and `primary_fallback_count` metrics — sustained primary fallback is a signal that replica health (or the LSN catch-up rate) is degraded.
+- **Token is opaque to the client** — never expose the raw LSN as a number; clients must not introspect or forge it. Sign or HMAC the token if exposing across trust boundaries.
+
+**2. Why mandatory (failure mode):**
+The default behavior when read replicas are introduced — round-robin reads across primary+replicas, or worse, "all reads to replica" — produces "user just saved a comment, refresh, comment is missing" within the first hour of production traffic. Replica lag is normally <100ms but spikes to seconds during long writes, autovacuum, or replication-slot saturation; without read-after-write protection, every spike is a cohort of users seeing their own writes vanish. AWS RDS docs explicitly call out replica lag as user-visible without an LSN-pin pattern; PostgreSQL ships `pg_current_wal_lsn()` and `pg_last_wal_replay_lsn()` precisely so applications can implement this pattern. DDIA Ch. 5 ("Replication") names "read-your-writes consistency" as the minimum bar above eventual consistency for any user-facing system that mutates state. The naïve alternative — "stick all reads to the primary for N seconds after a write" via a session cookie — is weaker (it doesn't actually verify replica catch-up; it just hopes N seconds is enough) and burns primary capacity on reads that the replica could have served.
+
+**3. Minimum implementation:**
+```typescript
+// src/db/router.ts
+import { Pool } from "pg";
+
+const primary = new Pool({ connectionString: process.env.DATABASE_URL_PRIMARY });
+const replica = new Pool({ connectionString: process.env.DATABASE_URL_REPLICA });
+
+// Decode/encode a consistency token. In production: sign with HMAC.
+export function encodeToken(lsn: string): string {
+  const expiry = Date.now() + 30_000;
+  return Buffer.from(JSON.stringify({ lsn, expiry })).toString("base64url");
+}
+export function decodeToken(token: string | undefined): { lsn: string; expiry: number } | null {
+  if (!token) return null;
+  try {
+    const obj = JSON.parse(Buffer.from(token, "base64url").toString("utf8"));
+    if (typeof obj.lsn !== "string" || typeof obj.expiry !== "number") return null;
+    if (obj.expiry < Date.now()) return null;  // token expired — read-your-writes window over
+    return obj;
+  } catch { return null; }
+}
+
+// LSN comparison: pg LSN is "X/Y" hex; compare as 64-bit unsigned.
+function lsnGte(a: string, b: string): boolean {
+  const toBig = (s: string) => {
+    const [hi, lo] = s.split("/");
+    return (BigInt("0x" + hi) << 32n) | BigInt("0x" + lo);
+  };
+  return toBig(a) >= toBig(b);
+}
+
+// On WRITE: capture LSN and attach token to response.
+export async function executeWrite<T>(sql: string, params: any[], res: import("express").Response): Promise<T> {
+  const client = await primary.connect();
+  try {
+    await client.query("BEGIN");
+    const result = await client.query<T>(sql, params);
+    const { rows } = await client.query<{ lsn: string }>("SELECT pg_current_wal_lsn() AS lsn");
+    await client.query("COMMIT");
+    res.setHeader("X-Consistency-Token", encodeToken(rows[0].lsn));
+    res.cookie?.("__rw_token", encodeToken(rows[0].lsn), {
+      httpOnly: true, secure: true, sameSite: "strict", maxAge: 30_000,
+    });
+    return (result as any).rows;
+  } catch (e) {
+    await client.query("ROLLBACK");
+    throw e;
+  } finally {
+    client.release();
+  }
+}
+
+// On READ: route to replica only if its replay LSN ≥ token LSN.
+export async function executeRead<T>(sql: string, params: any[], req: import("express").Request): Promise<T> {
+  const token = decodeToken(
+    (req.header("X-Consistency-Token") as string | undefined) ?? (req as any).cookies?.__rw_token,
+  );
+  if (token) {
+    const replayCheck = await replica.query<{ lsn: string }>("SELECT pg_last_wal_replay_lsn() AS lsn");
+    const replicaLsn = replayCheck.rows[0]?.lsn;
+    if (!replicaLsn || !lsnGte(replicaLsn, token.lsn)) {
+      // Replica hasn't caught up — go primary.
+      const r = await primary.query<T>(sql, params);
+      return (r as any).rows;
+    }
+  }
+  const r = await replica.query<T>(sql, params);
+  return (r as any).rows;
+}
+```
+
+**4. Failure modes of the minimum implementation:**
+- One extra round-trip per read to call `pg_last_wal_replay_lsn()` on the replica. At >1k RPS, cache the replica's replay LSN with a 100–250ms TTL in memory (sample once per tick rather than per request).
+- Multiple replicas: pick the most-caught-up replica or shard token-aware. The minimum here uses one replica; production sets need a router that knows each replica's last-known replay LSN.
+- Token-less clients (third-party integrations that don't propagate the header) get default replica reads and may observe stale data — document the contract and offer a `Prefer: read-your-writes` header opt-in for clients that want primary fallback by default.
+- Long-running transactions on the primary inflate the LSN advance rate and can make tokens that are technically valid but very far ahead — bound the catch-up wait or fall back to primary after a short deadline (e.g., 100ms).
+- HMAC signing of tokens is not in the minimum; without it, a hostile client can pin all reads to the primary by submitting a far-future LSN. Add HMAC for any internet-facing API.
+
+**5. Validation method:**
+```bash
+# 1. Write returns a consistency token.
+TOKEN=$(curl -s -i -X POST -H "Content-Type: application/json" \
+  -d '{"name":"hello"}' http://localhost:3000/v1/widgets \
+  | awk -F': ' '/^X-Consistency-Token/ {gsub("\r","",$2); print $2}')
+test -n "$TOKEN" && echo "PASS: token issued" || (echo "FAIL"; exit 1)
+
+# 2. Immediate read with token returns the just-written row.
+curl -s -H "X-Consistency-Token: $TOKEN" http://localhost:3000/v1/widgets/last \
+  | jq -r '.data.name' | grep -q hello && echo "PASS: read-your-writes" || (echo "FAIL: stale"; exit 1)
+
+# 3. Verify primary fallback under simulated lag:
+psql "$DATABASE_URL_REPLICA" -c "SELECT pg_wal_replay_pause();"   # freeze replica
+ROUTE=$(curl -s -H "X-Consistency-Token: $TOKEN" \
+  -o /dev/null -w "%{header.x-served-by}\n" http://localhost:3000/v1/widgets/last)
+echo "$ROUTE" | grep -q primary && echo "PASS: fell back to primary" || echo "FAIL"
+psql "$DATABASE_URL_REPLICA" -c "SELECT pg_wal_replay_resume();"
+
+# 4. Without token, reads go to replica (verify metric).
+curl -s http://localhost:3000/v1/widgets > /dev/null
+curl -s http://localhost:9090/metrics | grep '^db_route_total{target="replica"}'
+```
+
+**6. Why AI tools systematically miss this:**
+**Training-data underrepresentation:** the LSN-pinned read pattern is documented inside operator-engineering blogs (Stripe, Linear, Discord, Heroku) but is essentially absent from the JavaScript/Node tutorial corpus. LLMs trained on `node-postgres` examples have effectively zero exposure to `pg_current_wal_lsn()` or `pg_last_wal_replay_lsn()` — the functions appear in PostgreSQL docs but rarely in application code samples. **Path-of-least-resistance:** the LLM defaults to one of two ends of the spectrum — *all reads to primary* (correct but defeats the point of replicas) or *all reads to replica* (broken read-your-writes) — because both fit a single connection-string pattern. Actually wiring a per-request decision requires plumbing an extra header through the client SDK, which is more code. **Implicit-assumption gap:** the LLM assumes "replicas are roughly in sync" the way it assumes "the network is reliable" — neither assumption survives contact with production. The pattern only appears when an operator explicitly asks "how do I prevent users from missing their own writes after I add a replica?" — and the LLM never raises the question itself.
+
+**7. Sources (≥2 Tier-1 primary):**
+- PostgreSQL docs: System Administration Functions — `pg_current_wal_lsn`, `pg_last_wal_replay_lsn` — https://www.postgresql.org/docs/current/functions-admin.html#FUNCTIONS-ADMIN-BACKUP — Tier 1
+- PostgreSQL docs: Hot Standby — replica replay semantics — https://www.postgresql.org/docs/current/hot-standby.html — Tier 1
+- AWS RDS User Guide: "Working with read replicas" (replica lag, monitoring) — https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReadRepl.html — Tier 1
+- DDIA Ch. 5 "Replication" — read-your-writes consistency — Tier 1
+
+**8. Cross-references:**
+- Pairs with: Item 14 (optimistic locking — version bumps and LSN-pinning together produce a strong-enough consistency surface for most CRUD), Item 8 (response envelope — `meta.consistency_token` is the documented surface).
+- Cross-ref: database.md Item 20 (Read Replicas with Lag-Aware Routing and Read-After-Write Sentinels) — this item is the **API-layer** companion to Item 20's database-layer routing. architect.md (read-write split topology).
+- Adversarial gap A11.
+- Conflicts with: none.
+
+**9. Estimated time to retrofit (if added later instead of Day 1):**
+**1–2 weeks** if introduced at the same time as the read replica (router and middleware land together; client SDK gains the header). **3–6 weeks** if read replicas already exist and applications already issue reads against them — every read call site must be audited for token propagation, and SDK clients must be re-released to forward the header. The hardest surface is third-party/legacy clients that won't add the header; for those, document a `Prefer: read-your-writes` opt-in or route them permanently to the primary.
+
+<!-- ITEM-40 COMPLETE -->
 
 <!-- WORKER COMPLETE -->

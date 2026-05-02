@@ -1,9 +1,9 @@
 ---
 role: Site Reliability Engineer
 status: validated-by-brain
-items_total: 45
-mandatory_count: 34
-conditional_count: 8
+items_total: 47
+mandatory_count: 35
+conditional_count: 9
 flag_and_defer_count: 3
 last_updated: 2026-05-02
 worker_model: claude-opus-4-7-1m
@@ -3413,5 +3413,371 @@ Implicit-assumption gap: HR policy is far outside LLM-generated SRE artifacts; t
 1-2 days at trigger; legal/HR review may extend.
 
 <!-- ITEM-45 COMPLETE -->
+
+### Item 46 — Observability stack independence from observed system
+
+**Category:** Conditional
+**Triggers when:** the product crosses the threshold where the observability platform is itself critical infrastructure — typically post-Series-A scale, ≥3 production services, an on-call rotation that depends on alerts to know an outage exists, or any deployment of a self-hosted Prometheus/Loki/Tempo/Grafana stack used for paging. Below this threshold (solo founder running a single service against hosted Sentry + uptime probe), the requirement collapses into Item 32 (synthetic external probe).
+
+**1. What exactly:**
+The observability stack — log aggregation, metrics scraping, trace storage, alerting routes, paging — MUST NOT share a fate-domain with the systems it observes. Concretely forbidden dependencies, each of which has appeared in a published outage:
+- Prometheus running inside the same Kubernetes cluster that Prometheus scrapes, with no out-of-cluster fallback for "is the cluster alive".
+- Alertmanager routing pages through the same Consul / etcd / service-discovery cluster that the application services use; one Consul outage takes down both apps and the channel that would have paged on apps.
+- Grafana / log-search UI authenticating through the same identity provider whose outage you are trying to diagnose.
+- Hosted observability vendor reached only via the same egress NAT / VPN / load balancer as production traffic.
+
+Required pattern: a separate observability domain — a different Kubernetes cluster, a different cloud account, or a hosted SaaS (Datadog / Grafana Cloud / Honeycomb) — with its own independent paging path (Slack-via-PagerDuty integration, SMS gateway, or email-to-SMS) that does not transit production network egress. Layered on top: an **independent dead-man's-switch** — a second-vendor uptime monitor (UptimeRobot / BetterStack / hosted Pingdom) that pings (a) the product's public health URL AND (b) the primary observability stack's own health URL, and pages a separate phone number if either goes silent for >5 minutes. The DMS is the meta-observer; without it, "the observability stack itself failed silently" is an undetectable class of incident.
+
+Architecturally the question to answer at design time is: **list every component on the failure path between "user impact begins" and "on-call phone rings"; remove from that path every component that is also on the failure path of the product itself**. If the lists overlap, that overlap is the circular dependency.
+
+**2. Why mandatory (failure mode):**
+Roblox October 2021 (73-hour outage): the published return-to-service write-up documents that Consul was used both as service discovery for application traffic and as the discovery layer for the telemetry pipeline that would have surfaced the Consul degradation. When Consul went into a streaming-replication pathology, the team simultaneously lost (a) the production cluster and (b) the diagnostics that would have pinpointed Consul as the culprit, extending TTD by hours and forcing physical-console debugging. Roblox's published lesson — that observability must observe the system from outside the system's failure domain — generalizes to every co-tenant pattern: Prometheus on the cluster it scrapes, alerting through the load balancer that's failing, dashboards behind the SSO that's broken. Without this item, the on-call rotation has no signal during the worst incidents — exactly when signal matters most. Google SRE Book Ch. 11 frames this as "the alerting pipeline is itself a service with its own SLO"; SRE Book Ch. 3 ("Embracing Risk") names independent observation as a precondition for any meaningful availability claim.
+
+**3. Minimum implementation:**
+```yaml
+# infra/observability-cluster/k8s-context.yaml — Stack: separate K8s cluster (own AWS account)
+# Production runs in account 1111 region eu-central-1; observability runs in account 2222 region eu-west-1.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: observability
+  labels:
+    fate-domain: observability   # invariant: never set this label on a production workload
+---
+apiVersion: monitoring.coreos.com/v1
+kind: Prometheus
+metadata:
+  name: external-prom
+  namespace: observability
+spec:
+  externalLabels:
+    cluster: observability-eu-west-1
+    account: "2222"
+  remoteWrite: []
+  # Scrape production via cross-account VPC peering + IAM-signed federation endpoint.
+  # Production cluster does NOT scrape itself for paging-grade metrics.
+  additionalScrapeConfigs:
+    name: prod-federate
+    key: prod-federate.yaml
+```
+
+```hcl
+# terraform/dead-mans-switch.tf — independent uptime vendor on a separate plane
+# Vendor #1 = primary observability (Grafana Cloud); Vendor #2 = DMS (BetterStack).
+# Two vendors, two phone numbers, two payment methods, two DNS providers.
+
+resource "betterstack_monitor" "product_health" {
+  monitor_type   = "expected_status_code"
+  url            = "https://api.example.com/livez"   # public, unauth, fast
+  required_keyword = "live"
+  call           = true
+  sms            = true
+  check_frequency = 60
+  request_timeout = 10
+  recovery_period = 60
+  paused         = false
+  # Page the on-call's PERSONAL phone, not the corporate PagerDuty (which depends on prod SSO).
+  policy_id      = betterstack_escalation_policy.dms_personal.id
+}
+
+resource "betterstack_monitor" "observability_health" {
+  monitor_type    = "expected_status_code"
+  url             = "https://grafana.example.com/api/health"   # the primary obs vendor's own health
+  required_keyword = "ok"
+  call            = true
+  sms             = true
+  check_frequency = 60
+  policy_id       = betterstack_escalation_policy.dms_personal.id
+}
+
+# Heartbeat from production INTO BetterStack: if no ping for 5 min, DMS pages.
+# This catches "everything looks fine externally but our heartbeat job died".
+resource "betterstack_heartbeat" "prod_alive" {
+  name              = "prod-alive-heartbeat"
+  period            = 300         # expected every 5 min
+  grace             = 60
+  call              = true
+  policy_id         = betterstack_escalation_policy.dms_personal.id
+}
+```
+
+```yaml
+# infra/prod/k8s/heartbeat-cron.yaml — runs IN production, pings DMS OUT
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: dms-heartbeat
+  namespace: production
+spec:
+  schedule: "*/2 * * * *"   # every 2 min
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          restartPolicy: OnFailure
+          containers:
+          - name: heartbeat
+            image: curlimages/curl:8.6.0
+            command:
+              - sh
+              - -c
+              - |
+                # Egress through DEFAULT route (no VPN, no proxy that could share fate with prod).
+                curl --max-time 10 -fsS "https://uptime.betterstack.com/api/v1/heartbeat/${HEARTBEAT_TOKEN}"
+            env:
+            - name: HEARTBEAT_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: betterstack
+                  key: heartbeat-token
+```
+
+```typescript
+// scripts/audit-fate-domain.ts — CI check: enforce no shared dependencies
+// Reads infra/dependency-manifest.yaml; fails build if any production component appears in observability path.
+import fs from 'node:fs';
+import yaml from 'js-yaml';
+
+type Component = { name: string; depends_on: string[]; fate_domain: 'production' | 'observability' };
+type Manifest  = { components: Component[] };
+
+const m = yaml.load(fs.readFileSync('infra/dependency-manifest.yaml', 'utf8')) as Manifest;
+const byName = new Map(m.components.map(c => [c.name, c]));
+
+function transitiveDeps(name: string, seen = new Set<string>()): Set<string> {
+  if (seen.has(name)) return seen;
+  seen.add(name);
+  const c = byName.get(name);
+  if (!c) return seen;
+  for (const d of c.depends_on) transitiveDeps(d, seen);
+  return seen;
+}
+
+const pagingPath = m.components.filter(c => c.name.startsWith('paging-') || c.name === 'alertmanager');
+let violations = 0;
+for (const p of pagingPath) {
+  const deps = transitiveDeps(p.name);
+  for (const dep of deps) {
+    const c = byName.get(dep);
+    if (c && c.fate_domain === 'production') {
+      console.error(`VIOLATION: paging component '${p.name}' depends on production component '${dep}'`);
+      violations++;
+    }
+  }
+}
+process.exit(violations === 0 ? 0 : 1);
+```
+
+**4. Failure modes of the minimum implementation:**
+- The "separate cloud account" pattern shares fate at the cloud-provider level — an AWS-wide control-plane outage takes both. For paranoia at the next tier, the DMS vendor (BetterStack) MUST be on a different cloud than primary observability (Grafana Cloud on AWS → BetterStack on a non-AWS backbone); this gets you cross-provider independence.
+- Heartbeat-cron-from-production catches "production is silent" but not "production is degraded but still emitting heartbeats". Pair with external synthetic probes (Item 32) on actual user journeys, not just `/livez`.
+- Two-vendor cost roughly doubles (~€100-300/month combined for a small product). Below the trigger this is not justified; above the trigger it is cheap insurance against the class of incident where TTD becomes "until a customer tweets".
+- DNS shared fate: if both vendors authenticate against the same DNS provider (e.g., both rely on Route53 NS records for the company domain), DNS outage breaks both. Use vendor-managed subdomains for status URLs.
+- Personal-phone routing creates SPOF on a single human; document a backup-human contact, but accept that DMS routing is "wake the founder", not "wake the rotation" — its job is to detect that the rotation system itself died.
+
+**5. Validation method:**
+- **Static:** `npm run audit-fate-domain` (the script above) runs in CI on every change to `infra/dependency-manifest.yaml`; PRs that introduce a paging-path → production-component edge fail.
+- **Dynamic game day:** quarterly drill — block all egress from the production cluster to the primary observability vendor for 10 minutes (e.g., NetworkPolicy egress deny on the namespace). Verify (a) DMS heartbeat-loss alert fires on the secondary phone within ≤6 minutes, (b) the on-call can still log in to the secondary observability surface (DMS dashboard) to confirm "production is alive but obs is blind". Document outcome in the postmortem-template incident DB even though it's a planned exercise.
+- **Architectural review checklist:** at every new-service review, ask "if this service is degraded, will the alert that tells us it's degraded still get through?" — recorded in the architectural-decision record (ADR).
+
+**6. Why AI tools systematically miss this:**
+Implicit-assumption gap. LLM-generated observability stacks are deployed as a Helm chart into the same Kubernetes cluster as the application — that's the canonical README example for kube-prometheus-stack, and it's the path the LLM has the most training data for. The meta-dependency ("the alerting pipeline depends on the cluster it's alerting about") is invisible without an explicit prompt that names the failure mode, because the dependency is structural, not in the code. LLMs also default to single-vendor configurations (one PagerDuty integration, one uptime vendor) because tutorials show one vendor at a time; the dead-man's-switch idiom — second vendor, second phone, second payment method — is a senior-SRE pattern from postmortem-driven engineering, not a tutorial pattern. Finally, LLMs treat "observability" as an additive concern (more dashboards = better) rather than a directional one (independent observation domains > more visibility from inside).
+
+**7. Sources (≥2 Tier-1 primary):**
+- Roblox: "Roblox Return to Service 10/28-10/31 2021" (postmortem) — https://blog.roblox.com/2022/01/roblox-return-to-service-10-28-10-31-2021/ — Tier 1
+- Site Reliability Engineering Book Ch. 6 ("Monitoring Distributed Systems") — Tier 1
+- Site Reliability Engineering Book Ch. 3 ("Embracing Risk") — Tier 1
+- Site Reliability Engineering Book Ch. 11 ("Being On-Call") — Tier 1
+- AWS Builders Library: "Static stability using Availability Zones" — https://aws.amazon.com/builders-library/static-stability-using-availability-zones/ — Tier 1
+
+**8. Cross-references:**
+- See also: Items 4 (multi-burn-rate alerts — same alerting pipeline whose independence this item enforces), 17 (alert-runbook discipline), 22 (incident command structure — assumes alerts arrived), 26 (liveness/readiness — the `/livez` endpoint that DMS pings), 32 (external synthetic probes — partially overlaps; Item 32 is the within-vendor synthetic probe, this item is the second-vendor independence layer above it), 44 (pager rotation — the rotation depends on the channel this item protects).
+- Cross-file: `architect.md` Item 21 (bulkheads — same blast-radius concept applied to dependencies between application services), `devops.md` Item 38 (anti-affinity / topology spread — physical-layer independence for the application; this item is its observability-layer counterpart).
+
+**9. Estimated time to retrofit (if added later instead of Day 1):**
+1-2 weeks at the trigger boundary. Provisioning a second cloud account + separate Kubernetes cluster + cross-account VPC peering + Prometheus federation is 3-5 days of platform work; setting up the second uptime vendor + heartbeat cron is a day; the CI dependency-manifest is a half-day. The longer tail is the **organizational** retrofit — getting the on-call rotation to trust the secondary phone, getting payments approved for the second vendor, documenting the runbook for "primary observability is down". Plan a dedicated 1-week sprint at the trigger; do not attempt to retrofit during an incident.
+
+<!-- ITEM-46 COMPLETE -->
+
+### Item 47 — Region-staggered config and control-plane rollout
+
+**Category:** Mandatory
+**Triggers when:** always (any deploy automation that touches more than one region, including for single-region products that have a DR region)
+
+**1. What exactly:**
+Any change classified as **control-plane** (config push, agent update, sidecar update, daemonset image bump, feature-flag default flip, IAM/policy change, DNS change, certificate rotation, systemd unit change on every host) MUST roll out region-by-region with bake time between regions. Forbidden: a single CI job that pushes the change to all regions in parallel, even if the change is "trivial" or "config-only". The discipline is policy-enforced in the deploy pipeline, not left to operator judgement.
+
+Concrete parameters:
+- **Region order:** smallest-blast-radius region first (e.g., a low-traffic DR region), highest-blast-radius region last; order is fixed and codified, not picked per-deploy.
+- **Bake time per region:** ≥30 minutes OR ≥1 full short-window burn-rate alert window from Item 4 (whichever is longer). For high-risk classes (kernel module, systemd unit, host agent), bake ≥2 hours.
+- **Automated rollback trigger:** during bake, if any SLO burn-rate alert fires (Item 4), if RED metrics (Item 10) regress beyond a defined threshold, or if error-tracker (Item 41) sees a new-issue spike — the deploy halts AND auto-reverts the regions already rolled, then pages on-call. Manual continuation requires explicit ack.
+- **Definition of done per region:** a green health window (no alert) of the bake duration, AND a smoke probe (Item 32) executed against that region's public surface returns 200, AND error budget for that region's SLO has not burned more than X% during the window.
+
+The **"control-plane" classification** is itself part of the contract: a list maintained in `deploy-policy.yaml` that names which artifact classes trigger staggered rollout. New artifact classes default to staggered. Application-code changes already follow per-pod canary (Item 38) and are NOT what this item adds — this item closes the gap that pure-config changes ("just an agent update") have historically bypassed canary because they were treated as low-risk.
+
+**2. Why mandatory (failure mode):**
+Datadog March 2023 multi-region outage (~26 hours partial impact, multiple AWS regions affected): a routine systemd update was pushed to host agents in five regions simultaneously, broke the network plane on those hosts, and took down significant portions of Datadog's own control plane in parallel. Datadog's published RCA explicitly names "the change was rolled out to multiple regions at once" as the proximate cause of the multi-region nature of the impact — single-region rollout would have produced a single-region outage, detected and contained in the first bake window. The same pattern repeats across the industry: AWS S3 February 2017 (us-east-1 input typo cascaded because debug tooling ran across all regions), Cloudflare July 2019 (regex pushed globally in seconds), Facebook October 2021 (BGP config push + DNS lockout). The shared root cause is "global push of a control-plane change without staggering".
+
+The asymmetry of this item is the reason it's Mandatory rather than Conditional: the cost of staggering is **30-90 minutes of additional deploy latency for control-plane changes**; the cost of not staggering is a multi-region outage whose mean impact in the published incidents is in the hours. Google SRE Book Ch. 8 ("Release Engineering") names canary-then-progressive-rollout as the only acceptable default; AWS Builders Library "Going faster with continuous delivery" makes the same case. Single-region products still need this once they have a DR region — the day you fail over to DR after pushing a broken config there in parallel, "we have a DR region" is no longer true.
+
+**3. Minimum implementation:**
+```hcl
+# .github/deploy-policy.yaml — checked into repo, enforced by CI
+# Classes that REQUIRE staggered region rollout:
+control_plane_artifacts:
+  - name: agent-daemonset
+    bake_minutes: 120                  # high risk (every host)
+  - name: sidecar-image
+    bake_minutes: 60
+  - name: feature-flag-default
+    bake_minutes: 30
+  - name: iam-policy
+    bake_minutes: 60
+  - name: dns-record
+    bake_minutes: 30
+  - name: systemd-unit
+    bake_minutes: 120                  # Datadog-class
+  - name: kernel-module
+    bake_minutes: 240
+region_order:                          # fixed; ordered by ascending blast radius
+  - eu-west-3        # DR region, low traffic
+  - us-east-2        # secondary
+  - eu-central-1     # primary
+auto_rollback:
+  on_burn_rate_alert: true             # any Item-4 alert during bake
+  on_error_spike_pct: 50               # >50% increase in new Sentry issues
+  on_red_regression_pct: 20            # latency p99 +20% or error-rate +20%
+```
+
+```hcl
+# infra/deploy/region-rollout.tf — Terraform driver for staggered control-plane changes
+# Used for: agent daemonsets, IAM/role config, sidecars. Application code uses Argo/Spinnaker canary instead.
+
+variable "artifact_class" { type = string }
+variable "artifact_version" { type = string }
+
+locals {
+  policy = yamldecode(file("${path.root}/../../.github/deploy-policy.yaml"))
+  art    = [for a in local.policy.control_plane_artifacts : a if a.name == var.artifact_class][0]
+  bake_s = local.art.bake_minutes * 60
+  regions = local.policy.region_order
+}
+
+resource "null_resource" "stagger" {
+  for_each = { for idx, r in local.regions : r => idx }
+
+  triggers = {
+    region          = each.key
+    artifact_class  = var.artifact_class
+    artifact_version = var.artifact_version
+    sequence_index  = each.value
+  }
+
+  # depends_on chain: each region depends on the previous one's bake-complete signal
+  provisioner "local-exec" {
+    command = <<EOT
+      set -euo pipefail
+      ./scripts/wait-for-prior-bake.sh "${each.value}" "${var.artifact_class}-${var.artifact_version}"
+      ./scripts/apply-to-region.sh    "${each.key}" "${var.artifact_class}" "${var.artifact_version}"
+      ./scripts/bake-and-watch.sh     "${each.key}" "${local.bake_s}" "${var.artifact_class}-${var.artifact_version}"
+    EOT
+  }
+}
+```
+
+```bash
+#!/usr/bin/env bash
+# scripts/bake-and-watch.sh — invoked per region; halts pipeline if SLO/RED degrades during bake
+# Usage: bake-and-watch.sh <region> <bake-seconds> <deploy-id>
+set -euo pipefail
+REGION="$1"; BAKE_S="$2"; DEPLOY_ID="$3"
+START=$(date +%s)
+END=$(( START + BAKE_S ))
+
+while [[ $(date +%s) -lt $END ]]; do
+  # Query Prometheus federation in the observability cluster for this region's burn-rate alerts.
+  FIRING=$(curl -fsS \
+    "https://prom.observability.example.com/api/v1/alerts?filter=region=${REGION}" \
+    | jq -r '.data.alerts[] | select(.state=="firing") | select(.labels.severity=="page") | .labels.alertname')
+  if [[ -n "$FIRING" ]]; then
+    echo "REGION=$REGION BURN-RATE ALERT FIRING: $FIRING"
+    ./scripts/auto-rollback.sh "$REGION" "$DEPLOY_ID"
+    ./scripts/page-oncall.sh   "auto-rollback triggered: $REGION / $DEPLOY_ID / $FIRING"
+    exit 1
+  fi
+  # Check RED-metric regression (latency p99 / error rate) versus 1h baseline before deploy.
+  REGRESSION=$(./scripts/red-regression-check.sh "$REGION" "$DEPLOY_ID")
+  if [[ "$REGRESSION" == "fail" ]]; then
+    echo "REGION=$REGION RED REGRESSION DETECTED"
+    ./scripts/auto-rollback.sh "$REGION" "$DEPLOY_ID"
+    ./scripts/page-oncall.sh   "auto-rollback triggered: $REGION / $DEPLOY_ID / RED regression"
+    exit 1
+  fi
+  sleep 60
+done
+
+echo "REGION=$REGION bake complete after ${BAKE_S}s — pipeline may proceed"
+```
+
+```typescript
+// scripts/red-regression-check.ts — invoked by bake-and-watch
+// Compares current 5-min RED window for a region to the 1h-pre-deploy baseline.
+import { execSync } from 'node:child_process';
+
+const region = process.argv[2];
+const deployId = process.argv[3];
+
+function prom(query: string): number {
+  const url = `https://prom.observability.example.com/api/v1/query?query=${encodeURIComponent(query)}`;
+  const r = JSON.parse(execSync(`curl -fsS "${url}"`).toString());
+  return parseFloat(r.data.result[0]?.value?.[1] ?? 'NaN');
+}
+
+const errBaseline = prom(`avg_over_time(rate(http_requests_total{region="${region}",status=~"5.."}[5m])[1h:5m] offset 1h)`);
+const errCurrent  = prom(`rate(http_requests_total{region="${region}",status=~"5.."}[5m])`);
+const latBaseline = prom(`avg_over_time(histogram_quantile(0.99, rate(http_request_duration_seconds_bucket{region="${region}"}[5m]))[1h:5m] offset 1h)`);
+const latCurrent  = prom(`histogram_quantile(0.99, rate(http_request_duration_seconds_bucket{region="${region}"}[5m]))`);
+
+const errRegression = errBaseline > 0 ? (errCurrent - errBaseline) / errBaseline : 0;
+const latRegression = latBaseline > 0 ? (latCurrent - latBaseline) / latBaseline : 0;
+
+if (errRegression > 0.20 || latRegression > 0.20) {
+  console.log('fail');
+  process.exit(0);
+}
+console.log('ok');
+```
+
+**4. Failure modes of the minimum implementation:**
+- Fixed region order means the first region is **always** the canary — operators may stop watching it once "it always passes". Rotate the order quarterly OR add an explicit "canary region" tag whose definition is rotation-aware (Item 22 incident-command's rotation pattern applied to deploy ordering).
+- Bake time of 30-120 minutes lengthens the deploy cycle materially; under launch pressure teams will be tempted to add an `--emergency` flag that bypasses staggering. If that flag must exist (rare: e.g., active P0 mitigation), require two-person approval AND it pages immediately on use. A bypass with no audit trail erodes the discipline within months.
+- RED-regression detection uses a 1h-pre-deploy baseline; if the deploy itself shifts what "normal" looks like (e.g., a config that changes the latency profile of a hot path by design), the check produces false positives. Tag known-baseline-shift deploys explicitly, which forces a human ack instead of auto-rollback.
+- Single-region products with no DR region get no benefit from this item; flag at architecture review when a DR region is added — this is exactly the moment the discipline needs to land.
+- Auto-rollback assumes the rollback path itself is healthy. Rollback that requires the broken control-plane to function fails closed. Test rollback path quarterly as part of the chaos-engineering primitives in Item 43.
+
+**5. Validation method:**
+- **Static:** PR check — any deploy job in `.github/workflows/` that touches an artifact in `deploy-policy.yaml`'s `control_plane_artifacts` list MUST invoke the `region-rollout` Terraform module; CI lint enforces this.
+- **Dynamic:** quarterly game day — push a deliberately broken config (e.g., a feature flag that 500s on a non-critical endpoint) through the staggered pipeline; verify (a) the first region's bake-and-watch detects the regression within ≤5 minutes, (b) auto-rollback runs to completion, (c) on-call is paged with the deploy-ID in the message, (d) subsequent regions never receive the bad config.
+- **Audit trail:** every control-plane deploy produces a record `deploys/2026-04-08T14:22Z-<artifact>-<version>.json` containing per-region timestamps and bake-windows; PR-review of postmortems checks this record for any incident attributed to a config push.
+
+**6. Why AI tools systematically miss this:**
+Path-of-least-resistance bias. LLM-generated deploy automation favors a single CI job that loops over a `regions:` list and applies in parallel — fewer lines of YAML, simpler dependency graph, looks "DRY". Staggering requires an explicit dependency chain between regions, a wait-step, a watch-step, and a rollback-step — roughly 3x the orchestration code. Without an explicit prompt naming the failure mode, the LLM optimizes for code length and clarity, exactly the inverse of what the production constraint requires. Compounding this: the LLM treats "config push" and "agent update" as low-risk because in tutorials they're usually demonstrated on a single host or single cluster — the multi-region blast-radius dimension is invisible in the training data. Training-data underrepresentation also affects the auto-rollback trigger: tying region progression to burn-rate alerts (Item 4) is multi-burn-rate-alert vocabulary that exists in the SRE Workbook but not in popular CI/CD tutorials, so the LLM's default progressive-delivery code does not include it.
+
+**7. Sources (≥2 Tier-1 primary):**
+- Datadog: "Datadog On March 8, 2023" / public RCA — https://www.datadoghq.com/blog/2023-03-08-multiregion-infrastructure-connectivity-issue/ — Tier 1
+- Site Reliability Engineering Book Ch. 8 ("Release Engineering") — Tier 1
+- Site Reliability Workbook Ch. 16 ("Canarying Releases") — Tier 1
+- AWS Builders Library: "Going faster with continuous delivery" — https://aws.amazon.com/builders-library/going-faster-with-continuous-delivery/ — Tier 1
+- AWS Builders Library: "Automating safe, hands-off deployments" — https://aws.amazon.com/builders-library/automating-safe-hands-off-deployments/ — Tier 1
+
+**8. Cross-references:**
+- See also: Items 4 (multi-burn-rate alerts — supplies the auto-rollback trigger signal), 10 (RED metrics — supplies the regression-detection signal), 22 (incident command — auto-rollback pages on-call who then takes IC), 25 (TTD/TTM — measures whether bake-and-watch is fast enough), 32 (synthetic probes — independent confirmation that the post-rollout region is serving traffic), 41 (error tracker — supplies new-issue-spike signal), 43 (chaos / game day — quarterly rollback drill validates this item), 46 (observability stack independence — the metrics this item queries must themselves arrive even when the rollout is broken).
+- Cross-file: `devops.md` Item 38 (canary deploy — application-code analogue; this item closes the gap for *config / agent / control-plane* changes that bypass app-code canary), `devops.md` Item 39 (progressive delivery / feature-flag rollout — overlaps for the feature-flag class; this item is more general), `architect.md` Item 32 (multi-region active-active — the topology this item makes safe to operate).
+- Conflicts with: none. Compatible with `devops.md` canary policy; this item is the superset that includes non-application-code artifacts.
+
+**9. Estimated time to retrofit (if added later instead of Day 1):**
+1 week to author and roll out to existing pipelines for a small product (≤5 control-plane artifact classes, ≤3 regions); 2-4 weeks for a mid-size product with a wider artifact catalog. Retrofit cost rises sharply once "global push" is the operator habit — the technical change is straightforward, but breaking the cultural reflex of "just push it everywhere, it's just a config" requires a postmortem driving the change. Cheaper to land Day 1 of multi-region than after the first multi-region incident.
+
+<!-- ITEM-47 COMPLETE -->
 
 <!-- WORKER COMPLETE -->

@@ -22,7 +22,8 @@
 - https://spec.openapis.org/oas/v3.1.0 — OpenAPI Specification 3.1 — used in items: 27
 - https://spec.graphql.org/ — GraphQL Specification — used in items: 34
 - https://grpc.io/docs/what-is-grpc/core-concepts/ — gRPC core concepts — used in items: 16
-- https://openfeature.dev/specification/ — OpenFeature spec — used in items: 29
+- https://openfeature.dev/specification/ — OpenFeature spec — used in items: 29, 39
+- https://www.sec.gov/litigation/admin/2013/34-70694.pdf — SEC Release 34-70694: In the Matter of Knight Capital Americas LLC (16 Oct 2013) — used in items: 39
 
 ### Postgres / data systems
 - https://www.postgresql.org/docs/current/datatype-uuid.html — PostgreSQL UUID Type — used in items: 2
@@ -37,14 +38,14 @@
 - https://aws.amazon.com/builders-library/using-load-shedding-to-avoid-overload/ — AWS Builders: Load shedding — used in items: 12, 21
 - https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/ — AWS Builders: Idempotent retries — used in items: 8
 - https://aws.amazon.com/builders-library/caching-challenges-and-strategies/ — AWS Builders: Caching — used in items: 18
-- https://aws.amazon.com/builders-library/reducing-the-scope-of-impact-with-cell-based-architecture/ — AWS Builders: Cell-based architecture — used in items: 4, 14, 18, 25, 28, 33, 36, 38
+- https://docs.aws.amazon.com/wellarchitected/latest/reducing-scope-of-impact-with-cell-based-architecture/reducing-scope-of-impact-with-cell-based-architecture.html — AWS Builders: Cell-based architecture — used in items: 4, 14, 18, 25, 28, 33, 36, 38
 - https://aws.amazon.com/builders-library/workload-isolation-using-shuffle-sharding/ — AWS Builders: Shuffle-sharding — used in items: 6, 15, 37
 - https://aws.amazon.com/builders-library/static-stability-using-availability-zones/ — AWS Builders: Static stability — used in items: 19, 32
 - https://aws.amazon.com/builders-library/leader-election-in-distributed-systems/ — AWS Builders: Leader election — used in items: 7
 - https://aws.amazon.com/builders-library/implementing-health-checks/ — AWS Builders: Health checks — used in items: 26
 - https://aws.amazon.com/builders-library/challenges-with-distributed-systems/ — AWS Builders: Distributed systems challenges — used in items: 13
 - https://aws.amazon.com/builders-library/reliability-and-constant-work/ — AWS Builders: Reliability and constant work — used in items: 13, 35
-- https://aws.amazon.com/builders-library/going-faster-with-continuous-delivery/ — AWS Builders: Continuous delivery — used in items: 29
+- https://aws.amazon.com/builders-library/going-faster-with-continuous-delivery/ — AWS Builders: Continuous delivery — used in items: 29, 39
 - https://aws.amazon.com/builders-library/ — AWS Builders Library (parent) — used in items: 3, 5, 16, 28, 37
 - https://stripe.com/blog/idempotency — Stripe Engineering: Designing robust APIs (idempotency) — used in items: 8, 24
 - https://stripe.com/blog/online-migrations — Stripe Engineering: Online migrations — used in items: 4
