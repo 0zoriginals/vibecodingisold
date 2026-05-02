@@ -5,7 +5,7 @@
 Show HN: vibecodingisold – 314 senior-engineering items for AI-built code
 ```
 
-**URL:** `https://github.com/<your-handle>/vibecodingisold`
+**URL:** `https://github.com/YOUR-GH-HANDLE/vibecodingisold`
 
 **Body** (582 words):
 
@@ -61,8 +61,8 @@ role), then synthesis subagents and adversarial review subagents inside the
 Brain session. The methodology is documented in the repo. Roughly the same
 pattern can apply to any large multi-phase content build.
 
-Repo: <link>
-Worked B2B-SaaS example: <link to examples/b2b-saas-example.md>
+Repo: https://github.com/YOUR-GH-HANDLE/vibecodingisold
+Worked B2B-SaaS example: https://github.com/YOUR-GH-HANDLE/vibecodingisold/blob/main/examples/b2b-saas-example.md
 MIT-licensed.
 
 Looking for feedback from anyone who's shipped AI-built code in production.

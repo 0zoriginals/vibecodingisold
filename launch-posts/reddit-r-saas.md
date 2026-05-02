@@ -39,8 +39,8 @@ generating clean-looking code that quietly omits them.
 
 Seven roles covered: Software Architect, Backend, Database, Security, DevOps,
 SRE, QA. Six project profiles, so the relevant slice for a B2B SaaS is 264
-items, for a mobile app it's 184, for an internal admin tool it's around
-200. You don't have to read all 314.
+items, for a mobile app it's 220, for an internal admin tool it's 184. You
+don't have to read all 314.
 
 Tool-agnostic. Works with Cursor, Claude Code, Cline, Aider, ChatGPT, plain
 Markdown — the integrations layer is in the repo with one-line install for
@@ -54,8 +54,8 @@ profile flags 5 gaps inline). No ML-engineer role for AI-product builders.
 No UX/CRO role. ASVS 4.0 references not 5.0. I'd rather ship V1 with the
 gaps named than ship a V1 that pretends to cover everything.
 
-Repo: <link>
-Worked B2B-SaaS example: <link>
+Repo: https://github.com/YOUR-GH-HANDLE/vibecodingisold
+Worked B2B-SaaS example: https://github.com/YOUR-GH-HANDLE/vibecodingisold/blob/main/examples/b2b-saas-example.md
 
 Three asks if you have time:
 
@@ -79,7 +79,7 @@ Happy to answer questions in the comments.
 
 **Concrete defect story.** The Stripe double-charge story is the most-shared category of pain on r/SaaS. Anyone who's processed payments has either lived this or watched it happen. The story does the work the bullet list can't.
 
-**Profile-filtering callout.** "B2B SaaS = 264 items, mobile = 184, internal tool = 200" pre-empts the most likely r/SaaS objection ("314 items is too much"). r/SaaS readers respect quantified claims; the explicit profile-counts make the project look real.
+**Profile-filtering callout.** "B2B SaaS = 264 items, mobile = 220, internal tool = 184" pre-empts the most likely r/SaaS objection ("314 items is too much"). r/SaaS readers respect quantified claims; the explicit profile-counts make the project look real.
 
 **No premium-tier-coming language as a hard sell.** The "V2 might add managed updates" line is calibrated — it acknowledges the question without setting up an upsell. r/SaaS readers smell pre-launch waitlist plays from a mile away.
 

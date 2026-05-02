@@ -137,18 +137,18 @@ Read `core/PLAN-REQUIREMENTS.template.md` directly. Fill in the Context Profile 
 | Tier-1 primary citations | ~970 | Distributed across role files; ≥2 per item |
 | Cross-cutting anti-patterns | 58 | `core/anti-patterns.md` |
 | Worked examples | 2 | `examples/{b2b-saas-example,mobile-app-example}.md` |
-| Methodology | 1 | `~/.claude/methodology/brain-worker-orchestration.md` (link in repo) |
+| Methodology | 1 | `methodology/brain-worker-orchestration.md` |
 
 Items are filtered by project profile to a relevant subset:
 
 | Profile | Active items | Notes |
 |---|---|---|
 | B2B SaaS Web | 264 | Densest — multi-tenancy + GDPR + SOC2 cascade triggers most items |
-| Marketplace | ~250 | Multi-sided complexity adds payments, dispute, identity items |
-| B2C SaaS Web | ~240 | Lighter compliance, scale concerns dominate |
-| AI Wrapper | ~210 | LLM-on-user-path triggers prompt-injection, cost-budget, etc. |
-| Internal Tool | ~200 | Auth + audit-log heavy, scale and SLO discipline lighter |
-| Mobile App | ~184 | Backend half applies; 5 mobile-specific gaps flagged for V2 |
+| B2C SaaS Web | 248 | Lighter compliance, scale concerns dominate |
+| Marketplace | 246 | Multi-sided complexity adds payments, dispute, identity items |
+| AI Wrapper | 230 | LLM-on-user-path triggers prompt-injection, cost-budget, etc. |
+| Mobile App | 220 | Backend half applies; 5 mobile-specific gaps flagged for V2 |
+| Internal Tool | 184 | Auth + audit-log heavy, scale and SLO discipline lighter |
 
 ---
 
@@ -232,7 +232,7 @@ The 9-field structure is the load-bearing innovation. Items 2 (failure mode), 5 
 Two end-to-end demos showing what a plan generated with `vibecodingisold` looks like vs. without:
 
 - **`examples/b2b-saas-example.md`** — fictional HR-tech B2B SaaS "HiringDesk" (the dense case, ~264 items active, ~95% V1 fit). Shows the Context Profile fill, the 11-phase plan that Claude Code produced, and the ~110-item delta vs. a vanilla "build me a SaaS" prompt.
-- **`examples/mobile-app-example.md`** — fictional B2C mobile inventory app "ShelfTrack" (the partial case, ~184 items active, ~85% V1 fit, 5 mobile-specific gaps named honestly).
+- **`examples/mobile-app-example.md`** — fictional B2C mobile inventory app "ShelfTrack" (the partial case, ~220 items active, ~85% V1 fit, 5 mobile-specific gaps named honestly).
 
 Read the B2B SaaS example first if you want the full demo. Read the mobile example after to see how V1 handles the cases where it doesn't yet have a dedicated role.
 
@@ -246,7 +246,7 @@ V1 is shipping with named gaps rather than pretending to cover everything. V2 wi
 - **No ML-Engineer role for AI products.** The `ai-wrapper` profile triggers the LLM input/output handling item (security 49) and the prompt-injection defense pattern, but does not cover model evaluation harnesses, fine-tuning pipelines, RAG-architecture-specific items, or token-cost SRE patterns beyond the basic budget alarm. Plan for ~5 gaps to be filled manually.
 - **No UX-Designer role.** Conversion-rate optimization, accessibility-beyond-axe-baseline, design-system specs, information architecture — all out of scope for V1. The QA role's accessibility item (Item 27) is a baseline; serious WCAG conformance (Item 36) triggers as Conditional but isn't paired with design-side guidance.
 - **No Compliance-Officer role.** HIPAA + PCI-DSS hooks are present in the security role (data classification, encryption-at-rest, key custody), but the formal audit-prep workflow (evidence collection, control mapping, vendor-management programs) is V2.
-- **ASVS 4.0 references throughout `core/roles/security.md`.** ASVS 5.0 has been the recommended version for some time; the section-number drift is real. V1.x will fold in 5.0 — risk-managed deferral, not denial.
+- **ASVS 4.0.3 references throughout `core/roles/security.md`.** ASVS 5.0 was published May 2025; section numbers shifted in some chapters (e.g., password-hashing moved from V2.4 to V6.4). Recalibration to v5.0 is planned for V1.x — items remain valid as ASVS 4.0 anchors, only the section labels change.
 - **Empirical-validation pipeline is V2.** V1 is validated through dogfooding on Yusuf's own client-delivery work (Orion). Reference projects with measurable outcomes are V2.
 - **Senior-engineer pre-launch reviews are V2.** V1 used adversarial-review subagents inside the Brain session (good signal-to-noise but not equivalent to a named senior eng signing off).
 
@@ -274,7 +274,7 @@ Pull requests must update `core/` (canonical source) and every affected `integra
 
 ## Methodology
 
-The build process itself uses a **Brain-Worker Hybrid** orchestration pattern. Documented in `~/.claude/methodology/brain-worker-orchestration.md` (or `C:\Users\SYusu\Desktop\brain-worker-orchestration.md` on the build machine; an OSS-friendly copy lives in the repo's `methodology/` directory if present).
+The build process itself uses a **Brain-Worker Hybrid** orchestration pattern. Documented in `methodology/brain-worker-orchestration.md` in this repo.
 
 The pattern, in one paragraph: one Opus session as **Brain** (plans, briefs, reviews, consolidates — never executes); seven `claude --dangerously-skip-permissions` Sonnet terminals as **Tiefe-Research-Worker** (one per role, parallel, self-contained prompts); **Adversarial-Review subagents** inside the Brain session (each worker output gets challenged by a different model perspective before acceptance); **Synthesis subagents** (final consolidation across roles, conflict resolution, profile-derivation); **Distribution subagents** (re-render canonical content into each tool's native config format). Total wall-clock time for V1: roughly 3 weeks of Brain-time plus ~80 worker-terminal-hours running in parallel.
 

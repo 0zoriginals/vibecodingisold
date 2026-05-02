@@ -45,8 +45,8 @@ inline). No ML-engineer role for AI-product builders. No UX/CRO role.
 ASVS 4.0 references not 5.0. Shipping V1 honest beats shipping V1
 pretending to cover everything.
 
-Repo: <link>
-B2B-SaaS worked example: <link>
+Repo: https://github.com/YOUR-GH-HANDLE/vibecodingisold
+B2B-SaaS worked example: https://github.com/YOUR-GH-HANDLE/vibecodingisold/blob/main/examples/b2b-saas-example.md
 
 If you've shipped AI-built code, I'd love to hear which item from this
 list you wish you'd had before you started. Reply or open an issue.

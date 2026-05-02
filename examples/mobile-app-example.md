@@ -1,6 +1,6 @@
 # Worked Example — ShelfTrack (B2C Mobile App)
 
-A walkthrough of using `vibecodingisold` for a fictional B2C mobile inventory app. **Important honesty up front:** the V1 mobile profile has named gaps. This example shows where the 184 active items still apply, where the 5 known mobile-specific gaps land, and what the founder has to fill in manually.
+A walkthrough of using `vibecodingisold` for a fictional B2C mobile inventory app. **Important honesty up front:** the V1 mobile profile has named gaps. This example shows where the 220 active items still apply, where the 5 known mobile-specific gaps land, and what the founder has to fill in manually.
 
 If you only want to see the dense, mostly-automated case, read `b2b-saas-example.md` first. The mobile case is more honest about the limits of V1.
 
@@ -34,7 +34,7 @@ llm_integration: yes-on-user-path        # AI recipe suggestion uses LLM
 
 ## Step 2 — Activating the mobile-app profile
 
-Read `core/profiles/mobile-app.md`. The profile activates roughly **184 of the 314 items**. The smaller item count vs. B2B SaaS reflects two things:
+Read `core/profiles/mobile-app.md`. The profile activates roughly **220 of the 314 items**. The smaller item count vs. B2B SaaS reflects two things:
 
 1. **Mobile apps have a thinner backend** than multi-tenant SaaS — much of the database, security, devops, sre weight is dialled down (no multi-tenant RLS, no enterprise SLA, no SOC 2 immediately, no bulkhead-per-tenant).
 2. **V1 has known mobile-specific gaps.** The profile flags 5 categories of mobile-engineering items that V1 does *not* cover and that the user has to fill in manually. We address each below explicitly.
@@ -52,14 +52,14 @@ The full role-by-role weighting for `mobile-app`:
 
 | Role | Mandatory items active | Notes |
 |---|---|---|
-| Software Architect | ~22 | Skips: multi-tenant, region-aware, build-vs-buy-payments (no payments yet), saga engine |
-| Backend | ~24 | Skips: per-tenant bulkhead, outbound webhooks, read-after-write tokens |
-| Database | ~18 | Skips: RLS multi-tenant, sharding, materialized views, partitioning (all premature) |
-| Security | ~30 | Skips: CSRF (no cookie-session), several enterprise-tier items |
-| DevOps | ~30 | Skips: multi-region, GitOps, service mesh, anonymized prod-data refresh |
-| SRE | ~28 | Skips: chaos eng, continuous synthetic load, pager rotation (founder is solo) |
-| QA | ~22 | Skips: WCAG audit, contract tests (single backend) |
-| **Total** | **~184** | |
+| Software Architect | ~29 | Skips: multi-tenant, region-aware, build-vs-buy-payments (no payments yet), saga engine |
+| Backend | ~33 | Skips: per-tenant bulkhead, outbound webhooks, read-after-write tokens |
+| Database | ~35 | Skips: RLS multi-tenant, sharding, materialized views, partitioning (all premature) |
+| Security | ~40 | Skips: CSRF (no cookie-session), several enterprise-tier items; PKCE elevated |
+| DevOps | ~42 | Skips: multi-region, GitOps, service mesh, anonymized prod-data refresh |
+| SRE | ~44 | Skips: chaos eng, continuous synthetic load, pager rotation (founder is solo) |
+| QA | ~32 | Skips: WCAG audit, contract tests (single backend) |
+| **Total** | **~220** | (Mandatory + actively-triggered Conditional; counts via `core/profiles/mobile-app.md`) |
 
 ---
 
@@ -180,7 +180,7 @@ Accessibility testing applies — **but** mobile a11y is much richer than `qa.md
 
 ## Step 5 — Honest summary of mobile profile usage
 
-Of the 184 items active for `mobile-app`, ShelfTrack's plan addresses **roughly 175** through the backend + general engineering discipline. The remaining 9 are the mobile-specific edge-cases the founder has to fill in:
+Of the 220 items active for `mobile-app`, ShelfTrack's plan addresses **roughly 211** through the backend + general engineering discipline. The remaining 9 are the mobile-specific edge-cases the founder has to fill in:
 
 | Gap area | Items not covered | Founder's mitigation source |
 |---|---|---|

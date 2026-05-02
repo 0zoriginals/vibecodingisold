@@ -95,11 +95,11 @@ already mitigate this:
 1. Profile filtering. The 6 project profiles each filter to the relevant
    subset:
      - B2B SaaS: 264 items (the densest profile)
-     - B2C SaaS: ~240 items
-     - Mobile app: ~184 items
-     - AI wrapper: ~210 items
-     - Marketplace: ~250 items
-     - Internal tool: ~200 items
+     - B2C SaaS: 248 items
+     - Marketplace: 246 items
+     - AI wrapper: 230 items
+     - Mobile app: 220 items
+     - Internal tool: 184 items
    You inject the profile, not the full set.
 
 2. quick-check.md exists at the repo root — 20 items, the highest-leverage

@@ -12,6 +12,8 @@ worker_model: claude-opus-4-7-1m
 # Security Engineer — Mandatory Items
 
 > Application-security patterns that AI-coded SaaS systematically gets wrong. Each item names a concrete attack scenario, a verifiable defense, the failure mode, and the AI-tool-specific reason it gets skipped. Scope: authentication, authorization, input handling, cryptography, secret management, headers, file handling, logging, API security, dependencies, privacy hooks. Out of scope: network/firewall (devops.md), SLO-style monitoring (sre.md), API contract design (backend.md), schema modeling (database.md beyond encryption).
+>
+> **ASVS version note:** All ASVS references in this file are calibrated to OWASP ASVS v4.0.3. ASVS 5.0 (published May 2025) shifts some section numbers — the password-hashing section in particular moved from V2.4 to V6.4. V1.x will recalibrate to 5.0 in a single dedicated PR. Items remain valid as v4.0 anchors; only the section labels change.
 
 ## Anti-Patterns this role refuses
 
