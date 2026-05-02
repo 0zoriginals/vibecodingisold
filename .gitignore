@@ -1,0 +1,43 @@
+# Node / TypeScript
+node_modules/
+dist/
+build/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# Env / secrets
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editors
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Worker scratch space (for in-flight worker outputs we don't want to commit prematurely)
+.worker-scratch/
+*.partial.md
+
+# Python (in case any tooling lands here)
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+
+# Build artifacts
+coverage/
+.nyc_output/
