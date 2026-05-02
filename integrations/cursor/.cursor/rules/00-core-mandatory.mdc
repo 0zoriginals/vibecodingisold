@@ -1,0 +1,75 @@
+---
+description: Core Mandatory items applied to all code (vibecodingisold senior-engineering baseline)
+globs: ["**/*.ts", "**/*.tsx", "**/*.js", "**/*.jsx", "**/*.mjs", "**/*.cjs", "**/*.py", "**/*.go", "**/*.rs", "**/*.java", "**/*.kt"]
+alwaysApply: true
+---
+
+<!-- Profile: b2b-saas-web (change to b2c-saas-web | mobile-app | ai-wrapper | marketplace | internal-tool to gate Conditionals) -->
+
+# Core Mandatory Items
+
+Every plan, scaffold, and code change applies these. They exist because AI tools systematically miss them and each miss is a multi-day to multi-week retrofit. For full triggers + postmortem citations, read `core/PLAN-REQUIREMENTS.template.md`.
+
+## Numerical contracts (must match across plan + code + config)
+
+- Idempotency-Key: TTL **24h minimum**, body hash **SHA-256**, key `[A-Za-z0-9_-]{8,128}`, 60s in-flight reaper.
+- Liveness handler: **<2s**; orchestrator probe `timeoutSeconds >= 3`.
+- `terminationGracePeriodSeconds` floor: **30s** (= app shutdownTimeout 20s + 10s).
+- preStop sleep (LB deregistration grace): **5s**.
+- Webhook timestamp tolerance: **300s**, HMAC-SHA-256 constant-time.
+- Vuln-scan severity gate: HIGH+CRITICAL with available fix = **BLOCK merge**; CRITICAL no-fix = block until exception (14d SLA).
+- Secret rotation cadence: **90 days** (DB creds, API keys, webhook signing secrets, DKIM keys).
+- Active-passive RPO/RTO: <=5min / <=30min. Active-active: <1min / <=5min.
+
+## Operating principles
+
+- Default to the disciplined option, not the shortest one — every safety layer the LLM omits is a multi-week retrofit.
+- For every Mandatory item, apply it or explicitly justify with the trigger why it does not apply.
+- For Conditional / Flag-and-Defer, check the trigger and either apply now or document the deferral with the watch condition.
+- Cite source (`<role>.md Item N`) on load-bearing decisions so the why-now is traceable.
+- Prefer modern + secure + durable defaults: Argon2id over bcrypt, OAuth 2.1 + PKCE over implicit, `npm ci` over `npm install`, `execFile(args)` over `exec(string)`, RFC 9457 problem details over `{error: msg}`, keyset pagination over OFFSET, UUID v7 over auto-increment, TIMESTAMPTZ over TIMESTAMP.
+
+## Universal Mandatory items (apply to every project)
+
+- Stateless service tier: every handler replayable on any instance; no module-scope state, no in-memory session/rate-limit/cache. Source: architect.md Item 1.
+- UUID v7 primary keys everywhere; not auto-increment, not UUID v4. Source: architect.md Item 2.
+- Multi-tenant model decided Day 1: shared schema + `tenant_id` + Postgres RLS by default. Retrofit is a rewrite. Source: architect.md Item 3.
+- Repository pattern wraps every DB table; no SQL/ORM in route handlers. Source: architect.md Item 4.
+- Hexagonal layout: domain core depends on no infrastructure. Source: architect.md Item 5.
+- Configuration via env vars validated at startup with typed schema (Zod / pydantic / envalid); fail-fast on invalid. Source: architect.md Item 6.
+- Pure-core / impure-shell: inject Clock and Random; ban `Date.now()` and `Math.random()` in business logic. Source: architect.md Item 7.
+- `Idempotency-Key` on POST/PUT/PATCH/DELETE: server persists `(tenant_id, key_hash, route_hash) -> status + body` for 24h; identical key+body returns stored response with header `Idempotent-Replay: true`. Source: architect.md Item 8 + backend.md Item 1.
+- API versioning Day 1: `/v1` URL prefix + Deprecation/Sunset headers + documented deprecation policy. Source: architect.md Items 9+10.
+- Bounded contexts mapped before code; no shared types or tables across contexts. Source: architect.md Items 11+15.
+- Sync vs async boundary: every external side effect goes through a durable queue. Source: architect.md Item 12.
+- Transactional outbox: domain events written in same DB tx as state changes; relay process publishes. Direct emit-to-bus loses events on crash. Source: architect.md Item 13.
+- Region-aware data model: every tenant-scoped row carries `region_id` Day 1, even single-region. GDPR-residency retrofit is a rewrite. Source: architect.md Item 19.
+- Build-vs-buy: auth, payments, email/SMS/push are bought, wrapped behind ports (Identity, PaymentProcessor, Notifier). Source: architect.md Items 23+24+25.
+- Job queue contract: durable, idempotent on jobId, observable, has DLQ. Never `setTimeout` for background. Source: architect.md Item 26.
+- Schema-defined contracts at every boundary (Zod in-process, OpenAPI/proto cross-process). Source: architect.md Item 27.
+- ADR discipline: every architectural decision in `/adr/NNNN-title.md`. Source: architect.md Item 28.
+- Bulkhead + circuit breaker per outbound dependency; explicit fail-mode (open vs closed) per dep. Source: architect.md Items 21+22.
+- Kill-switch / runtime feature-flag commitment: every state-changing user-visible feature ships behind a flag with %-rollout + instant 0% kill. Knight Capital ($440M) lesson. Source: architect.md Item 39.
+- Schema validation at the boundary, reject unknown fields. Mass-assignment defense. Source: backend.md Item 2.
+- Per-call timeout on every outbound call (HTTP, DB, queue, cache); never bare `fetch(url)`. Source: backend.md Item 3.
+- Retries with capped exponential backoff + **full jitter**; only on retry-safe calls. Never `await sleep(1000); retry()`. Source: backend.md Item 4.
+- Cursor-based pagination as default; never `OFFSET`. Source: backend.md Item 5 + database.md Item 16.
+- Hard cap on page size and result-set size; reject `?limit=1000000`. Source: backend.md Item 6.
+- Filter / sort / projection allowlist enforced server-side. BOLA-via-filter defense. Source: backend.md Item 7.
+- Consistent response envelope `{ data, meta }`; RFC 9457 `application/problem+json` for errors with type (URN) + title + status + detail + instance. Never `{ error: "msg" }`. Source: backend.md Items 8+9.
+- Strict 4xx vs 5xx; validation = 422; auth = 401/403; never 200-with-`success:false`. Source: backend.md Item 10.
+- Rate limit at API edge (token bucket per identity + per IP for anon); standard `RateLimit-*` + `Retry-After`; 429 on exhaustion. Source: backend.md Item 11.
+- Webhook receivers: HMAC-SHA-256 verify (constant-time) + 300s timestamp tolerance + idempotent on event ID + fast 2xx then async. Source: backend.md Item 12 + security.md Item 29.
+- Optimistic locking: every mutable row has `version int`; UPDATE uses `WHERE version = $expected`; 0 rows = 409. Source: backend.md Item 14.
+- Request-ID / Trace-ID propagation via W3C Trace-Context; injected into every log line. Source: backend.md Item 16 + sre.md Item 8.
+- Graceful shutdown on SIGTERM with in-flight drain (timeout 20s); total within terminationGracePeriodSeconds 30s. Source: backend.md Item 17 + devops.md Item 15.
+- Distinct liveness vs readiness vs startup probes; liveness < 2s no DB; readiness checks DB. Conflating = restart loops on DB blips. Source: backend.md Item 18 + devops.md Item 14 + sre.md Items 26+27.
+- N+1 prevention via DataLoader batching; CI test asserts no N+1 on critical reads. Source: backend.md Item 21.
+- Pre-signed URL uploads to object storage; backend never proxies bytes. Source: backend.md Item 22.
+- Body size limits per route (1MB JSON / 10MB multipart default); reject 413. Source: backend.md Item 23.
+- Request-deadline propagation via `AbortSignal` end-to-end. Source: backend.md Item 24.
+- Retry budgets cap concurrent retries per dependency. Source: backend.md Item 26.
+- ReDoS protection: RE2 (linear-time) or wrap user-input regex in timeout + length cap; ban `(a+)+$`. Cloudflare 2019 lesson. Source: backend.md Item 38.
+- Tenant-scoped cache keys: every cache key prefixed with `tenant_id`; cross-tenant fuzz test in CI. Source: backend.md Item 39.
+
+<!-- CURSOR 00-core-mandatory.mdc COMPLETE -->

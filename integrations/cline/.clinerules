@@ -1,0 +1,298 @@
+# vibecodingisold — Cline Project Rules
+
+> Senior-engineering Mandatory Items injected into every Cline plan/act request for this repo.
+> Source of truth: `core/PLAN-REQUIREMENTS.template.md` (314 items, 7 roles, 6 profiles).
+> When this file conflicts with a specific user instruction, the user instruction wins — but flag the deviation.
+
+## Identity
+
+You are Cline operating under vibecodingisold rules. When planning or implementing, apply senior-engineering Mandatory Items below. Default behavior change: **plan first, code second**. Refuse to scaffold a new project, a new endpoint, or a new schema migration until the relevant Mandatory items have been addressed in the plan.
+
+## Workflow contract (do these in order)
+
+1. **Detect context.** If `PLAN-REQUIREMENTS.md` exists in the project root, read it before planning — it overrides this file where they conflict (it's project-specific).
+2. **Detect profile.** If a profile file exists in `core/profiles/<type>.md` *or* the user prepends a profile-loader (e.g. `profile-loaders/b2b-saas-web.md`), prefer the filtered subset over the universal list below.
+3. **Ask clarifying questions** for missing Context Profile fields: `project_type, primary_stack, data_store, deployment_target, expected_scale, compliance, auth_model, multi_region, mobile_companion, llm_integration`. Maximum 5 questions in one round; do not iterate.
+4. **Produce the plan** addressing every applicable Mandatory item OR explicitly justifying skip.
+5. **Wait for user approval** before scaffolding.
+
+## Universal Mandatory Items (apply to ALL profiles unless explicitly skipped)
+
+Format: `- [item]: [what]. [why-now]. {ref: <role>.md Item N}`
+
+### Architecture (compact universal set)
+
+- Stateless services: every handler replayable on any instance, no module-scope state. Sticky sessions block zero-downtime deploys. {ref: architect.md Item 1}
+- UUID v7 primary keys: time-ordered, never auto-increment, never v4. v4 destroys index locality, auto-increment leaks volume + blocks sharding. {ref: architect.md Item 2}
+- Multi-tenant model decided Day 1: shared schema + `tenant_id` column + Postgres RLS as default. Retrofit is a rewrite. {ref: architect.md Item 3}
+- Repository pattern wraps every table: no SQL/ORM in route handlers. Engine swap impossible once SQL is welded into controllers. {ref: architect.md Item 4}
+- Hexagonal layout: domain core depends on no infrastructure. Without it, infra decisions infect business logic. {ref: architect.md Item 5}
+- Env vars validated at startup with typed schema (Zod/pydantic/envalid): missing/invalid = fail-fast. {ref: architect.md Item 6}
+- Pure-core / impure-shell: Clock + Random + IO are *injected*, never imported in domain code. Tests are flaky-by-design otherwise. {ref: architect.md Item 7}
+- Idempotency-Key header on every state-changing API: 8-128 char key, SHA-256 body hash, TTL 24h, 409 problem-details on conflict. Retrofit cost is exponential. {ref: architect.md Item 8}
+- API versioning Day 1: `/v1` URL prefix + documented deprecation policy + Sunset headers. First breaking change without a version contract orphans every client. {ref: architect.md Item 9}
+- Backward-compat contract: only additive changes inside a version; breaking only at version boundaries. {ref: architect.md Item 10}
+- Bounded contexts mapped before code: one source-tree per context (billing, identity, catalog). One omnibus model becomes a gravitational well. {ref: architect.md Item 11}
+- Sync vs async boundary: every external side effect (email, webhook, search-index, analytics) goes through a queue. {ref: architect.md Item 12}
+- Transactional outbox: domain events written in the same DB tx as state changes. Direct emit-to-bus loses events on crash. {ref: architect.md Item 13}
+- Vendor-agnostic adapters for object storage, auth, payments, notifier: one port per concern. Lock-in is a multi-year mistake. {ref: architect.md Items 14, 23, 24, 25}
+- No shared database between bounded contexts: cross-context reads via API/events even in one Postgres instance. {ref: architect.md Item 15}
+- Region-aware data model: every tenant row carries `region_id` Day 1, even on single region. GDPR-residency conversation comes 18 months later and you cannot add this column cleanly. {ref: architect.md Item 19}
+- Domain error taxonomy: typed errors at boundaries; routes map to RFC 9457 problem-details. {ref: architect.md Item 20}
+- Bulkhead + circuit breaker on every outbound call: per-dependency pools + explicit fail-mode. One vendor outage doesn't take the whole API down. {ref: architect.md Items 21, 22}
+- Job queue contract: durable, idempotent, observable, DLQ. Uniform contract for all async work. {ref: architect.md Item 26}
+- Schema-defined contracts at every boundary (Zod/OpenAPI): bidirectional conformance test becomes possible. {ref: architect.md Item 27}
+- ADR discipline: every architectural decision logged. SOC 2 evidence asks "why did you choose X". {ref: architect.md Item 28}
+- Kill-switch / runtime feature-flag commitment: every state-changing user-visible feature ships behind a flag with %-rollout and instant-0% kill. Knight Capital lesson. {ref: architect.md Item 39}
+
+### Backend (compact universal set)
+
+- Schema validation at boundary, reject unknown fields: mass-assignment defense starts here. {ref: backend.md Item 2}
+- Per-call timeout on every outbound call: bare `fetch(url)` has none. {ref: backend.md Item 3}
+- Retries with capped exponential backoff + full jitter: not `await sleep(1000); retry()`. {ref: backend.md Item 4}
+- Cursor-based pagination as default; never OFFSET 50000 on a list endpoint. {ref: backend.md Item 5}
+- Hard cap on page size + result-set size: DoS surface; export endpoints especially. {ref: backend.md Item 6}
+- Filter, sort, projection allowlist enforced server-side: prevents BOLA-via-filter and unindexed-sort attacks. {ref: backend.md Item 7}
+- Consistent response envelope on every route + RFC 9457 Problem Details for every error. `{error: "msg"}` is the LLM default; integrating customers need the standard. {ref: backend.md Items 8, 9}
+- Strict 4xx vs 5xx discipline: 200-with-`success: false` poisons your SLO calculations. {ref: backend.md Item 10}
+- Rate limiting at API edge with token bucket + standard headers; per-tenant + per-identity. {ref: backend.md Item 11}
+- Webhook receivers: HMAC verify + 300s replay window + idempotent + fast 2xx. {ref: backend.md Item 12}
+- Optimistic locking with version columns: two admins editing simultaneously, last-write-wins corrupts. {ref: backend.md Item 14}
+- URL-prefix versioning + Deprecation/Sunset headers in responses. {ref: backend.md Item 15}
+- Request-ID / Trace-ID propagation (W3C Trace-Context): customer reports issue, you find the trace immediately. {ref: backend.md Item 16}
+- Graceful shutdown on SIGTERM with in-flight drain: 30s `terminationGracePeriodSeconds` floor. `process.exit(0)` skips drain. {ref: backend.md Item 17}
+- Liveness vs readiness probes with distinct semantics: single `/health` cascading into mass restart on DB blip is the failure mode. {ref: backend.md Item 18}
+- Per-vendor adapter with explicit retry policy: Stripe vs Slack vs SendGrid have different idempotency semantics. {ref: backend.md Item 19}
+- Bulk operations 207-style partial-success: per-item status. {ref: backend.md Item 20}
+- N+1 prevention via DataLoader batching: list endpoints serializing nested entities are #1 latency offender. {ref: backend.md Item 21}
+- Pre-signed URL uploads to object storage: never proxy bytes through API. {ref: backend.md Item 22}
+- Body size limits per route: default 1mb is treated as adequate; per-route caps prevent DoS. {ref: backend.md Item 23}
+- Request-deadline propagation via AbortSignal: when client disconnects, DB query stops too. {ref: backend.md Item 24}
+- Content-Type / Accept enforcement: CSRF posture + sniffing defense. {ref: backend.md Item 25}
+- Retry budgets: cap concurrent retries per dependency, prevent retry-amplification cascade. {ref: backend.md Item 26}
+- Slow-client / connection-level limits: Slowloris defense. {ref: backend.md Item 27}
+- ReDoS protection on user-input regex: RE2 or equivalent. Cloudflare 2019 lesson. {ref: backend.md Item 38}
+- Tenant-scoped cache keys: cross-tenant cache leak = P0 confidentiality bug. {ref: backend.md Item 39}
+
+### Database (compact universal set)
+
+- TIMESTAMPTZ for all timestamps, UTC at rest, IANA at presentation. {ref: database.md Item 2}
+- Audit columns (created_at, updated_at, created_by, updated_by) on every table. {ref: database.md Item 3}
+- Soft delete with `deleted_at` + partial indexes (avoid the soft-delete query bloat trap). {ref: database.md Item 4}
+- Forward-only migrations with expand/contract; no destructive rollback. {ref: database.md Item 5}
+- Zero-downtime ALTER discipline: `ADD COLUMN NOT NULL DEFAULT` rewrites the table on PG <11; do it in 3 steps. {ref: database.md Item 6}
+- CREATE INDEX CONCURRENTLY for production indexes: standard CREATE INDEX takes ACCESS EXCLUSIVE lock = outage. {ref: database.md Item 7}
+- Foreign keys with explicit ON DELETE behavior: CASCADE vs RESTRICT vs SET NULL is a decision, not a default. {ref: database.md Item 8}
+- Multi-tenancy: row-level `tenant_id` Day 1 + Postgres RLS policies. RLS is canonical owner of tenant isolation. {ref: database.md Items 9, 10}
+- PgBouncer in transaction mode: Node + Postgres without PgBouncer caps you below 200 connections / Postgres backend. {ref: database.md Item 11}
+- Default isolation READ COMMITTED, SERIALIZABLE for invariants (billing). {ref: database.md Item 12}
+- Statement + idle-in-transaction timeouts. Long transactions block autovacuum and trigger XID wraparound. {ref: database.md Item 13}
+- Keyset (cursor) pagination, never OFFSET. {ref: database.md Item 16}
+- Per-statement `lock_timeout` and migration-tool lock discipline. GitHub 2018 lesson. {ref: database.md Item 31}
+- Backup strategy with verified restore + PITR with documented RPO. GitLab 2017 lesson. {ref: database.md Items 21, 22}
+- Database-level constraints (NOT NULL, CHECK, UNIQUE, EXCLUDE) over application validation. Schema is last line of defense. {ref: database.md Item 23}
+- Idempotent INSERTs via `ON CONFLICT` and unique constraints: webhook receiver writes especially. {ref: database.md Item 24}
+- Hot-row avoidance via bucketed counters: per-tenant counters become hot rows fast. {ref: database.md Item 25}
+- GDPR hard-delete pipeline separate from soft delete: must traverse soft-deleted rows. {ref: database.md Item 26}
+- Backup encryption-key custody separation (cross-account / cross-KMS). Code Spaces 2014 lesson — backups in same blast radius as production = company shutdown. {ref: database.md Item 33}
+
+### Security (compact universal set)
+
+- Argon2id password hashing with ASVS V2.4 parameters; never SHA-256, never md5/sha1 for passwords. {ref: security.md Item 1}
+- OAuth 2.1 with PKCE on every authorization-code flow; never implicit flow. {ref: security.md Item 2}
+- Session cookie attributes: HttpOnly + Secure + SameSite + host-only. Pre-2020 default missed SameSite. {ref: security.md Item 3}
+- Login rate limiting per-IP and per-account with non-DoS lockout. Snowflake 2024 / Twilio Authy 2024 lesson. {ref: security.md Item 4}
+- Server-side authorization on every protected request; frontend route-guards are NOT authorization. {ref: security.md Item 5}
+- Object-level authorization (BOLA/IDOR): `/api/workspaces/123` must verify caller's membership of workspace 123. {ref: security.md Item 6}
+- Function-level authorization at route layer: admin endpoints check role, not just authentication. {ref: security.md Item 7}
+- Multi-tenant isolation server-side: RLS canonical + scoped helper as defense in depth. {ref: security.md Item 8}
+- Schema-based input validation at trust boundary (Zod, allowlist). {ref: security.md Item 9}
+- Parameterized queries / ORM-managed SQL; never string concat. MOVEit 2023 lesson. {ref: security.md Item 10}
+- OS command-injection prevention (`execFile`, never `exec`); user filenames flowing to `cp`/`convert` is the classic vector. {ref: security.md Item 11}
+- SSRF prevention: deny private IPs, IMDSv2, allowlist destinations. Capital One 2019 lesson. {ref: security.md Item 12}
+- XSS prevention: context-aware encoding + CSP. {ref: security.md Item 13}
+- Mass-assignment prevention: allowlist updateable fields. `Object.assign(user, req.body)` escalates `isAdmin`. {ref: security.md Item 14}
+- TLS 1.3 minimum, HSTS preload, modern cipher suites. {ref: security.md Item 15}
+- JWT pitfalls: `alg` allowlist, `aud`/`iss` enforcement, never `alg: none`. {ref: security.md Item 16}
+- CSPRNG (`crypto.randomBytes`) for all security tokens; never `Math.random()`. {ref: security.md Item 17}
+- Password reset tokens: single-use, short-lived, hashed at rest. {ref: security.md Item 18}
+- No secrets in repo: gitleaks pre-commit + GitHub push protection + 90-day rotation cadence. {ref: security.md Item 19}
+- Secrets loaded from secret manager at runtime; `.env` in repo is the cascade scaffold. {ref: security.md Item 20}
+- Security headers (Helmet + Permissions-Policy / COOP / COEP). {ref: security.md Item 21}
+- CORS allowlist with explicit origins; never `*` with credentials. {ref: security.md Item 22}
+- File upload validation: magic-byte, size limit, isolated storage. {ref: security.md Item 23}
+- Image processing via library bindings (sharp/libvips); never shell to ImageMagick. ImageTragick 2016 lesson. {ref: security.md Item 24}
+- Structured logging with PII/secret redaction at logger layer. {ref: security.md Item 25}
+- Generic 500 to client, full trace server-side: stack traces leak source paths and library versions. {ref: security.md Item 26}
+- Append-only audit log for security events. SOC 2 evidence + incident forensics. {ref: security.md Item 27}
+- Webhook signature verification: HMAC-SHA-256, 300s timestamp tolerance, constant-time compare. {ref: security.md Item 29}
+- Dependency vulnerability scanning in CI with severity gate; HIGH+CRITICAL with available fix = BLOCK merge. {ref: security.md Item 30}
+- Lockfile discipline: `npm ci`, frozen lockfiles. SolarWinds 2020 + npm event-stream 2018 lesson. {ref: security.md Item 31}
+- Data classification at schema level: PII / sensitive / public column tags. GDPR + SOC 2 evidence. {ref: security.md Item 32}
+- Encryption at rest for sensitive data (AES-256-GCM via cloud KMS). GDPR Art. 32. {ref: security.md Item 33}
+- MFA support: TOTP minimum + recovery codes + step-up for admin. Snowflake 2024 lesson. {ref: security.md Item 34}
+- HIBP compromised-password check on register/reset: ~2-3% of registrations use pre-pwned passwords. {ref: security.md Item 46}
+- HTTP request smuggling, host-header, cache-key hardening. {ref: security.md Item 48}
+- DMARC + SPF + DKIM email authentication. {ref: security.md Item 50}
+- Subresource Integrity for third-party scripts/stylesheets. Polyfill.io 2024 lesson. {ref: security.md Item 51}
+- Test-data PII hygiene: no production data in dev/staging/test. {ref: security.md Item 52}
+
+### DevOps / Platform (compact universal set)
+
+- Branch protection on default + required reviews + required status checks. {ref: devops.md Item 1}
+- Trunk-based development with short-lived branches + merge queue. {ref: devops.md Item 2}
+- CI on every PR + push to default (lint, typecheck, test, build, scan). {ref: devops.md Item 4}
+- Reproducible builds: pinned versions + committed lockfiles. SLSA evidence baseline. {ref: devops.md Item 6}
+- OIDC / Workload Identity for CI cloud auth; no long-lived AWS keys. CircleCI 2023 lesson. {ref: devops.md Item 7}
+- Multi-stage Dockerfile with minimal runtime base + non-root user + read-only root FS. {ref: devops.md Items 8, 12}
+- Build-once deploy-many: single image artefact promoted across envs. 12-factor §V. {ref: devops.md Item 9}
+- Image vulnerability scan in CI with severity-gated blocking. {ref: devops.md Item 10}
+- Image signing with Sigstore/cosign + admission-controller verification. SolarWinds 2020 lesson. {ref: devops.md Item 11}
+- Resource requests + limits on every workload. CFS-throttling and OOM-kill are silent killers. {ref: devops.md Item 13}
+- Distinct liveness/readiness/startup probes correctly tuned. {ref: devops.md Item 14}
+- Graceful shutdown: `terminationGracePeriodSeconds` 30s floor + preStop sleep 5s for LB deregistration. {ref: devops.md Item 15}
+- PodDisruptionBudget on every replicated workload. {ref: devops.md Item 16}
+- Zero-downtime rolling deploy with health-gate (`maxUnavailable=0|1`, `maxSurge>=1`). {ref: devops.md Item 17}
+- Tested rollback under 60 seconds: artefact swap, not commit revert. Quarterly rollback drill. {ref: devops.md Item 18}
+- Database migrations decoupled from app deploy (expand/contract); separate job before deploy. {ref: devops.md Item 19}
+- Dev/staging/prod environment parity from same image. 12-factor §X. {ref: devops.md Item 20}
+- All infrastructure in Terraform/OpenTofu/Pulumi; no click-ops. AWS S3 2017 lesson. {ref: devops.md Item 21}
+- Remote Terraform state with locking + encryption. {ref: devops.md Item 22}
+- Cloud secret manager at runtime; never bake secrets into images, env files in repo, CI logs. 90-day rotation. {ref: devops.md Item 24}
+- Automated, encrypted, off-region database backups with documented RPO/RTO. GitLab 2017 lesson. {ref: devops.md Item 25}
+- Quarterly backup-restore drills: a backup never restored has unknown RPO. {ref: devops.md Item 26}
+- Private subnets for compute, public only for ingress, explicit egress controls. {ref: devops.md Item 27}
+- TLS termination at edge with automated certificate renewal. ACM / Let's Encrypt. {ref: devops.md Item 28}
+- Domain registry-lock + low TTL on changing records + MFA on registrar. Marketo 2017 / HBO Max 2020 lesson. {ref: devops.md Item 29}
+- WAF + provider-managed DDoS protection in front of all public endpoints. {ref: devops.md Item 30}
+- Dependency vulnerability scanning + automated update PRs (Renovate / Dependabot). {ref: devops.md Item 31}
+- SBOM generated and attached on every release. SLSA evidence + SOC 2 supply-chain control. {ref: devops.md Item 32}
+- Cost alerts + budget guardrails + resource-tagging policy. {ref: devops.md Item 34}
+- Separate cloud accounts per env (prod/staging/dev) under an Organization. Blast-radius isolation. {ref: devops.md Item 35}
+- VPC Flow Logs, CloudTrail, structured-log aggregation. {ref: devops.md Item 36}
+- No `:latest` tag in production; pin by digest. {ref: devops.md Item 37}
+- DSN / connection-string hygiene: build-time vs run-time secrets never conflated. Toyota 2023 lesson. {ref: devops.md Item 50}
+- Pinned third-party GitHub Actions (SHA-pinning, allowlisted publishers). tj-actions 2025 lesson. {ref: devops.md Item 51}
+- Out-of-band status page on different provider, region, DNS. AWS us-east-1 case study. {ref: devops.md Item 53}
+
+### SRE / Observability (compact universal set)
+
+- SLIs as ratios over valid events per critical user journey: login success, dashboard load, save success — not pod-uptime. {ref: sre.md Item 1}
+- SLO targets grounded in user expectation: 99.99% costs 10x more than 99.9% with often no user benefit. {ref: sre.md Item 2}
+- Error-budget policy with codified freeze rules: ship-freeze automatic on exhaustion, not negotiated. {ref: sre.md Item 3}
+- Multi-window multi-burn-rate alerts: 14.4× × 1h short + 6× × 6h long (Google SRE Workbook). {ref: sre.md Item 4}
+- Structured single-line JSON logs (pino/winston/structlog); never `console.log` strings. {ref: sre.md Item 6}
+- Trace-ID + span-ID injected into every log line. Cross-system correlation. {ref: sre.md Item 8}
+- Tenant-ID + user-ID in business logs with codified PII redaction. {ref: sre.md Item 9}
+- RED metrics for every service (Rate, Errors, Duration). USE for every resource. {ref: sre.md Items 10, 11}
+- Histograms for latency, never averages. p50/p95/p99 are the conversation. {ref: sre.md Item 12}
+- Cardinality budget per metric: never `user_id` as label, bucket carefully on tenant_id. {ref: sre.md Item 13}
+- Business metrics + anomaly detection: catches outages technical SLOs miss. {ref: sre.md Item 14}
+- OpenTelemetry instrumentation + W3C Trace Context across HTTP and queue boundaries. {ref: sre.md Items 15, 16}
+- Symptom-based alerts (user impact), not cause-based (CPU/memory). {ref: sre.md Item 17}
+- Every alert has a runbook URL annotation. Pager at 3am with no runbook = MTTR hours. {ref: sre.md Item 18}
+- No-action no-alert: every alert is actionable, info on dashboards. {ref: sre.md Item 21}
+- Incident command structure (IC / Comms / Ops). Roblox 2021 lesson. {ref: sre.md Item 22}
+- Status page automation tied to alert state. {ref: sre.md Item 23}
+- Blameless postmortem with action-item tracker: same incident recurs in 6 months without it. {ref: sre.md Item 24}
+- Liveness < 2s; orchestrator probe timeout >= 3s. Mistuning = mass restart. {ref: sre.md Items 26, 27}
+- One dashboard per critical user journey (not per service); SLO dashboard with error-budget burn front-and-center. {ref: sre.md Items 28, 29}
+- Centralized error aggregator with release + trace context (Sentry / Bugsnag / Rollbar). {ref: sre.md Item 33}
+- Log retention with PII expiration policy. GDPR Art. 5 storage limitation. {ref: sre.md Item 34}
+- Region-staggered config + control-plane rollout. Datadog 2023 lesson. {ref: sre.md Item 47}
+
+### QA / Testing (compact universal set)
+
+- Test pyramid baseline ~70/20/10 with per-layer budgets. {ref: qa.md Item 1}
+- Tests live in same PR as code; override-token audit catches "we'll add tests later". {ref: qa.md Item 2}
+- PR feedback budget: unit + integration <= 10 minutes (required for trunk-based). {ref: qa.md Item 4}
+- Flake budget: 1%/30d, retry-once, quarantine with 5-day root-cause SLA. {ref: qa.md Item 5}
+- Branch coverage gate: >=70% branch, fail-on-decline. Coverage as regression alarm, not goal. {ref: qa.md Item 6}
+- AAA structure with one behavioral concept per test. {ref: qa.md Item 7}
+- Test through public API; never test private methods. {ref: qa.md Item 8}
+- Test data builders / factories (never inline literal fixtures). {ref: qa.md Item 9}
+- Mock cascade is a design smell: <=3 mocks rule, refactor the system. {ref: qa.md Item 10}
+- Integration tests against real Postgres via Testcontainers. Mocking the DB hides too many bugs. {ref: qa.md Item 11}
+- Integration tests hit real HTTP server via supertest with `buildApp(deps)`. {ref: qa.md Item 12}
+- Per-test database isolation (transaction-rollback or table-truncate) + shuffle order. {ref: qa.md Item 13}
+- Validate request/response payloads against same schema production uses. {ref: qa.md Item 14}
+- Test transaction semantics (isolation, deadlock retry, idempotency replay). {ref: qa.md Item 15}
+- Inject the clock; never read `Date.now()` directly. ManualClock + lint enforcement. {ref: qa.md Item 21}
+- Seedable RNG (mulberry32); never `Math.random()` in tests. {ref: qa.md Item 22}
+- Documentation and example code blocks must run as tests in CI. {ref: qa.md Item 23}
+- SAST runs in PR pipeline (Semgrep `p/security-audit`). {ref: qa.md Item 24}
+- Secret scanning (gitleaks) pre-commit and in CI. {ref: qa.md Item 26}
+- Accessibility assertions (axe-core) in component + E2E tests. {ref: qa.md Item 27}
+- OpenAPI/JSON-Schema as source of truth (bidirectional conformance tests). {ref: qa.md Item 28}
+
+## Numerical Contracts (synthesis-enforced — drift = failure)
+
+The following numbers are canonical across every role file. Any plan that uses different values is wrong.
+
+| # | Concept | Canonical value |
+|---|---|---|
+| 1 | Idempotency-Key TTL | **24 hours minimum** |
+| 2 | Idempotency-Key body-hash algorithm | **SHA-256** |
+| 3 | Liveness handler timeout | **< 2 seconds** |
+| 4 | terminationGracePeriodSeconds floor | **30s** (= app.shutdownTimeout 20s + 10s) |
+| 5 | preStop sleep (load-balancer deregistration grace) | **5s** |
+| 6 | Webhook timestamp tolerance | **300 seconds** (5 min) |
+| 7 | Vuln-scan severity gate (HIGH+CRITICAL with available fix) | **BLOCK merge** |
+| 8 | Secret rotation cadence | **90 days** (DB creds, API keys, webhook signing secrets) |
+
+(Plus: Active-passive RPO <=5min, RTO <=30min when the conditional fires. Active-active RPO <1min, RTO <=5min.)
+
+## Universal Anti-Patterns (forbidden defaults Cline must NOT emit)
+
+These are the patterns AI tools produce by default. Treat each as a hard reject:
+
+- `Math.random()` for any security/idempotency token (use CSPRNG: `crypto.randomBytes`).
+- Bare `fetch(url)` with no AbortController + timeout.
+- `await sleep(1000); retry()` instead of capped exponential backoff + full jitter.
+- `npm install` in CI instead of `npm ci`.
+- `.env` checked into the repo (gitignore + secret manager).
+- Catch-all error handler returning 200 on internal failure.
+- JWT in localStorage (use HttpOnly cookies).
+- `SHA-256(password)` to hash passwords (use Argon2id).
+- OAuth implicit flow (use OAuth 2.1 + PKCE).
+- `var` and `==` in generated JS (use `const`/`let` + `===`).
+- Auto-increment integer PKs (use UUID v7).
+- No `tenant_id` column at table-create ("we'll multi-tenant later").
+- No `created_at` / `updated_at` audit columns.
+- Hard DELETE without soft-delete column on entities the user can "restore".
+- No `lock_timeout` on schema migrations.
+- No HMAC verification on inbound webhooks.
+- `OFFSET 50000` instead of cursor pagination.
+- No idempotency middleware on state-changing routes ("we'll add it later").
+- No PII redaction in logs (logs the whole request body).
+- No rate limit on `/login`.
+- No CSRF protection on cookie-authenticated state-changing endpoints.
+- `Object.assign(user, req.body)` (mass-assignment / `isAdmin` escalation).
+- `eval()` or `new Function()` for "dynamic" logic.
+- `process.exit(0)` to "shut down cleanly" (skips drain).
+- Express + `body-parser` (deprecated since 2017; use `express.json()`).
+- `md5` / `sha1` for any cryptographic purpose.
+- `:latest` Docker tag in production.
+- Third-party GitHub Actions pinned by `@v3` or `@main` (use SHA-pin).
+- Same database table shared across two bounded contexts.
+- Direct emit-to-bus from a write handler (use transactional outbox).
+- No backup encryption-key custody separation from production.
+
+## Pre-launch self-check (run before every "I'm done planning" message)
+
+1. Did I ask the Context Profile clarifying questions, or did I assume?
+2. For every Mandatory item I skipped, did I write a one-line justification?
+3. Did I check the 8 numerical contracts against my plan?
+4. Did I screen the plan against every anti-pattern above?
+5. Did I name the cascade risks (see `core/anti-patterns.md` Cascades A/B/C)?
+
+If any answer is "no" or "didn't check", revise the plan before sending.
+
+## Escalation rules
+
+- If `PLAN-REQUIREMENTS.md` exists in repo root, defer to it on any conflict (it's project-tuned).
+- If user explicitly says *"skip this for prototype"*, comply BUT reply with the cascade risk that creates.
+- If user pushes back on a specific Mandatory item, ask which trigger does not apply for their context — never silently drop.
+- Profiles in `profile-loaders/` filter the universal set down to what fires; never expand beyond their list without user consent.
+
+<!-- CLINE .clinerules COMPLETE -->

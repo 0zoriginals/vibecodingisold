@@ -1,0 +1,95 @@
+---
+description: Security requirements (auth, encryption, OWASP, PII, supply-chain, GDPR)
+globs: ["**/*"]
+alwaysApply: true
+---
+
+# Security rules
+
+Apply to all code. For full triggers and source detail, see `core/roles/security.md`.
+
+## Mandatory items
+
+- **Argon2id** password hashing (m=19MiB, t=2, p=1 minimum); never bcrypt for new code, never SHA-* for passwords. SHA-256(password) is crackable at billions/sec on consumer GPUs. LinkedIn 2012 / Adobe 2013 lessons. Source: security.md Item 1.
+- **OAuth 2.1 with PKCE (S256)** on every browser/native authorization-code flow; no implicit flow (deprecated by OAuth 2.1). Source: security.md Item 2.
+- Session cookies: `HttpOnly; Secure; SameSite=Strict` (or Lax + CSRF token); host-only (no `Domain=` unless needed); short Max-Age. Default cookies are XSS-readable, sniffable, and CSRF-vulnerable. Source: security.md Item 3.
+- Login rate limiting per-IP AND per-account with non-DoS lockout; CAPTCHA escalation. Snowflake 2024 / Twilio Authy 2024 — credential stuffing is the #1 account-takeover vector. Source: security.md Item 4.
+- Server-side authorization on every protected request; never client-side-only; never trust headers like `X-User-Id`. Client-side auth is trivially bypassed via curl. Source: security.md Item 5.
+- Object-level authorization (BOLA / IDOR): every resource access checks `resource.owner == current_user` (or tenant equivalent); never trust route param. OWASP API Top 10 #1 — most-exploited vuln in modern APIs. Source: security.md Item 6.
+- Function-level authorization at the route layer: middleware checks role/permission before handler runs; no route-by-route ad hoc. Source: security.md Item 7.
+- Multi-tenant isolation enforced server-side: RLS **and** application-scoped query helper as defense in depth (Postgres profile). Source: security.md Item 8 + database.md Item 10.
+- Schema-based input validation at the trust boundary (Zod / pydantic / typebox); allowlist not denylist; reject unknown fields. Without schema validation every handler is its own injection surface. Source: security.md Item 9.
+- Parameterized queries / ORM-managed SQL; no string interpolation; no raw SQL with user input. MOVEit 2023 (CVE-2023-34362) — vendor-side string interpolation in SQL caused mass data breach. Source: security.md Item 10.
+- OS command-injection prevention: `execFile(cmd, [args])` never `exec(string)`; never shell-quote user input; prefer library bindings. Source: security.md Item 11.
+- SSRF prevention: deny private IPs (RFC 1918, link-local, loopback); IMDSv2 only; allowlist destinations; re-validate on redirect. Capital One 2019 (~$190M, 100M records) — SSRF → IMDS → privileged role. Source: security.md Item 12.
+- XSS prevention: context-aware encoding (HTML, attribute, JS, URL); CSP `script-src 'self' 'nonce-...'`; never `dangerouslySetInnerHTML` without sanitization. Source: security.md Item 13.
+- Mass assignment / over-posting prevention: allowlist of updateable fields per endpoint; reject unknown fields; never `User.update(req.body)`. `isAdmin` gets escalated otherwise. Source: security.md Item 14.
+- TLS 1.3 minimum (1.2 only when client compat required); HSTS with `preload`; ECDHE+AES-GCM only. TLS 1.0/1.1 deprecated since 2020. Source: security.md Item 15.
+- JWT pitfalls: alg allowlist (no `none`, no symmetric/asymmetric confusion), aud/iss enforcement, signature verified before claim parsing, short expiry. Every classic JWT attack is still in tutorials. Source: security.md Item 16.
+- CSPRNG for **all** security tokens: `crypto.randomBytes` (Node), `secrets` (Python), `crypto/rand` (Go); never `Math.random()` for any security-relevant value. Predicting a session token = account takeover. Source: security.md Item 17.
+- Password reset tokens: opaque high-entropy, max 1h TTL, single-use (invalidated after use or new request), stored hashed at rest. Plaintext-stored or reusable reset tokens enable mass account takeover from a DB leak. Source: security.md Item 18.
+- No secrets in repo: gitleaks pre-commit + GitHub push protection + CI scan; documented rotation if leak occurs. A single leaked AWS key = $50k bill within hours. Rotation cadence canonical: **90 days**. Source: security.md Item 19.
+- Secrets loaded from a secret manager at runtime (AWS Secrets Manager / GCP Secret Manager / HashiCorp Vault); loaded at boot via IAM/OIDC; never `.env` in prod. `.env` files leak via misconfigured backups, image layers, and CI logs. Source: security.md Item 20.
+- Security headers: Helmet (or framework equivalent) with all defaults on; explicit Permissions-Policy + COOP + COEP + CORP. Each missing header is a known attack class (clickjacking, MIME-sniff, Spectre). Source: security.md Item 21.
+- CORS allowlist with explicit origins; never `*` with credentials. If `credentials: true`, single named origin per request. The "echo Origin" workaround is worse than the original mistake. Source: security.md Item 22.
+- File upload validation: magic-byte sniffing (not extension); per-type size limit; isolated storage bucket; AV scan if accepting from untrusted users. Upload-as-vector-for-RCE has been the dominant exploit class for a decade. Source: security.md Item 23.
+- Image processing via library bindings (sharp / libvips); never shell to ImageMagick (`convert`). ImageTragick 2016. Source: security.md Item 24.
+- Structured logging with PII/secret redaction at the **logger layer**: redact `password`, `token`, `authorization`, credit-card, SSN; never log raw req body. Once PII hits log storage, GDPR right-to-erasure becomes a compliance nightmare. Source: security.md Item 25.
+- Generic 500 to client; full trace server-side keyed by error ID. Stack traces leak source paths, env vars, library versions. Source: security.md Item 26.
+- Append-only audit log for security events: auth events, permission changes, admin actions; tamper-evident hash chain optional. SOC 2 evidence + post-incident forensics. Source: security.md Item 27.
+- API rate limiting per identity (user / API key / tenant) + per endpoint; standard `RateLimit-*` + `Retry-After` headers. Per-IP alone is bypassed by IP rotation. Source: security.md Item 28.
+- Webhook signature verification: HMAC-SHA-256 over body+timestamp; constant-time compare; timestamp tolerance **300s**; reject without signature. Source: security.md Item 29.
+- Dependency vulnerability scanning in CI with severity gate: HIGH+CRITICAL with available fix = **BLOCK merge**; CRITICAL without fix = block until exception ticket (14-day SLA); MEDIUM auto-PR via Renovate. Source: security.md Item 30.
+- Lockfile discipline: `npm ci` / `pnpm install --frozen-lockfile` / `pip install --require-hashes`; lockfile committed; CI fails if drift. SolarWinds 2020 + npm event-stream 2018 lessons. `npm install` resolves new versions silently — a transitively-malicious package can land between local and CI. Source: security.md Item 31.
+- Data classification at the schema level: tag columns PII / sensitive / public; tagging drives encryption + redaction + retention + GDPR export. Source: security.md Item 32.
+- Encryption at rest for sensitive data: AES-256-GCM via cloud KMS; envelope encryption (DEK + KEK); no app-side raw symmetric keys. Source: security.md Item 33.
+- MFA support: TOTP (RFC 6238) Day 1; recovery codes; step-up MFA for admin actions; WebAuthn optional. Snowflake 2024 — non-MFA accounts were the breach vector. Source: security.md Item 34.
+- HIBP compromised-password check (k-anonymity API) on every register / reset; reject if found in breach corpus. Twilio Authy 2024 / Snowflake 2024 — pre-compromised passwords drive credential stuffing. Source: security.md Item 46.
+- HTTP request smuggling, host-header, cache-key hardening: reject conflicting `Content-Length` / `Transfer-Encoding`; canonicalize Host header; explicit cache key per route; deny ambiguous URIs at edge. CDN+origin parsing disagreement enables full bypass + cross-user cache poisoning. Source: security.md Item 48.
+- DMARC + SPF + DKIM email authentication: SPF, DKIM (rotation 90 days), DMARC `p=reject` after monitoring; subdomain policy; `report-uri` for failures. Without all three your domain is spoofable for phishing; deliverability tanks. Source: security.md Item 50.
+- Subresource Integrity (SRI) for third-party scripts and stylesheets: `integrity="sha384-..."` and `crossorigin="anonymous"` on every cross-origin `<script>` / `<link rel=stylesheet>`. Polyfill.io 2024 — third-party CDN hijacked, served malware to thousands of sites. Source: security.md Item 51.
+- Test-data PII hygiene: anonymization pipeline before prod data enters non-prod, OR synthetic test data; documented enforcement. "We need real-shape data in staging" is the #1 GDPR breach pattern. Source: security.md Item 52 + qa.md Item 40.
+
+## Conditional items (apply when trigger fires)
+
+- **NoSQL injection sanitization** (Item 35): Trigger when app uses MongoDB, Mongoose, or any document store accepting filter objects derived from request input. Strip `$ne`, `$gt` operators; use schema-level type coercion. `{username: {$ne: null}}` bypasses login otherwise.
+- **XML external-entity (XXE) hardening** (Item 36): Trigger when app parses XML (SOAP, SAML SSO, OOXML, SVG with embedded XML, RSS). Disable external entity resolution.
+- **mTLS between internal services** (Item 37): Trigger when >=2 internal services across networks you don't fully control OR HIPAA / PCI-DSS mandate.
+- **WebAuthn / passkeys** (Item 38): Trigger when product handles admin / finance / healthcare / customer-support accounts that can act on customer data. TOTP is phishable; WebAuthn is phishing-resistant.
+- **License scanning (AGPL/GPL contamination)** (Item 39 + devops Item 45): Trigger when product is sold as closed-source SaaS or distributed binary.
+- **GDPR data export and deletion endpoints** (Item 40): Trigger when app processes EU/EEA/UK personal data (also CCPA/CPRA, LGPD). Article 15 (access) + Article 17 (erasure) require technical implementation.
+- **Cookie consent + pre-consent tracking blocking** (Item 41): Trigger when app accessible to EU/EEA/UK residents AND drops any cookie/local-storage beyond strictly-necessary.
+- **CSRF protection for cookie-authenticated endpoints** (Item 47): Trigger when app uses any browser cookie for state-changing request authorization (pure Bearer-token APIs exempt). SameSite alone is insufficient — synchronizer token, double-submit cookie, or origin check.
+- **Prompt injection / LLM input-output handling** (Item 49): Trigger when app calls any LLM on a user-facing path OR user-supplied content (uploads, profile, RAG sources) feeds into LLM context. Treat LLM output as untrusted; validate via Zod before DB writes / tool calls; separate user/system prompts; deny tool calls outside allowlist. OWASP LLM Top 10 #1.
+
+## Flag-and-Defer items (document trigger condition, revisit at trigger)
+
+- **Third-party penetration test** (Item 42): Trigger pre-SOC 2 Type II window OR first enterprise contract requesting recent pen-test attestation. Annual cadence once triggered. CREST / OSCP-credentialed firm.
+- **Public bug-bounty program** (Item 43): Trigger post-Series-A OR >=100k users with non-trivial PII OR consumer-trust verticals (financial, health).
+- **HSM-backed key custody / FIPS 140-3** (Item 44): Trigger when compliance requires FIPS 140-2/-3 OR processing card data at scale (PCI-DSS L1).
+- **Bring-your-own-key (BYOK) / customer-managed keys** (Item 45): Trigger when enterprise procurement asks "can we use our own KMS key?" OR vertical compliance demands separability.
+
+## Anti-patterns to refuse
+
+- `Math.random()` for security tokens.
+- `SHA-256(password)` / `md5` / `sha1` for password hashing or "fingerprinting".
+- JWT with `alg: none` accepted, or symmetric/asymmetric confusion possible.
+- JWT in localStorage (use HttpOnly cookies).
+- Session cookie without `SameSite` / `HttpOnly` / `Secure`.
+- `Access-Control-Allow-Origin: *` with credentials, or echoing Origin without allowlist.
+- `db.query("SELECT ... " + userInput)` (SQL injection).
+- `exec(string)` with user input (RCE).
+- MongoDB filter from raw req body (NoSQL injection).
+- `.env` checked into the repo (`git add .` includes it).
+- Logging the whole request body without PII redaction.
+- Returning stack trace to client.
+- TLS 1.0 / 1.1 in cipher configs.
+- OAuth implicit flow.
+- Hardcoded API keys / DB credentials / DSN in source or Dockerfile.
+- Image processing via shell-out to `convert` (ImageMagick).
+- Cookie-authenticated state-changing endpoint without CSRF token.
+- Webhook receiver without HMAC verification.
+- Cross-origin `<script src="https://cdn.example/x.js">` without `integrity="sha384-..."`.
+- Production database with PII in dev / staging / test.
+
+<!-- CURSOR 40-security.mdc COMPLETE -->

@@ -1,0 +1,68 @@
+---
+description: Backend implementation patterns (APIs, retries, idempotency, multi-tenant safety)
+globs: ["**/api/**/*.ts", "**/api/**/*.js", "**/api/**/*.py", "**/server/**/*.ts", "**/server/**/*.js", "**/server/**/*.py", "**/routes/**/*.ts", "**/routes/**/*.js", "**/handlers/**/*.ts", "**/handlers/**/*.go", "**/controllers/**/*.ts", "**/controllers/**/*.py"]
+alwaysApply: false
+---
+
+# Backend rules
+
+Apply to every API handler, route, controller, webhook receiver, and outbound integration. For full triggers and source detail, see `core/roles/backend.md`.
+
+## Mandatory items
+
+- `Idempotency-Key` middleware on every state-changing route: server persists `(tenant_id, key_hash, route_hash) -> status + body` with TTL **24h** and SHA-256 body hash; identical key+body returns the stored response with header `Idempotent-Replay: true`; 409 problem-details on body-hash conflict; 60s in-flight reaper. Without it every retry double-charges, double-creates, double-emails. Source: backend.md Item 1.
+- Schema validation at the boundary, reject unknown fields. Zod / pydantic / typebox; never coerce silently. Mass-assignment defense starts here. Source: backend.md Item 2.
+- Per-call timeout on every outbound HTTP / DB / queue / cache call. Default Node `fetch` has no timeout; bare `fetch(url)` is the LLM default and a hang vector. Source: backend.md Item 3.
+- Retries with capped exponential backoff and **full jitter** (`sleep = random(0, base * 2^attempt)`); cap on max-delay AND max-attempts; only on retry-safe calls. `await sleep(1000); retry()` creates retry storms that DDoS the upstream during recovery. Source: backend.md Item 4.
+- Cursor-based pagination as default; never `OFFSET`. Cursor encodes sort key + tiebreaker. OFFSET 50000 scans 50000 rows per page; cursor pagination is O(log n). Source: backend.md Item 5.
+- Hard cap on page size (e.g. 100) and result-set size on aggregations. Reject `?limit=1000000` as DoS. Source: backend.md Item 6.
+- Filter / sort / projection allowlist enforced server-side. Open filter surfaces enable BOLA bypass + index abuse + PII exfiltration. Source: backend.md Item 7.
+- Consistent response envelope `{ data, meta }`; RFC 9457 `application/problem+json` for errors with `type` (URN), `title`, `status`, `detail`, `instance`. Never `{ error: "msg" }` — unparseable for clients and forfeits the standard error vocabulary. Source: backend.md Items 8+9.
+- Strict 4xx vs 5xx. Validation = 422. Auth = 401/403. Never 200-with-`success: false` — it poisons SLO calc and breaks LB retries. Source: backend.md Item 10.
+- Rate limit at the API edge: token bucket per identity (and per IP for anonymous); standard `RateLimit-Limit`, `RateLimit-Remaining`, `RateLimit-Reset`, `Retry-After` headers; 429 on exhaustion. Source: backend.md Item 11.
+- Webhook receivers: HMAC-SHA-256 verify (constant-time compare) + timestamp tolerance **300s** + idempotent processing keyed on event ID + fast 2xx then async work. Without HMAC the endpoint is forgeable; without idempotency the sender's retry creates duplicates; slow 2xx triggers sender-side retry storms. Source: backend.md Item 12 + security.md Item 29.
+- Inline-vs-async work threshold: anything past the request budget (e.g. p95 200ms) is offloaded to a queue with 202 Accepted + status endpoint. Source: backend.md Item 13.
+- Optimistic locking: every mutable row has `version int`; UPDATE includes `WHERE version = $expected`; 0 rows = 409 Conflict. Last-write-wins silently destroys concurrent edits. Source: backend.md Item 14.
+- URL-prefix versioning + Deprecation/Sunset headers: `/v1/*`, `/v2/*`; deprecated routes return `Deprecation: true` + `Sunset: <RFC1123 date>`. Source: backend.md Item 15.
+- Request-ID / Trace-ID propagation via W3C Trace-Context (`traceparent`, `tracestate`); generated at edge if missing; injected into every log line. Source: backend.md Item 16.
+- Graceful shutdown on SIGTERM: stop accepting new connections, drain in-flight (timeout 20s default), close DB / cache / queue connections. Total within terminationGracePeriodSeconds floor of **30s**. Without drain, every rolling deploy drops in-flight requests as random 502s. Source: backend.md Item 17.
+- Distinct liveness vs readiness probes: liveness = process responsive, handler **<2s**, no DB calls; readiness = ready to serve (checks DB / cache); startup grace for slow boot. Conflating them causes restart loops during DB blips. Source: backend.md Item 18.
+- Per-vendor adapter with explicit retry policy (Stripe vs Slack vs SendGrid have different idempotency + rate-limit semantics). Vendor SDK error shapes leak into business code without normalization. Source: backend.md Item 19.
+- Bulk operations return 207-style per-item status array; never all-or-nothing on partial failure. Source: backend.md Item 20.
+- N+1 prevention via DataLoader batching or explicit eager-loading; loader batch-size budget; CI test asserts no N+1 on critical reads. #1 cause of OLTP-tier overload. Source: backend.md Item 21.
+- Pre-signed URL uploads to object storage (S3 / GCS); backend never proxies bytes. Source: backend.md Item 22.
+- Body size limits per route (1MB JSON / 10MB multipart default); reject 413. Default Express `1mb` is global, often misused. Source: backend.md Item 23.
+- Request-deadline propagation via `AbortSignal` end-to-end; cancellable through every downstream call. Source: backend.md Item 24.
+- Content-Type / Accept enforcement: reject unsupported `Content-Type` with 415; unsupported `Accept` with 406; JSON-only by default (loose negotiation = injection surface for XML XXE / form smuggling). Source: backend.md Item 25.
+- Retry budgets cap concurrent retries per dependency (e.g. 10% of inbound RPS); when budget is spent, fail fast. Unbounded retries amplify the duplicate flood the upstream cannot absorb. Source: backend.md Item 26.
+- Slow-client / connection-level limits: header timeout, body-read timeout, max concurrent connections per IP, idle-connection close. Slowloris + slow-POST + broken mobile clients eat connection slots. Source: backend.md Item 27.
+- ReDoS / catastrophic-backtracking protection: RE2 (or equivalent linear-time engine), or wrap user-input regex in timeout + length cap; ban patterns like `(a+)+$`. Cloudflare 2019-07-02 (~30 min global) and StackOverflow 2016-07-20 (35 min) — single regex froze the entire service. Source: backend.md Item 38.
+- Tenant-scoped cache keys: every cache key prefixed with `tenant_id`; cross-tenant cache-leak fuzz test in CI. A single missing prefix leaks one tenant's data into another's response — a GDPR breach. Source: backend.md Item 39.
+
+## Conditional items (apply when trigger fires)
+
+- **Circuit breaker on external dependencies** (Item 28): Trigger when a dependency has >5% error rate over 1min under normal load OR recurring slow-upstream cascades. Open after N failures within window; half-open probe before close.
+- **Distributed locks with fencing tokens** (Item 29): Trigger on singleton work (cron, leader-only handler) across multiple processes AND not naturally idempotent at data layer. Naive Redis SETNX without fencing is incorrect under GC pause / network delay (Kleppmann 2016).
+- **Outbound webhook delivery system** (Item 30): Trigger when product offers webhooks to customers. Persistent queue + retries with backoff + signed payloads (HMAC) + DLQ + per-subscriber rate limit + replay endpoint.
+- **Long-running async pattern** (Item 31): Trigger when operation expected to exceed 2s at p99 (PDF gen, large export, transcode, AI inference). 202 Accepted + `Location: /jobs/{id}` + status endpoint.
+- **Streaming responses** (Item 32): Trigger when sub-second updates needed AND 202+poll loop is too slow. SSE for unidirectional, WebSocket for bidirectional, chunked for incremental.
+- **Cache-Control + ETag** (Item 33): Trigger when GET endpoint serves >100 RPS sustained AND stale-data within seconds is acceptable.
+- **Read-after-write consistency token** (Item 40): Trigger when read replicas are introduced (cross-ref database.md Item 20). LSN/sequence in write response; subsequent read includes token; router waits for replica to catch up or routes to primary.
+
+## Anti-patterns to refuse in backend code
+
+- Bare `fetch(url)` (no timeout).
+- `await sleep(1000); retry()` (no jitter, no cap).
+- `OFFSET 50000` paginations.
+- `{ error: "msg" }` error responses (use RFC 9457).
+- 200-with-`success: false` (poisons SLO calc).
+- `Object.assign(user, req.body)` (mass assignment → admin escalation).
+- One `/health` endpoint that checks DB (cascades to mass restarts on DB blip).
+- `process.exit(0)` to "shut down cleanly" (skips drain).
+- Webhook receiver that does work synchronously and returns slow 2xx.
+- Distributed lock via `SETNX` without fencing token.
+- Catch-all error handler returning 200.
+- Express with `body-parser` (deprecated since Express 4.16, 2017 — use built-in `express.json()`).
+- No request-deadline propagation: cancelled inbound continues consuming DB + downstream.
+
+<!-- CURSOR 20-backend.mdc COMPLETE -->

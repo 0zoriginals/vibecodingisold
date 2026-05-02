@@ -1,0 +1,71 @@
+---
+description: Database schema, migrations, indexing, multi-tenant isolation patterns
+globs: ["**/db/**/*.ts", "**/db/**/*.js", "**/db/**/*.py", "**/schema/**/*.ts", "**/schema/**/*.prisma", "**/schema/**/*.sql", "**/migrations/**/*.sql", "**/migrations/**/*.ts", "**/migrations/**/*.js", "**/migrations/**/*.py", "**/*.sql", "**/prisma/schema.prisma"]
+alwaysApply: false
+---
+
+# Database rules
+
+Apply to every schema change, migration, query, and ORM call. For full triggers and source detail, see `core/roles/database.md`.
+
+## Mandatory items
+
+- Time-Ordered UUID v7 primary keys on every table; no auto-increment integers, no UUID v4. Time-ordered keys preserve B-tree locality; v4 destroys insert performance at scale. Source: database.md Item 1.
+- `TIMESTAMPTZ` for all timestamps; never `TIMESTAMP` (without TZ); store UTC at rest, convert at presentation (IANA). TIMESTAMP-without-TZ silently shifts on server-TZ change and DST. Source: database.md Item 2.
+- Audit columns on every table: `created_at`, `updated_at`, `created_by`, `updated_by`. `updated_at` maintained by trigger. "When did this row change?" is unanswerable post-hoc otherwise. Source: database.md Item 3.
+- Soft delete: `deleted_at TIMESTAMPTZ NULL` + partial indexes `WHERE deleted_at IS NULL`; default queries scope to live rows. Hard DELETE is irreversible; soft delete supports undo + audit + compliance review. Source: database.md Item 4.
+- Forward-only migrations with expand → migrate (dual-write) → contract; rollback = artefact-swap, not migration-revert. Reverse migrations are nearly always destructive. Source: database.md Item 5.
+- Zero-downtime ALTER discipline: forbidden patterns each have a documented zero-downtime replacement. `ADD COLUMN NOT NULL DEFAULT` rewrites the table on PG <11 and locks all writers; `ALTER TYPE` and `RENAME COLUMN` are similarly dangerous. Source: database.md Item 6.
+- `CREATE INDEX CONCURRENTLY` for all production indexes; never the blocking variant. Standard `CREATE INDEX` takes an `ACCESS EXCLUSIVE` lock = outage. Source: database.md Item 7.
+- Foreign keys with explicit `ON DELETE` (CASCADE | SET NULL | RESTRICT | NO ACTION); never default. Default `NO ACTION` differs subtly from `RESTRICT` and from MySQL InnoDB defaults — silent data corruption risk. Source: database.md Item 8.
+- Multi-tenancy: every tenant-scoped table has `tenant_id UUID NOT NULL`; FK to tenants; included in **every** index. Adding `tenant_id` later requires backfilling every row + rewriting every query. Source: database.md Item 9.
+- Postgres Row-Level Security (RLS) enabled on every tenant-scoped table; policies enforce `tenant_id = current_setting('app.tenant_id')`. Application-only enforcement misses one query and leaks tenant data; RLS is the database-level guarantee. Source: database.md Item 10.
+- PgBouncer in transaction-pooling mode; app pool sized to handle bursts. Postgres connections cost ~10MB each — 1000 client connections without pooling = 10GB RAM. Source: database.md Item 11.
+- Default isolation READ COMMITTED; SERIALIZABLE for cross-row invariants (billing, no-overcharge); SQLSTATE 40001 retry loop. Without retries, SERIALIZABLE deadlocks surface as random 500s. Source: database.md Item 12.
+- `statement_timeout` (~30s), `idle_in_transaction_session_timeout` (~60s), `lock_timeout` (~5s) set per statement. Without timeouts, one stuck query can lock writes indefinitely and prevent autovacuum. Source: database.md Item 13.
+- JSONB discipline: only for genuinely-schemaless data; GIN index on `jsonb_path_ops`; promote to columns when query patterns stabilize. Naive JSONB-as-bucket is unindexable, unqueryable, and balloons row size. Source: database.md Item 14.
+- Generated columns for derived values: `GENERATED ALWAYS AS (...) STORED IMMUTABLE`. App-side recomputation drifts from DB values across replicas, ETL, and direct SQL. Source: database.md Item 15.
+- Keyset (cursor) pagination, never OFFSET: WHERE `(sort_key, id) > (last_sort_key, last_id) ORDER BY sort_key, id LIMIT n`; opaque cursor encodes both. OFFSET 100000 reads 100000 rows per page; keyset is O(log n). Source: database.md Item 16.
+- pg_stat_statements + EXPLAIN (ANALYZE, BUFFERS) habit: weekly review of top-N by total_time before optimizing. Source: database.md Item 17.
+- N+1 prevention at the query layer: use SQL JOIN, `IN(?)` batching, or LATERAL; never one query per parent row. #1 cause of OLTP-tier overload. Source: database.md Item 18.
+- Choose shard key Day 1, even on a single shard (almost always `tenant_id`); enforce co-location of related rows in current single shard. Sharding under load is an emergency. Source: database.md Item 19.
+- Read replicas with lag-aware routing + read-after-write sentinels. Replica routing checks current LSN vs replica LSN; read-after-write requests pinned to primary or use LSN sentinel. Source: database.md Item 20.
+- Backup strategy: daily logical + continuous WAL; encrypted at rest (KMS); off-region; documented **quarterly verified restore drill**. GitLab 2017-01-31 (6h data loss): all five backup mechanisms broken at once; only restore drills catch this. Source: database.md Items 21+22.
+- Database-level constraints (NOT NULL, CHECK, UNIQUE, EXCLUDE) over application validation. Application-only checks miss every direct-SQL ETL, every other service, every manual hot-fix. Source: database.md Item 23.
+- Idempotent INSERT via `INSERT ... ON CONFLICT (idempotency_key) DO NOTHING/UPDATE` + unique constraint on the dedupe key. Application-side "check then insert" has a race; ON CONFLICT is atomic. Source: database.md Item 24.
+- Hot-row avoidance: bucketed counters / append-only accumulators + periodic aggregation. `UPDATE counters SET n=n+1` on a hot row serializes every concurrent writer through one row lock. Source: database.md Item 25.
+- GDPR hard-delete pipeline separate from soft delete; cascades to backups + replicas + analytics. Article 17 right to erasure requires actual erasure, not just `deleted_at`. Source: database.md Item 26.
+- Native partitioning + BRIN indexes for time-series / append-only tables (audit, usage events). Range-partitioned by month/week; old partitions detached and archived. Source: database.md Item 27.
+- Materialized views with explicit refresh strategy (`REFRESH MATERIALIZED VIEW CONCURRENTLY`); staleness contract documented. Source: database.md Item 28.
+- Index hygiene: `pg_stat_user_indexes` weekly review for unused; `pgstattuple` for bloat; `REINDEX CONCURRENTLY` when needed. Unused indexes slow every write. Source: database.md Item 29.
+- Schema evolution rules: deprecation window (>=1 release) before drop; dual-write during transition; versioned schemas for cross-service. Source: database.md Item 30.
+- Per-statement `lock_timeout` (~5s) + migration-tool fails fast on lock contention. GitHub 2018-10-21 (24h+) — long-held lock during migration cascaded into a multi-hour outage. Source: database.md Item 31.
+- XID wraparound monitoring: `age(datfrozenxid)` < 200M alert + pre-emptive `VACUUM FREEZE` on hot tables. Sentry 2015 / Mailchimp 2019 — XID wraparound forces emergency single-user mode + hours of downtime. Source: database.md Item 32.
+- Backup encryption-key custody **separated** from production: keys held in a separate AWS account / KMS / cloud than production; ransomware-survivable. Code Spaces 2014 — attacker compromised production AND backups in same blast radius; company shut down. Source: database.md Item 33.
+
+## Conditional items (apply when trigger fires)
+
+- **Per-tenant database isolation** (Item C1): Trigger when contract demands legal/contractual hard isolation (HIPAA-PHI, FedRAMP, EU residency mandate) OR a tenant >15-25% of total data.
+- **Sharding implementation** (Item C2): Trigger when Postgres primary CPU >70% peak after vertical scaling OR DB size >2-4 TB OR write throughput >10-20k TPS sustained.
+- **Multi-region active-active database** (Item C3): Trigger when customers in multiple regions where >100ms RTT to primary is unacceptable OR data-residency regulation OR sub-region failover RTO required.
+- **Logical replication for major upgrade** (Item C4): Trigger on major-version Postgres upgrade required on a 24/7 system with sub-minute RTO budget.
+- **Autovacuum tuning** (Item C5): Trigger when a table consistently shows `dead_tup / live_tup > 30%` OR autovacuum_workers saturated.
+- **Partitioning automation (`pg_partman`)** (Item C6): Trigger when >=1 table partitioned by time AND in active production for >1 month.
+- **Auditable elevated DB access (break-glass)** (Item C7): Trigger when prod DB access restricted to small ops group AND incident response may require ad-hoc query access OR a compliance control requires it.
+
+## Anti-patterns to refuse in DB code
+
+- `RENAME COLUMN` / `ALTER TYPE` in a live migration.
+- `ADD COLUMN NOT NULL DEFAULT ...` on a large table without expand/contract.
+- `CREATE INDEX` (non-concurrent) in production.
+- Migration without `lock_timeout` set.
+- Per-tenant tables without `tenant_id` column or RLS.
+- `OFFSET 100000` for pagination.
+- `UPDATE counters SET n = n + 1` on a hot row.
+- Hard `DELETE` for user-deletable rows (use soft delete with `deleted_at` + GDPR hard-delete pipeline).
+- TIMESTAMP without TZ (always TIMESTAMPTZ).
+- Foreign key without explicit `ON DELETE`.
+- Backup encryption keys held in same account/KMS/cloud as production (Code Spaces 2014).
+- `pg_dump` to a single account with no off-region copy and no quarterly restore drill.
+
+<!-- CURSOR 30-database.mdc COMPLETE -->

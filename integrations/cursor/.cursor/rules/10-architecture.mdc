@@ -1,0 +1,39 @@
+---
+description: Architectural decisions (boundaries, patterns, lock-in avoidance)
+globs: ["**/*"]
+alwaysApply: false
+---
+
+# Architecture rules
+
+Read these on planning prompts, scaffold prompts, and any decision involving boundaries, vendor selection, or multi-tenant / multi-region scope. For full triggers and source detail, see `core/roles/architect.md` and `core/PLAN-REQUIREMENTS.template.md`.
+
+## Highest-leverage Mandatory items
+
+- Multi-tenant model decided Day 1: shared schema + `tenant_id` + Postgres RLS as default. Alternatives (schema-per-tenant, DB-per-tenant) require explicit ADR. Retrofit is a multi-quarter rewrite of every query, cache key, index, authorization check, and export. Source: architect.md Item 3.
+- UUID v7 primary keys everywhere; never auto-increment (leaks tenant volume + blocks sharding + breaks offline-first sync); never UUID v4 (destroys B-tree locality). Source: architect.md Item 2.
+- Hexagonal layout: domain core depends on no infrastructure; adapters implement ports for DB, queue, HTTP, vendors. Lets you swap auth / payments / email vendors without touching domain logic. Source: architect.md Item 5.
+- Pure-core / impure-shell: Time + Randomness + side effects are injected into the domain core; never imported (`Date.now()`, `Math.random()`, `fetch` direct in domain code is banned). Welds non-determinism into business logic if violated. Source: architect.md Item 7.
+- `Idempotency-Key` as architectural commitment, not a per-route afterthought: every state-changing API accepts the header; format `[A-Za-z0-9_-]{8,128}`; body hash SHA-256; TTL 24h; 409 problem-details on conflict; 60s in-flight reaper. Retrofit cost is exponential — every endpoint and every consumer's retry logic must be re-audited. Source: architect.md Item 8.
+- Region-aware data model from Day 1: every tenant-scoped row carries `region_id`, even when single-region. Adding the column later requires backfilling every PII row + rewriting every query with a region predicate. Source: architect.md Item 19.
+- Transactional outbox: domain events written in the same DB transaction as state changes; relay process publishes from outbox table. Direct emit-to-bus from a write handler loses events on crash and creates dual-write inconsistency. Source: architect.md Item 13.
+- Build-vs-buy: auth (Auth0 / Clerk / WorkOS), payments (Stripe / Adyen / Braintree), email/SMS/push (SES / Postmark / Twilio / SendGrid) are bought and wrapped behind ports (`Identity`, `PaymentProcessor`, `Notifier`). Rolling auth = highest-CVSS rewrite class; holding card data = PCI-DSS Level-1 scope ($six-figure compliance cost). Source: architect.md Items 23+24+25.
+- Bounded contexts mapped before code; one source-tree per context (billing, identity, workspace, integrations); no cross-context type sharing; no shared database between contexts. One omnibus model becomes a gravitational well that every later feature must fit into. Source: architect.md Items 11+15.
+- Job queue contract: every job is durable, idempotent on `jobId`, observable, and has a DLQ — never an in-process `setTimeout`. Background work as `async () => {}` is lost on crash, unobservable, untestable. Source: architect.md Item 26.
+- Schema-defined contracts at every boundary: Zod for in-process; OpenAPI / proto for cross-process; never untyped JSON across a trust boundary. Contract drift causes runtime errors that look like data corruption. Source: architect.md Item 27.
+- ADR discipline: every architectural decision lives in `/adr/NNNN-title.md` with status, context, decision, consequences, alternatives. Without ADRs, the *why* evaporates within 6 months and the next engineer relitigates. SOC 2 evidence-grade. Source: architect.md Item 28.
+- Bulkhead + circuit breaker per outbound dependency: separate connection / thread / worker pools per dep; circuit breaker with explicit fail-mode (fail-open vs fail-closed) declared per dependency. Roblox 2021 lesson — slow Stripe took down unrelated paths. Source: architect.md Items 21+22.
+- Kill-switch / runtime feature-flag commitment: every state-changing user-visible feature ships behind a runtime flag with %-rollout, tenant allowlist, and instant 0% kill — no deploy required. Knight Capital 2012 ($440M, 45 min) — without a kill-switch, a bad deploy becomes a customer-bankrupting outage. Source: architect.md Item 39.
+
+## Conditional triggers to check on planning
+
+- **Workflow / saga engine** (architect.md Item 30): Trigger when >=3 atomic steps across >=2 external systems with compensation requirements; or first time ad-hoc compensation appears in >=2 places.
+- **Sharding strategy committed** (architect.md Item 31): Trigger when single tenant >10% of a hot table OR hot table >100M rows / 200GB OR write throughput >10k/s sustained OR per-tenant SLO isolation needed.
+- **Multi-region active-active** (architect.md Item 32): Trigger when users in regions with >150ms RTT *and* latency is a product feature, OR data-residency regulation, OR SLO >99.99%. Active-passive (devops.md Item 40, RPO <=5min / RTO <=30min) is the cheaper default.
+- **CQRS** (architect.md Item 33): Trigger when >=30% of reads need >=4-table JOINs OR denormalized read would be >10x faster OR read/write throughput diverges >100x.
+- **GraphQL gateway / BFF** (architect.md Item 34): Trigger when >=3 distinct frontend clients with divergent data shapes AND mobile latency is measured pain AND >=5 backend services.
+- **Event sourcing** (architect.md Item 35): Trigger when regulatory immutable audit trail (SOX, HIPAA, financial) AND UPDATE would destroy historical context. SOC 2 audit log via security.md Item 27 usually suffices below this trigger.
+- **Service mesh** (architect.md Item 36 / devops.md Item 46): Trigger at >=20 microservices in prod OR mTLS-everywhere contractually required OR cross-namespace zero-trust enforcement needed.
+- **Per-tenant database isolation** (architect.md Item 37 / database.md Item C1): Trigger when specific enterprise contract demands physical isolation, OR tenant >25% of shared infra load.
+
+<!-- CURSOR 10-architecture.mdc COMPLETE -->

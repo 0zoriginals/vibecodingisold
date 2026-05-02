@@ -1,0 +1,75 @@
+---
+description: Test pyramid, integration tests, security tests, accessibility, contracts
+globs: ["**/*.test.ts", "**/*.test.tsx", "**/*.test.js", "**/*.test.jsx", "**/*.spec.ts", "**/*.spec.tsx", "**/*.spec.js", "**/*.integration.test.ts", "**/*.e2e.ts", "**/test/**/*", "**/tests/**/*", "**/__tests__/**/*", "**/playwright.config.ts", "**/vitest.config.ts", "**/jest.config.*"]
+alwaysApply: false
+---
+
+# QA / Testing rules
+
+Apply to all test files, test config, fixtures, factories, CI test gates. For full triggers and source detail, see `core/roles/qa.md`.
+
+## Mandatory items
+
+- Test pyramid baseline ~70/20/10 with explicit per-layer time budgets; CI fails if budget breached. Inverted pyramids (E2E-heavy) blow CI budget and lose feedback velocity. Source: qa.md Item 1.
+- Tests live in the same PR as the code they cover; no "we'll add tests in a follow-up". PR template enforces; CI fails if uncovered new branches. Follow-up tests never come. Source: qa.md Item 2.
+- Author owns the test failure; no central QA team queue; failed CI is a blocker. Centralized QA introduces handoff latency and dilutes ownership. Source: qa.md Item 3.
+- PR feedback budget: unit + integration combined runtime **<=10 minutes**; parallelize / split / quarantine to stay under. Above 10 min, devs context-switch and lose feedback discipline. Source: qa.md Item 4.
+- Flake budget: tracked weekly; auto-retry once; flaky test → quarantine with **7-day root-cause SLA**. Tolerated flakes destroy trust in CI ("just rerun it") and unfixed flakes hide real bugs. Source: qa.md Item 5.
+- Branch coverage gate **>=70%**; fail-on-decline (any PR that lowers coverage blocks). Coverage as regression alarm, not goal. Source: qa.md Item 6.
+- AAA structure (Arrange / Act / Assert) with one behavioral concept per test; descriptive test name. Multi-concept tests fail ambiguously. Source: qa.md Item 7.
+- Test through the public API; never test private methods/fields. Private-method tests freeze refactoring; test the contract, not the implementation. Source: qa.md Item 8.
+- Test data builders / factories (Factory-bot-style) per entity; never inline literal fixtures repeated across tests. One schema change breaks 100 tests otherwise. Source: qa.md Item 9.
+- Mock cascade is a design smell: if a test needs **>3 mocks** to set up, refactor the system, not the test; injectable seams over deep mocking. Deep mock chains test the mock, not the code. Source: qa.md Item 10.
+- Integration tests against real Postgres via **Testcontainers**; never mock the DB; same engine + version as production. Mocked DB hides query bugs; SQLite-as-mock differs from Postgres in subtle ways. Source: qa.md Item 11.
+- Integration tests hit real HTTP server via supertest; never mock the framework. Mocked frameworks miss middleware-order bugs and routing issues. Source: qa.md Item 12.
+- Per-test database isolation: transaction-rollback or table-truncate; never shared mutable state; shuffle test order to surface coupling. Source: qa.md Item 13.
+- Validate request/response payloads against the **same schema production uses** (Zod / OpenAPI); never duplicate schema in test. Duplicated schemas drift; production accepts what tests reject. Source: qa.md Item 14.
+- Test transaction semantics: cover isolation level, deadlock retry, idempotency replay; not just happy path. Race conditions surface only under concurrency tests. SERIALIZABLE retry test catches billing-invariant bugs. Source: qa.md Item 15.
+- E2E with Playwright **web-first assertions** (`expect(locator).toHaveText()` auto-waits); never `await sleep(N)`; never poll-by-hand. Sleeps create flake; web-first assertions wait correctly. Audit grep + tuned timeouts. Source: qa.md Item 16.
+- Page Object Model (or Component Object) for E2E maintainability; tests use POs, not raw selectors. Without POs, every selector change touches dozens of tests. Source: qa.md Item 17.
+- Critical-journey E2E **allowlist** (~5-15 journeys total); not "one E2E per feature". One-per-feature inflates suite to hours and dilutes signal. Source: qa.md Item 18.
+- E2E runs against staging-like environment (real DB, real services), not localhost, not mocked downstreams. Localhost E2E misses environment / network / deploy-shape bugs. Source: qa.md Item 19.
+- Deterministic seed data per test suite: identical seed → identical state; documented seed (`ON CONFLICT DO NOTHING` + fixed UUIDs / timestamps); never relies on existing prod-like data. Source: qa.md Item 20.
+- Inject the clock; never `Date.now()` directly in business logic. Tests advance synthetic clock (`ManualClock`); production uses real clock. `Date.now()` in tests = flaky around DST, midnight, leap seconds. Source: qa.md Item 21 + architect.md Item 7.
+- Seedable RNG; never `Math.random()` in business logic. Tests use deterministic seed (mulberry32); production seeds from CSPRNG. Source: qa.md Item 22.
+- Documentation and example code blocks must run as tests in CI (doctest / mdsh / extracted-snippet runner). Stale docs damage trust more than missing docs. Source: qa.md Item 23.
+- SAST runs in PR pipeline (Semgrep `p/security-audit` / CodeQL / SonarQube with security ruleset); HIGH/CRITICAL blocks merge. SAST catches injection / auth / crypto bugs humans miss. Source: qa.md Item 24.
+- Dependency vulnerability scanning blocks merge: PR-level enforcement of HIGH+CRITICAL with available fix = BLOCK (matches security.md Item 30, devops.md Item 10). Source: qa.md Item 25.
+- Secret scanning runs **pre-commit AND in CI** (gitleaks / trufflehog); CI fails on detection; rotation runbook attached. Pre-commit catches before push; CI catches when pre-commit was bypassed. Source: qa.md Item 26.
+- Accessibility assertions in component + E2E tests via axe-core; CI fails on serious/critical violations. axe catches 30-50% of WCAG issues automatically. Source: qa.md Item 27.
+- OpenAPI / JSON-Schema as source of truth + bidirectional conformance test (handler matches spec; client matches spec). Drift between spec and implementation is the #1 source of partner-integration breakage. Source: qa.md Item 28.
+- Test-data PII hygiene enforcement: CI/test scaffolding rejects any test that touches a known-PII column with non-anonymized value; pre-commit hook scans seed files. Production PII in dev = GDPR breach; common cause of "we exposed customer data via dev env". Source: qa.md Item 40 + security.md Item 52.
+
+## Conditional items (apply when trigger fires)
+
+- **Anonymization pipeline before any production data enters non-prod** (Item 29): Trigger when production data is loaded into any non-production environment for any reason. PII fields scrubbed (k-anonymity / Faker replacement); pipeline tested.
+- **Backward-compatibility test for every public-API schema change** (Item 30): Trigger when API has at least one external consumer outside the team. oasdiff in CI; breaking changes (removed field, narrowed type, required-now) block merge or require version bump.
+- **Visual regression testing for brand-critical UI** (Item 31): Trigger when UI changes touch marketing site / homepage / pricing / email templates OR brand-style guide enforced. Chromatic / Percy / Playwright snapshots; pixel-diff threshold; explicit baseline approval.
+- **Load testing pre-launch + smoke load on every release** (Item 32): Trigger when product is exposed to internet AND has any of: published SLO/SLA, public sign-up, regulated tier, projected DAU >5k. k6 / Gatling scenario + thresholds + perf-budgets.json.
+- **DAST baseline scan against staging (OWASP ZAP)** (Item 33): Trigger when app is exposed to public internet AND has any of: auth, UGC, payment, regulated PII, bug-bounty program. HIGH+ findings block release.
+- **Consumer-driven contract tests (Pact)** (Item 34): Trigger when system contains >=2 services that deploy independently AND owned by different teams/repos AND communicate via HTTP/RPC. Consumers publish contracts; providers verify in CI.
+- **Synthetic monitors as a continuous test layer in production** (Item 35): Trigger when documented SLO/SLA exists OR product is in "missing the alert is the bug" tier. Checkly / Datadog Synthetics; critical-journey checks every 1-5 min; on-failure paging.
+- **Keyboard navigation and screen-reader audit** (Item 36): Trigger when WCAG 2.1 Level AA contracted (B2B agreement, public-sector tender, EAA-regulated EU sale, US Section 508), accessibility-regulated industry, OR published VPAT/ACR. NVDA/JAWS/VoiceOver pass.
+
+## Flag-and-Defer items
+
+- **Mutation testing on critical-path modules** (Item 37): Trigger when base test suite stable (flake <0.5%), branch coverage >80% on critical modules, AND CI has spare capacity for nightly runs >=30 min. Stryker / PIT on payment / auth / billing.
+- **Chaos engineering** (Item 38): cross-reference to sre.md Item 43 (operational, not pre-merge).
+- **Quarterly rollback drill** (Item 39): cross-reference to devops.md Item 18 (60s rollback) + sre.md Item 38 (DR drill); flips Mandatory immediately on SOC 2 or enterprise SLA contract.
+
+## Anti-patterns to refuse
+
+- `await sleep(2000)` or `await page.waitForTimeout(2000)` in E2E (use Playwright web-first assertions).
+- Mocking the database in integration tests (use Testcontainers).
+- Mocking the HTTP framework (use supertest against the real instance).
+- Inline-literal fixtures repeated across tests (use a builder/factory).
+- Test names like `it('works')` (use descriptive AAA-style names).
+- Test that calls `someInstance['_privateMethod']` directly (test through public API).
+- Coverage gate without fail-on-decline (slow erosion of coverage).
+- Flaky test left unfixed for >7 days without quarantine.
+- Production data copied verbatim into staging / dev / test (no anonymization pipeline).
+- `Math.random()` in business logic under test (inject seedable RNG).
+- `Date.now()` in business logic under test (inject Clock).
+- Schema duplicated between production and test (drift inevitable; reuse the prod schema).
+
+<!-- CURSOR 70-testing.mdc COMPLETE -->

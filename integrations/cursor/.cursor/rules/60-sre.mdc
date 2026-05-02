@@ -1,0 +1,81 @@
+---
+description: Observability, SLOs, alerting, incident response
+globs: ["**/observability/**/*", "**/metrics/**/*", "**/logging/**/*", "**/tracing/**/*", "**/monitoring/**/*", "**/alerts/**/*", "**/runbooks/**/*", "**/slo/**/*", "**/instrumentation/**/*"]
+alwaysApply: false
+---
+
+# SRE rules
+
+Apply to logging, metrics, tracing, alerting, dashboards, runbooks, SLO definitions, incident response. For full triggers and source detail, see `core/roles/sre.md`.
+
+## Mandatory items
+
+- SLIs as ratios over **valid events per critical user journey** (login, checkout, search), not per service. SLI = `good_events / valid_events`. Per-service SLIs miss the user-visible composite. Source: sre.md Item 1.
+- SLO targets grounded in user expectation, not arbitrary 99.99%; document the rationale. 99.99% costs 10x more than 99.9% with often no user benefit. Source: sre.md Item 2.
+- Error-budget policy with codified freeze rules: budget exhausted → feature freeze, only reliability work; restored after burn rate normalizes. Without policy, every incident becomes a political negotiation. Source: sre.md Item 3.
+- **Multi-window multi-burn-rate alerts** on every SLO: fast-burn (1h window @ 14.4x rate) AND slow-burn (6h @ 6x). Single-window alerts page constantly or miss outages. Google SRE Workbook formula. Source: sre.md Item 4.
+- SLO catalog (Sloth-style YAML or equivalent) with named owners + quarterly review cadence. Unowned SLOs decay; un-reviewed misalign from product reality. Source: sre.md Item 5.
+- Structured single-line JSON logs only; no `console.log("string interpolation")`; logger lib (pino / winston / structlog) enforces format. Multi-line / unstructured logs are unparseable by aggregators. Source: sre.md Item 6.
+- Log-level policy: ERROR = needs action, WARN = anomaly, INFO = state changes, DEBUG = development; documented. Without policy, INFO/WARN/ERROR meanings drift across devs and signal-to-noise collapses. Source: sre.md Item 7.
+- Trace-ID + span-ID injected into every log line via W3C Trace-Context middleware. Without correlation, distributed-system debugging is grep-the-haystack. Source: sre.md Item 8.
+- Tenant-ID + user-ID in business logs with codified PII redaction at logger layer (hashed if PII concern). Without scoping, multi-tenant debugging = re-running queries; without redaction = GDPR breach. Source: sre.md Item 9.
+- RED metrics for every service (Rate, Errors, Duration per endpoint). USE metrics for every resource (Utilization, Saturation, Errors per CPU/memory/disk/network/DB conns). RED tells you it's slow; USE tells you why. Source: sre.md Items 10+11.
+- Histograms for latency, never averages; query p50/p95/p99/p999. Mean latency hides the tail; users live in the tail. Source: sre.md Item 12.
+- Cardinality budget per metric: no `user_id` / `request_id` as label; bounded label values per metric; budget documented. Unbounded cardinality blows TSDB / DataDog cost. Source: sre.md Item 13.
+- Business metrics emitted alongside technical (signup rate, payment success, conversion rate) + anomaly detection. Tech SLO can be 100% green while revenue drops due to checkout regression. Source: sre.md Item 14.
+- OpenTelemetry instrumentation (auto for HTTP/DB/queue + manual spans for business operations); OTLP export. Custom libs lock to one vendor. Source: sre.md Item 15.
+- W3C Trace Context propagated across HTTP **and** queue boundaries (`traceparent`, `tracestate`); SQS message-attribute count is a gotcha. Without queue propagation, traces stop at every async boundary. Source: sre.md Item 16.
+- Symptom-based alerts (user impact: "checkout error rate >1%"), not cause-based ("CPU >80%"). CPU >80% during traffic spike is not an incident; checkout 5xx is. Source: sre.md Item 17.
+- Every alert has a `runbook_url` annotation; CI test rejects alerts without one. 3am page without a runbook = MTTR hours. Source: sre.md Item 18.
+- Severity tiers with response-time SLAs: SEV-1 (page immediately, 15min response), SEV-2 (page business hours, 1h), SEV-3 (ticket, next business day); documented. Source: sre.md Item 19.
+- Quarterly alert review to kill noisy alerts (firing >5x/week without action = delete or fix). Alert fatigue is the #1 cause of missed incidents. Source: sre.md Item 20.
+- No-action no-alert: informational signals belong on dashboards, not alerts. If response is "I look at it" → dashboard; if "I do something" → alert. Source: sre.md Item 21.
+- Incident command structure: explicit IC (decisions) / Comms (status page + customer comm) / Ops (hands-on) roles + rotation. Roblox 2021 (73h, 50M DAU) — without ICS, multi-team incident is chaos. Source: sre.md Item 22.
+- Status page automation tied to alert state: critical alert auto-creates incident; auto-resolved on alert recovery; manual override available. Manual updates lag during incidents. Source: sre.md Item 23.
+- Blameless postmortem with action-item tracker (timeline + root causes + contributing factors + action items + owners + dates); tracked to closure. Source: sre.md Item 24.
+- TTD / TTM / TTR per incident, trended quarterly. Without these you can't measure whether observability + runbooks are improving. Source: sre.md Item 25.
+- Liveness vs readiness probe **separation**: liveness = process responsive; readiness = ready to serve (DB/cache reachable); never the same handler. Source: sre.md Item 26.
+- Health-check handler timeout strictly less than orchestrator probe timeout: handler responds in **<2s**; orchestrator probe `timeoutSeconds >= 3`; handler must be cheap (no expensive checks). Source: sre.md Item 27.
+- One dashboard per critical user journey (login, checkout, search), not per service: RED + business metric + dependency chain on one view. Source: sre.md Item 28.
+- SLO dashboard with error-budget burn front-and-center: current burn rate, time to budget exhaustion, freeze status. Source: sre.md Item 29.
+- Load test against realistic traffic profile before launch (k6 / Gatling / Locust); read/write mix + distribution; capacity model documented. Linear scaling assumptions break at saturation. Source: sre.md Item 30.
+- Runbook validated by someone other than the author at least once before relied upon in incident. Author's "obvious" steps are non-obvious to incident responder at 3am. Source: sre.md Item 31.
+- External multi-region synthetic probes for top user journeys (Pingdom / Datadog Synthetics / Checkly); on-failure paging. Catches DNS / CDN / edge issues internal monitoring misses. Source: sre.md Item 32.
+- Centralized error aggregator (Sentry / Rollbar / Honeybadger) with release tagging + source map upload + trace context attached. Source: sre.md Item 33.
+- Log retention with PII expiration policy: hot 30d, warm 90d, cold 365d max; PII fields auto-redacted/expired earlier per GDPR Art. 5 storage limitation. Source: sre.md Item 34.
+- Deterministic log sampling for high-volume paths (hash-based; same trace → same sampling decision). Random sampling loses trace integrity. Source: sre.md Item 35.
+- Tail-based trace sampling with error-priority retention: sample after trace completes; keep all error traces, rate-sample successful ones. Head-based loses errors. Source: sre.md Item 36.
+- Region-staggered config + control-plane rollout; never simultaneous to all regions. Datadog 2023-03 — systemd update broke 5 regions simultaneously because rolled out in parallel. Source: sre.md Item 47.
+
+## Conditional items (apply when trigger fires)
+
+- **Continuous synthetic load in production** (Item 37): Trigger when paying customers >100 OR availability SLO >=99.9% OR off-peak traffic regularly drops below alert threshold.
+- **Quarterly DR drill against actual backup restore** (Item 38): Trigger when product is paid AND RPO target <24h OR data-loss blast radius covers >100 customers. (Cross-ref qa.md Item 39.)
+- **Cost anomaly alerts on cloud spend** (Item 39): Trigger when monthly cloud spend >$1000 OR per-service spend tagging is feasible. AWS Cost Anomaly + budget guardrail.
+- **Real-User Monitoring (RUM)** (Item 40): Trigger when product has a web frontend that real end-users load in browsers. Core Web Vitals (LCP / INP / CLS) + geo + device breakdown.
+- **Source maps uploaded for symbolicated client errors** (Item 41): Trigger when minified JavaScript bundle deployed to web. CI uploads source maps to Sentry / Datadog on every release; never serve maps from CDN.
+- **Quarterly capacity planning beyond reactive autoscaling** (Item 42): Trigger when MAU >100k OR cloud spend >$10k/mo OR strong growth >50% YoY. Forecast traffic + model dependency limits + plan vendor / quota / region capacity.
+- **Observability stack independence from observed system** (Item 46): Trigger when production runs on shared platform components (Consul, etcd, control plane) AND availability SLO >=99.95%. Roblox 2021-10 (73h, 50M DAU) — Consul outage took down both production AND telemetry; debugging blind.
+
+## Flag-and-Defer items
+
+- **Chaos engineering program** (Item 43): Trigger when team size >=3 engineers AND availability SLO >=99.95% AND dedicated reliability budget. Litmus / Chaos Mesh / Gremlin; staging-first; documented hypotheses.
+- **Pager rotation infrastructure beyond solo founder** (Item 44): Trigger at team size >1 engineer with on-call expectation. PagerDuty / Opsgenie / Grafana OnCall.
+- **Documented on-call compensation policy** (Item 45): Trigger when rotation includes >=2 engineers AND incidents page outside business hours regularly.
+
+## Anti-patterns to refuse
+
+- `console.log("user " + user.email + " did X")` (unstructured + leaks PII).
+- Latency reported as mean / average instead of histogram p95/p99.
+- `user_id` / `request_id` as a metric label (blows cardinality).
+- Alert without `runbook_url` annotation.
+- "CPU > 80%" alert (cause-based, fires on traffic spike, not user pain).
+- Single `/health` endpoint that does DB calls (conflates liveness + readiness).
+- Health handler that takes 5+ seconds (mistuned probes cascade into restart loop).
+- Status page on the same cloud + region as the primary app.
+- Manual status-page updates only (always automate from alert state).
+- Postmortem with blame on an individual (always blameless; root cause = system).
+- Action items from postmortems with no owner and no due date (= will not be done).
+- Sleep-with-pager rotation = solo founder.
+
+<!-- CURSOR 60-sre.mdc COMPLETE -->

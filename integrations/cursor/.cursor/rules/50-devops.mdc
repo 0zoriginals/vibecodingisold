@@ -1,0 +1,91 @@
+---
+description: DevOps, CI/CD, IaC, container hygiene, supply-chain
+globs: [".github/**/*.yml", ".github/**/*.yaml", ".gitlab-ci.yml", "**/Dockerfile", "**/Dockerfile.*", "**/docker-compose*.yml", "**/docker-compose*.yaml", "**/*.tf", "**/*.tfvars", "**/k8s/**/*.yaml", "**/k8s/**/*.yml", "**/kubernetes/**/*.yaml", "**/helm/**/*.yaml", "**/terraform/**/*", "**/.github/workflows/**/*"]
+alwaysApply: false
+---
+
+# DevOps / Platform rules
+
+Apply to CI/CD config, Dockerfiles, Kubernetes manifests, Terraform, GitHub Actions, deployment scripts. For full triggers and source detail, see `core/roles/devops.md`.
+
+## Mandatory items
+
+- Branch protection on default branch: required reviews (>=1), required status checks, no force-push, no direct push. A single `git push --force` destroys history otherwise. Source: devops.md Item 1.
+- Trunk-based development with short-lived branches (<48h) + merge queue (GitHub merge queue / Mergify); always-green main. Source: devops.md Item 2.
+- Conventional Commits with automated SemVer + changelog (commitlint + semantic-release). Source: devops.md Item 3.
+- CI on every PR + push to default: lint, typecheck, unit + integration tests, build, security scans; fail-fast. Source: devops.md Item 4.
+- CI cache: deps + build artefacts + Docker layers (BuildKit). Required for the qa.md Item 4 ≤10 min PR feedback budget. Source: devops.md Item 5.
+- Reproducible builds: pinned versions, committed lockfiles, deterministic build commands. Same input → same artifact hash. SLSA evidence baseline. Source: devops.md Item 6.
+- **OIDC / Workload Identity** for CI cloud authentication: GitHub OIDC → AWS / GCP role assumption; never long-lived AWS access keys in CI secrets. CircleCI 2023-01 — token theft turned into multi-customer cloud compromise. Source: devops.md Item 7.
+- Multi-stage Dockerfile: builder stage with toolchain, runtime stage **distroless / slim with non-root user**, no shell in final image. Bloated images = larger attack surface + slower deploys + higher CVE count. Source: devops.md Item 8.
+- Build-once, deploy-many: single image artefact built on merge to main; promoted unchanged through staging → prod via tag/digest. 12-factor §V; never per-env builds. Source: devops.md Item 9.
+- Image vulnerability scan (Trivy / Grype) with severity-gated blocking: HIGH+CRITICAL with available fix = **BLOCK merge** (matches security.md Item 30). Source: devops.md Item 10.
+- Image signing with Sigstore/cosign + admission controller (Kyverno / Connaisseur) verifies signatures. SolarWinds 2020 — unsigned-image deploys enable supply-chain compromise. Source: devops.md Item 11.
+- Read-only root filesystem + dropped Linux capabilities at runtime: `readOnlyRootFilesystem: true`, `capabilities.drop: [ALL]`, `runAsNonRoot: true`, `allowPrivilegeEscalation: false`. Source: devops.md Item 12.
+- Resource requests AND limits set on every workload (CPU + memory). HPA targets based on requests. Without limits, one runaway pod evicts neighbors; without requests, scheduler can't bin-pack. Source: devops.md Item 13.
+- Distinct liveness / readiness / startup probes — correctly tuned. Liveness: `timeoutSeconds>=3 periodSeconds=10 failureThreshold=3`; Readiness: tighter; Startup: `failureThreshold * periodSeconds >= 60s` for slow boots. Source: devops.md Item 14 + sre.md Items 26+27 + backend.md Item 18.
+- Graceful shutdown: `terminationGracePeriodSeconds >= 30s` (= app shutdownTimeout 20s + 10s); preStop `sleep 5` for LB deregistration. Shorter values truncate in-flight requests. Source: devops.md Item 15.
+- PodDisruptionBudget on every replicated workload (`minAvailable` or `maxUnavailable`). Without PDB, node drain takes the entire deployment offline at once. Source: devops.md Item 16.
+- Zero-downtime rolling deploy with health-gate: `maxUnavailable=0|1`, `maxSurge>=1`; readiness gate before old pods drain. Without health-gated rollout, a bad image replaces healthy pods and serves errors. Source: devops.md Item 17.
+- Tested rollback under 60 seconds: `kubectl rollout undo` (artefact swap, not commit revert); quarterly drill measured. Knight Capital 2012 — every minute compounds the damage. Source: devops.md Item 18.
+- Database migrations decoupled from app deploy: expand/contract pattern; migration runs as Job, not embedded in app start; never in-deploy. Embedded migration ties rollback to schema change. Source: devops.md Item 19.
+- Dev / staging / prod environment parity from same image; only config differs; staging = scaled-down prod, not toy environment. 12-factor §X. Source: devops.md Item 20.
+- All infrastructure in Terraform / OpenTofu / Pulumi; no click-ops. AWS S3 2017-02-28 (4h, half the internet) — typo in console with no review. Source: devops.md Item 21.
+- Remote Terraform state with locking + encryption (S3+DynamoDB lock or Terraform Cloud); state encrypted at rest; no state in git. Source: devops.md Item 22.
+- `terraform plan` as required PR check; apply only via merge to default. Without plan-on-PR, infra changes ship un-reviewed. Source: devops.md Item 23.
+- Cloud secret manager at runtime (AWS Secrets Manager / GCP Secret Manager / Vault); loaded via IAM at boot; never baked into images / env files in repo / CI logs. Toyota 2023 (300k credentials) — DSN baked into config leaked publicly. **90-day rotation cadence**. Source: devops.md Item 24.
+- Automated, encrypted, off-region database backups + documented RPO/RTO. AES-256-GCM via KMS; replicated to a different region. GitLab 2017-01-31 — every backup in same blast radius failed simultaneously. Source: devops.md Item 25.
+- Quarterly backup-restore drills: documented procedure; restore to a clean account; success criteria + measured RTO. Untested backups are not backups. Source: devops.md Item 26.
+- Private subnets for compute, public subnets only for ingress, explicit egress controls (NAT + VPC endpoints). Default VPC layouts expose RDS / EKS nodes to the public internet. SSRF defense at the network layer. Source: devops.md Item 27.
+- TLS termination at edge with automated certificate renewal (ACM / Let's Encrypt with cert-manager); HTTP redirected to HTTPS; expiry monitoring. Manual cert renewal is a top-5 cause of unplanned outages. Source: devops.md Item 28.
+- Domain registry-lock + MFA on registrar account + low TTL (300s) on records changed during incidents. Marketo 2017 / HBO Max 2020 — domain expiration; registrar account hijack is a complete-takeover vector. Source: devops.md Item 29.
+- WAF + provider-managed DDoS protection (AWS WAF / Cloudflare / Cloud Armor) in front of all public endpoints; OWASP rules. Source: devops.md Item 30.
+- Renovate / Dependabot opens dep-update PRs; auto-merge for patch on green CI; minor/major requires review. Source: devops.md Item 31.
+- SBOM (CycloneDX or SPDX) generated by Trivy / Syft; attached to every release artifact + image. Log4j-style answer in minutes not days. Source: devops.md Item 32.
+- 12-factor configuration: env vars only, validated at startup with typed schema; fail-fast. Mid-runtime config errors surface as random 500s. Source: devops.md Item 33.
+- Cost alerts + budget guardrails (50/75/90%) + required tags (env, team, project, cost-center) enforced via SCP. A misconfigured GPU instance can rack $10k overnight. Source: devops.md Item 34.
+- Separate cloud accounts per environment (prod / staging / dev) under an Organization; cross-account roles for CI. Single-account = blast radius is the entire company. Source: devops.md Item 35.
+- VPC Flow Logs + CloudTrail (or equivalent) to a separate audit account + central log aggregation. SOC 2 + incident forensics. Source: devops.md Item 36.
+- No `:latest` tag in production deployments; pin by digest (`@sha256:...`); CI fails if `:latest` referenced in prod manifests. Source: devops.md Item 37.
+- Pod anti-affinity / topology-spread for replicated workloads; without spread, all replicas can land on one node and a node failure = full outage. Source: devops.md Item 38.
+- Feature-flag rollout mechanics: %-bucketing, tenant overrides, instant 0% kill, expiry CI gate (delete dead flags), quarterly drill. Without flag hygiene, the flag system itself becomes a Knight-Capital-class liability. Source: devops.md Item 49.
+- DSN / connection-string hygiene: never `ENV DATABASE_URL=...` in Dockerfile; build-time vs run-time secrets are never conflated; CI fails if image contains DSN. Toyota 2023 lesson. Source: devops.md Item 50.
+- Pinned third-party GitHub Actions: SHA-pin every third-party action; allowlist of publishers; Dependabot bumps SHAs. tj-actions/changed-files 2025-03 (~23k repos) — supply-chain attack via tag re-pointing. Source: devops.md Item 51.
+- Domain registrar lock + auto-renewal with monitored payment + TLS auto-renewal monitoring (separate from cert renewal). Marketo 2017 / HBO Max 2020 — domain expiration takes services offline for hours-to-days. Source: devops.md Item 52.
+- Out-of-band status page on a different cloud provider, region, AND DNS than the primary app; pre-written incident templates. AWS us-east-1 2017/2021/2023 — status page on the same infra that went down is invisible during the outage. Source: devops.md Item 53.
+
+## Conditional items (apply when trigger fires)
+
+- **Canary releases with automated rollback signal** (Item 39): Trigger when DAU >10,000 OR any revenue-impacting code path OR prior incident attributed to a deploy caught >5 min late. Route 1-5% traffic; SLI threshold; auto-rollback.
+- **Multi-region active-passive (or active-active) failover** (Item 40): Trigger when RTO <1 hour for regional outage OR contractually required global availability OR 4-hour-outage revenue impact >6-figure. Active-passive default RPO <=5min / RTO <=30min.
+- **Drift detection (scheduled `terraform plan` against prod)** (Item 41): Trigger when team size >5 engineers OR resource count >100 OR any history of "emergency console fix" within 6 months.
+- **Anonymized prod-shape staging data refresh** (Item 42): Trigger when schema >30 tables OR data volume >100k records OR debugging-data-shape mismatch happened >=1 time in last 6 months.
+- **Off-cloud backup copy** (Item 43): Trigger for regulated data (HIPAA / financial / GDPR with high volume) OR ARR >$1M OR ransomware-resistance contractually required. Different cloud OR off-network archive.
+- **Ephemeral preview environments per PR** (Item 44): Trigger for frontend-heavy product OR PM/designer reviews PRs visually OR engineering team >5 with parallel feature dev.
+- **License scanning for proprietary distribution** (Item 45 + security Item 39): Trigger when software is distributed (on-prem, downloadable, mobile, container image to customers) OR commercial closed-source license. Gate on AGPL (poisons SaaS) and GPL in shipped binaries.
+
+## Flag-and-Defer items
+
+- **Service mesh (Istio / Linkerd / Cilium)** (Item 46): Trigger at >=20 microservices in prod OR mTLS-everywhere contractually required OR cross-namespace zero-trust enforcement.
+- **GitOps via ArgoCD / Flux** (Item 47): Trigger at >=3 K8s clusters OR >=10 engineers managing deploys OR multi-tenant clusters where namespaces map to tenants.
+- **Progressive delivery platform (Argo Rollouts / Flagger)** (Item 48): Trigger when canary releases routine for >5 services AND SLI-driven analysis desired across the fleet.
+
+## Anti-patterns to refuse
+
+- Long-lived AWS / GCP access keys in CI secrets (use OIDC).
+- Dockerfile `FROM ubuntu:latest` or `FROM node:latest` (use pinned digest, slim/distroless, non-root).
+- `ENV DATABASE_URL=...` (or any secret) in Dockerfile or committed env file.
+- `:latest` image tag in production manifests.
+- One `/health` handler that does DB calls (cascades restart loops on DB blip).
+- `terminationGracePeriodSeconds: 0` or unset (in-flight requests truncated).
+- No PodDisruptionBudget on a replicated workload.
+- No Pod resource requests/limits.
+- Click-ops console changes (always Terraform).
+- Embedded migration in app start (decouple as separate Job).
+- Same backup encryption key in same blast radius as production data (Code Spaces 2014).
+- Unpinned third-party GitHub Actions (`@v3` or `@main`) — always SHA-pin (tj-actions 2025).
+- Status page on the same cloud + region as the primary app (AWS us-east-1 lessons).
+- Backup that has never been restored (untested = doesn't exist).
+- Single AWS Account for prod + staging + dev (blast radius = whole company).
+
+<!-- CURSOR 50-devops.mdc COMPLETE -->
