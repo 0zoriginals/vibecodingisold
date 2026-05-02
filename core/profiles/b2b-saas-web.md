@@ -1,0 +1,653 @@
+---
+type: project-profile
+profile: b2b-saas-web
+generated_at: 2026-05-02
+mandatory_items_count: 264
+---
+
+# Profile: B2B SaaS (Web, Multi-Tenant Postgres)
+
+> A subscription web application sold to other businesses, built on a shared-schema multi-tenant Postgres backend, with paid users (mid-scale: ~10k–100k DAU), an availability commitment in customer contracts, and at least one compliance vector (GDPR, SOC 2, or both). Examples: Linear, PostHog, Cal.com (commercial tier), Vercel (control plane), Notion, Retool.
+
+## Active roles (with weighting)
+
+- **Architect:** critical — multi-tenancy decision, idempotency commitment, region-aware data model, build-vs-buy boundaries (auth, payments, email) all set Day 1; retrofit cost across all of them is weeks-to-quarters.
+- **Backend:** critical — tenant-scoped requests, webhook receivers (billing, integrations), idempotent writes, rate limiting per tenant, fast PR feedback loop on every change.
+- **Database:** critical — RLS is canonical owner of tenant isolation; PgBouncer, partial indexes, soft-delete-with-GDPR-hard-delete, backup encryption-key custody all matter.
+- **Security:** critical — auth, RBAC, BOLA, secret rotation, GDPR endpoints, compliance hooks (SOC 2 Item 42 fires when enterprise sales begins).
+- **DevOps:** critical — zero-downtime rolling deploys, OIDC for CI, secret manager at runtime, multi-environment isolation, off-region encrypted backups, status page on independent infra.
+- **SRE:** critical — SLOs grounded in user expectation, multi-window burn-rate alerts, RED+USE metrics, runbook-anchored alerts, incident command, quarterly DR drills.
+- **QA:** critical — pyramid with feedback budget, Testcontainers for real Postgres, OpenAPI conformance both directions, SAST/dep-scan/secret-scan gates, anonymized prod-shape data for staging.
+
+All seven roles are critical. B2B SaaS is the densest profile — almost every Mandatory item applies and most Conditionals trigger.
+
+## Mandatory items (filtered)
+
+### Architect (32 items active)
+
+- **architect.md Item 1 — Stateless service tier:** Mandatory
+  - Required for horizontal scaling and rolling deploys; sticky sessions are the multi-tenant retrofit trap.
+- **architect.md Item 2 — UUID v7 primary keys:** Mandatory
+  - Tenant rows are inserted by many concurrent writers; auto-increment leaks tenant volume across a shared schema.
+- **architect.md Item 3 — Multi-tenant model decided Day 1 (shared schema + tenant_id + RLS):** Mandatory
+  - This is the keystone item for the profile. Retrofitting tenant_id is a rewrite.
+- **architect.md Item 4 — Repository pattern wraps every database table:** Mandatory
+  - Centralizes the tenant predicate and RLS context-set; routes never hold raw SQL.
+- **architect.md Item 5 — Hexagonal layout (domain core depends on no infrastructure):** Mandatory
+  - Lets you swap auth/payments/email vendors without touching domain logic.
+- **architect.md Item 6 — Configuration via env vars validated at startup:** Mandatory
+  - Per-tenant feature flags compose on top; bad envs must crash boot, not corrupt tenant state.
+- **architect.md Item 7 — Pure-core / impure-shell (Clock + Random injected):** Mandatory
+  - Trial-expiry, billing windows, retry jitter — all need deterministic test paths.
+- **architect.md Item 8 — Idempotency as architectural commitment (Idempotency-Key header):** Mandatory
+  - Billing webhooks, plan upgrades, integration syncs — all retry-safe by contract.
+- **architect.md Item 9 — API versioning strategy committed Day 1 (`/v1` prefix + deprecation policy):** Mandatory
+  - Customer integrations need a deprecation policy with Sunset headers from the start.
+- **architect.md Item 10 — Backward-compatibility contract (additive-only within a version):** Mandatory
+  - oasdiff in CI prevents accidental breaking changes shipped to integrating customers.
+- **architect.md Item 11 — Bounded contexts mapped before code:** Mandatory
+  - Billing, identity, workspace, integrations are distinct contexts that diverge fast.
+- **architect.md Item 12 — Sync vs async boundary (queue at every external side effect):** Mandatory
+  - Email sends, webhook deliveries, third-party syncs go through a durable queue.
+- **architect.md Item 13 — Transactional outbox:** Mandatory
+  - Domain events written in the same DB tx as state changes — billing-state and event-stream cannot diverge.
+- **architect.md Item 14 — Vendor-agnostic adapter for object storage:** Mandatory
+  - Region-bound buckets per residency requirement; S3 today, R2 or per-region S3 tomorrow.
+- **architect.md Item 15 — No shared database between bounded contexts:** Mandatory
+  - Billing schema isolated from product schema; cross-context reads via API or events.
+- **architect.md Item 16 — API style decided per surface (REST default; gRPC internal):** Mandatory
+  - Customer-facing API is REST; internal RPC may be gRPC.
+- **architect.md Item 17 — Read/write separation marker on every repository method:** Mandatory
+  - Prerequisite for replica routing and read-after-write tokens.
+- **architect.md Item 18 — Caching at repository boundary with TTL + invalidation per entity:** Mandatory
+  - Tenant-scoped cache keys (cross-ref backend Item 39) preserve isolation.
+- **architect.md Item 19 — Region-aware data model (every tenant row carries `region_id`):** Mandatory
+  - GDPR data residency for EU customers; even single-region day-1 needs the column or you'll never add it cleanly.
+- **architect.md Item 20 — Domain error taxonomy (typed errors at boundaries):** Mandatory
+  - Routes map domain errors to RFC 9457 problem-details — required for backend Item 9.
+- **architect.md Item 21 — Bulkhead pattern (per-dependency pools):** Mandatory
+  - Stripe/SendGrid/Slack outage doesn't take the whole API down.
+- **architect.md Item 22 — Circuit breaker on every outbound call:** Mandatory
+  - Same lesson, different layer; explicit fail-mode (fail-open or fail-closed) per dependency.
+- **architect.md Item 23 — Build-vs-buy: authentication is bought, wrapped behind `Identity` port:** Mandatory
+  - Auth0, Clerk, WorkOS — vendor-locked-in code is a multi-year mistake.
+- **architect.md Item 24 — Build-vs-buy: payments are bought:** Mandatory
+  - Stripe / Adyen / Braintree — your data model holds only references, not card data (PCI scope minimization).
+- **architect.md Item 25 — Build-vs-buy: email/SMS/push behind a single `Notifier` port:** Mandatory
+  - SendGrid bounce/complaint webhooks (cross-ref security 50) plug into the same port.
+- **architect.md Item 26 — Job queue contract (durable, idempotent, observable, DLQ):** Mandatory
+  - All async work — billing reconciliation, exports, reports — uses a uniform contract.
+- **architect.md Item 27 — Schema-defined contracts at every boundary (Zod / OpenAPI):** Mandatory
+  - Bidirectional conformance test (cross-ref qa Item 28) becomes possible.
+- **architect.md Item 28 — ADR discipline:** Mandatory
+  - SOC 2 evidence asks for "why did you choose X" — ADR is the answer.
+- **architect.md Item 29 — Configuration tier (env vs feature flags vs code):** Mandatory
+  - Per-tenant flags need a runtime audited tier, not a deploy.
+- **architect.md Item 39 — Kill-switch / runtime feature-flag commitment:** Mandatory
+  - Knight Capital lesson: every state-changing user-visible feature ships behind a flag with %-rollout and instant-0% kill.
+- **architect.md Item 30 — Workflow / saga engine:** Conditional-trigger:long-running-multi-step (subscription provisioning, GDPR delete pipeline, complex onboarding)
+  - Triggers when billing/onboarding becomes multi-step transactional and current ad-hoc orchestration is creating consistency bugs.
+- **architect.md Item 32 — Multi-region active-active deployment:** Conditional-trigger:99.95%-SLA-or-data-residency
+  - Active-passive (cross-ref devops Item 40) is the cheaper default; active-active triggers on enterprise SLA + EU data sovereignty mandate.
+- **architect.md Item 37 — Per-tenant database isolation:** F&D
+  - Flips to Mandatory when a single enterprise tenant signs a contract requiring physically isolated data, or when noisy-neighbor blast radius exceeds shared-schema tolerance.
+
+### Backend (33 items active)
+
+- **backend.md Item 1 — Idempotency-Key header on every state-changing route:** Mandatory
+  - 24h TTL, SHA-256 body hash, 8-128 char key — aligned with architect Item 8 contract.
+- **backend.md Item 2 — Schema validation at boundary, reject unknown fields:** Mandatory
+  - Mass-assignment defense (cross-ref security 14) starts here.
+- **backend.md Item 3 — Per-call timeout on every outbound call:** Mandatory
+  - Default Node fetch has none; bare fetch is the LLM default.
+- **backend.md Item 4 — Retries with capped exponential backoff and full jitter:** Mandatory
+  - Stripe/SendGrid retries respect this; in-house defaults to `await sleep(1000); retry()`.
+- **backend.md Item 5 — Cursor-based pagination as default for any list endpoint:** Mandatory
+  - OFFSET 50000 is the LLM default; cursor pagination is "Senior Postgres" content.
+- **backend.md Item 6 — Hard cap on page size and result-set size:** Mandatory
+  - DoS surface; tenant export endpoints especially.
+- **backend.md Item 7 — Filter, sort, projection allowlist enforced server-side:** Mandatory
+  - Prevents BOLA-via-filter and unindexed sort attacks.
+- **backend.md Item 8 — Consistent response envelope on every route:** Mandatory
+  - Stable shape with `meta` for trace + pagination cursors.
+- **backend.md Item 9 — RFC 9457 Problem Details for every error response:** Mandatory
+  - `{error: "msg"}` is the LLM default; integrating customers need the standard.
+- **backend.md Item 10 — Strict 4xx vs 5xx discipline:** Mandatory
+  - 200-with-`success: false` poisons your SLO calculations.
+- **backend.md Item 11 — Rate limiting at the API edge (token bucket + standard headers):** Mandatory
+  - Per-tenant limits prevent one customer's bug from starving others.
+- **backend.md Item 12 — Webhook receivers (HMAC + replay window + idempotent + fast 2xx):** Mandatory
+  - Stripe/Slack/Linear/GitHub all push events; 300s timestamp tolerance, idempotent processing.
+- **backend.md Item 13 — Inline-vs-async work threshold:** Mandatory
+  - Anything past the request budget goes to the queue.
+- **backend.md Item 14 — Optimistic locking with version columns:** Mandatory
+  - Two admins editing the same workspace settings simultaneously — last-write-wins corrupts.
+- **backend.md Item 15 — URL-prefix versioning + Deprecation/Sunset headers:** Mandatory
+  - Customer SDKs read the headers and warn maintainers.
+- **backend.md Item 16 — Request-ID / Trace-ID propagation (W3C Trace-Context):** Mandatory
+  - Cross-team support: customer reports issue, you find the trace immediately.
+- **backend.md Item 17 — Graceful shutdown on SIGTERM with in-flight drain:** Mandatory
+  - 30s terminationGracePeriodSeconds floor (cross-ref devops 15) — in-flight billing requests must finish.
+- **backend.md Item 18 — Liveness vs readiness probes with distinct semantics:** Mandatory
+  - Single `/health` endpoint that checks DB cascades into mass restarts on DB blip.
+- **backend.md Item 19 — Per-vendor adapter with explicit retry policy:** Mandatory
+  - Stripe vs Slack vs SendGrid have different idempotency semantics and rate-limit headers.
+- **backend.md Item 20 — Bulk operations (207-style partial-success):** Mandatory
+  - Bulk import / bulk webhook delivery needs per-item status.
+- **backend.md Item 21 — N+1 prevention via DataLoader batching:** Mandatory
+  - List endpoints serializing nested entities are the #1 latency offender.
+- **backend.md Item 22 — Pre-signed URL uploads to object storage (never proxy bytes):** Mandatory
+  - File uploads never touch the API process — bypasses body-size, timeout, and memory issues.
+- **backend.md Item 23 — Body size limits per route:** Mandatory
+  - Default 1mb is treated as adequate; per-route caps prevent DoS.
+- **backend.md Item 24 — Request-deadline propagation via AbortSignal:** Mandatory
+  - When the client disconnects, the DB query stops too.
+- **backend.md Item 25 — Content-Type / Accept enforcement:** Mandatory
+  - CSRF posture (cross-ref security 47) and sniffing defenses.
+- **backend.md Item 26 — Retry budgets (cap concurrent retries per dependency):** Mandatory
+  - Prevents retry-amplification cascade when a vendor degrades.
+- **backend.md Item 27 — Slow-client / connection-level limits:** Mandatory
+  - Slowloris defense; cross-ref devops 30 (WAF).
+- **backend.md Item 38 — ReDoS / catastrophic-backtracking protection on user-input regex:** Mandatory
+  - Cloudflare 2019 + StackOverflow 2016 lessons; RE2 or equivalent for any user-input regex.
+- **backend.md Item 39 — Tenant-scoped cache keys:** Mandatory
+  - Multi-tenant — cache leakage between tenants is a P0 data-confidentiality bug.
+- **backend.md Item 28 — Circuit breaker on external dependencies:** Conditional-trigger:multiple-external-deps (always fires for B2B SaaS — billing, email, OAuth, integrations)
+  - Triggers immediately for this profile.
+- **backend.md Item 30 — Outbound webhook delivery system:** Conditional-trigger:product-offers-webhooks (almost always for B2B SaaS — Slack/Linear/Webhook integrations are table stakes)
+  - Triggers when you publish webhooks to customer endpoints; signed deliveries with retries + DLQ.
+- **backend.md Item 33 — Cache-Control + ETag for read-heavy idempotent endpoints:** Conditional-trigger:read-heavy-public-endpoints (typically dashboards and shared-link endpoints)
+  - Triggers for embed/share links and read-heavy dashboard endpoints.
+- **backend.md Item 40 — Read-after-write consistency token (LSN-pinned reads):** Conditional-trigger:read-replicas-in-use (fires when database Item 20 is on)
+  - Prevents user "I just saved this and it's gone" reports on replica routing.
+- **backend.md Item 37 — Per-tenant bulkhead (concurrency isolation):** F&D — flips to Mandatory when one tenant's traffic regularly starves others
+  - Noisy-neighbor defense; needed once you have ≥1 enterprise tenant whose burst traffic exceeds the shared concurrency pool.
+
+### Database (37 items active)
+
+- **database.md Item 1 — Time-Ordered UUID v7 Primary Keys:** Mandatory
+  - Aligned with architect Item 2.
+- **database.md Item 2 — TIMESTAMPTZ for All Timestamps, UTC at Rest:** Mandatory
+  - Multi-region tenants in different timezones; UTC at rest, IANA at presentation.
+- **database.md Item 3 — Audit Columns (created_at, updated_at, created_by, updated_by):** Mandatory
+  - SOC 2 evidence + customer support: "who changed this and when".
+- **database.md Item 4 — Soft Delete with deleted_at and Partial Indexes:** Mandatory
+  - "Restore from trash" UX; partial indexes prevent the soft-delete query bloat trap.
+- **database.md Item 5 — Forward-Only Migrations with Expand/Contract:** Mandatory
+  - Zero-downtime deploys require this; rollback is artefact-swap not migration-revert.
+- **database.md Item 6 — Zero-Downtime ALTER (forbidden patterns and replacements):** Mandatory
+  - `ADD COLUMN NOT NULL DEFAULT` rewrites the table on PG <11 and locks all writers.
+- **database.md Item 7 — CREATE INDEX CONCURRENTLY for All Production Indexes:** Mandatory
+  - Standard CREATE INDEX takes an ACCESS EXCLUSIVE lock — outage.
+- **database.md Item 8 — Foreign Keys with Explicit ON DELETE Behavior:** Mandatory
+  - CASCADE vs RESTRICT vs SET NULL — wrong choice = silent data loss or FK violation cascade.
+- **database.md Item 9 — Multi-Tenancy: Row-Level tenant_id on Day 1:** Mandatory
+  - The schema half of architect Item 3 / RLS Item 10.
+- **database.md Item 10 — Postgres Row-Level Security (RLS) Policies:** Mandatory
+  - Canonical owner of tenant isolation per conflict B1; RLS as defense in depth + scoped helper.
+- **database.md Item 11 — Connection Pooling via PgBouncer in Transaction Mode:** Mandatory
+  - Node + Postgres without PgBouncer caps you below 200 connections / Postgres backend.
+- **database.md Item 12 — Default Isolation READ COMMITTED, SERIALIZABLE for Invariants:** Mandatory
+  - Billing invariants (no overcharge) need SERIALIZABLE with retry-on-40001.
+- **database.md Item 13 — Statement and Idle-in-Transaction Timeouts:** Mandatory
+  - Long transactions block autovacuum and trigger XID-wraparound risk.
+- **database.md Item 14 — JSONB Discipline:** Mandatory
+  - Tenant settings = JSONB with GIN; tenant business data = normalized.
+- **database.md Item 15 — Generated Columns for Derived Values:** Mandatory
+  - Search columns, denormalized fields — STORED IMMUTABLE expressions.
+- **database.md Item 16 — Keyset (Cursor) Pagination, Never OFFSET:** Mandatory
+  - Aligned with backend Item 5.
+- **database.md Item 17 — pg_stat_statements + EXPLAIN (ANALYZE, BUFFERS) Habit:** Mandatory
+  - Standard practice; required for finding the next N+1 / sequential-scan offender.
+- **database.md Item 18 — N+1 Prevention at the Query Layer:** Mandatory
+  - Composite indexes + batch primitives.
+- **database.md Item 19 — Choose the Shard Key on Day 1, Even on a Single Shard:** Mandatory
+  - tenant_id is almost always the right key; deciding later means a cross-tenant migration.
+- **database.md Item 21 — Backup Strategy (verified restore):** Mandatory
+  - GitLab 2017 lesson — verified restore drill, not snapshot existence.
+- **database.md Item 22 — Point-in-Time Recovery via WAL Archiving with RPO Targets:** Mandatory
+  - Customer-data corruption needs PITR; daily snapshot is RPO=24h which is enterprise-unacceptable.
+- **database.md Item 23 — Database-Level Constraints (NOT NULL, CHECK, UNIQUE, EXCLUDE) over Application Validation:** Mandatory
+  - Schema is the last line of defense; never trust the application layer alone.
+- **database.md Item 24 — Idempotent INSERTs via ON CONFLICT and Unique Constraints:** Mandatory
+  - Webhook receiver writes use `ON CONFLICT DO NOTHING` for natural idempotency.
+- **database.md Item 25 — Hot-Row Avoidance (Bucketed Counters):** Mandatory
+  - Per-tenant counters (usage metering, plan-limit enforcement) become hot rows fast.
+- **database.md Item 26 — GDPR Hard-Delete Pipeline Separate from Soft Delete:** Mandatory
+  - GDPR Article 17 — hard delete must traverse soft-deleted rows too.
+- **database.md Item 27 — Native Partitioning + BRIN Indexes for Time-Series:** Mandatory
+  - Audit-event tables, usage-event tables grow forever — partition Day 1.
+- **database.md Item 28 — Materialized Views with Explicit Refresh Strategy:** Mandatory
+  - Dashboard aggregations (per-tenant usage, plan-limit dashboards) need MVs.
+- **database.md Item 29 — Index Hygiene (unused, bloat, REINDEX CONCURRENTLY):** Mandatory
+  - Bloat creeps; pg_stat_user_indexes audit catches dead indexes.
+- **database.md Item 30 — Schema Evolution Rules (deprecation window, dual-write, versioned compatibility):** Mandatory
+  - Required for rolling deploys without backwards-incompatible schema changes.
+- **database.md Item 31 — Per-Statement `lock_timeout` and Migration-Tool Lock Discipline:** Mandatory
+  - GitHub 2018 lesson; migration tool defaults are unsafe.
+- **database.md Item 32 — Transaction-ID Wraparound Monitoring + Pre-Emptive Vacuum-Freeze:** Mandatory
+  - Sentry 2015 / Mailchimp 2019 — silent ticking-bomb.
+- **database.md Item 33 — Backup Encryption-Key Custody Separation (Cross-Account / Cross-KMS):** Mandatory
+  - Code Spaces 2014 lesson — backups in same blast radius as production = company shutdown.
+- **database.md Item 20 — Read Replicas with Lag-Aware Routing + Read-After-Write Sentinels:** Mandatory
+  - Mid-scale (10k–100k DAU) needs at least one read replica for reporting endpoints.
+- **database.md Item C5 — Autovacuum Tuning:** Conditional-trigger:per-table-bloat-persists (typically fires for usage-event and audit tables)
+  - Triggers when partitioning + default autovacuum still leaves bloat on hot tables.
+- **database.md Item C6 — pg_partman Automation for Time-Range Partitioned Tables:** Conditional-trigger:partitioning-active (fires once Item 27 is on)
+  - Manual partition management is operational debt; pg_partman is automation.
+- **database.md Item C7 — Break-Glass Database Access Procedure:** Conditional-trigger:SOC2-or-PII-data (fires for B2B with compliance program)
+  - SOC 2 audit evidence: production DB access requires approval + audit trail.
+- **database.md Item C1 — Schema-per-Tenant or DB-per-Tenant for Hard Isolation:** F&D — flips to Mandatory when an enterprise tenant requires physical isolation (cross-ref architect 37)
+
+### Security (44 items active)
+
+- **security.md Item 1 — Argon2id password hashing with ASVS V2.4 parameters:** Mandatory
+  - LinkedIn 2012 / Adobe 2013 lessons; bcrypt is acceptable but Argon2id is current.
+- **security.md Item 2 — OAuth 2.1 with PKCE on every authorization-code flow:** Mandatory
+  - Customer SSO (Google, Microsoft, Okta) all flow through this.
+- **security.md Item 3 — Session cookie attributes (HttpOnly, Secure, SameSite, host-only):** Mandatory
+  - Pre-2020 default missed SameSite; tutorials still emit broken examples.
+- **security.md Item 4 — Login rate limiting per-IP and per-account with non-DoS lockout:** Mandatory
+  - Snowflake 2024 / Twilio Authy 2024 — credential stuffing is the #1 B2B attack vector.
+- **security.md Item 5 — Server-side authorization on every protected request:** Mandatory
+  - Frontend route-guards are not authorization.
+- **security.md Item 6 — Object-level authorization (BOLA / IDOR prevention):** Mandatory
+  - Multi-tenant: `/api/workspaces/123` must check the caller's membership of workspace 123.
+- **security.md Item 7 — Function-level authorization at the route layer:** Mandatory
+  - Admin endpoints must check role, not just authentication.
+- **security.md Item 8 — Multi-tenant isolation server-side (RLS + scoped helper, defense in depth):** Mandatory
+  - Per conflict B1; RLS canonical, scoped helper as second layer.
+- **security.md Item 9 — Schema-based input validation at the trust boundary (Zod, allowlist):** Mandatory
+  - Aligned with backend Item 2.
+- **security.md Item 10 — Parameterized queries / ORM-managed SQL:** Mandatory
+  - MOVEit 2023 lesson; `db.query("SELECT ... " + userInput)` is the LLM default.
+- **security.md Item 11 — OS command-injection prevention (execFile, never exec):** Mandatory
+  - User-uploaded filenames flowing to `cp` / `convert` is the classic vector.
+- **security.md Item 12 — SSRF prevention (deny private IPs, IMDSv2, allowlist destinations):** Mandatory
+  - Capital One 2019 lesson; webhook URL inputs especially.
+- **security.md Item 13 — XSS prevention (context-aware encoding + CSP):** Mandatory
+  - Customer-content rendering surfaces (descriptions, comments).
+- **security.md Item 14 — Mass assignment / over-posting prevention (allowlist updateable fields):** Mandatory
+  - `Object.assign(user, req.body)` is the LLM default; isAdmin gets escalated.
+- **security.md Item 15 — TLS 1.3 minimum, HSTS preload, modern cipher suites:** Mandatory
+  - Hard-coded TLS 1.0/1.1 still appears in tutorials.
+- **security.md Item 16 — JWT pitfalls (alg allowlist, aud/iss enforcement):** Mandatory
+  - `alg: none` and confused-deputy are real CVEs in customer SSO integrations.
+- **security.md Item 17 — CSPRNG for all security tokens:** Mandatory
+  - `Math.random()` for tokens is the universal LLM default.
+- **security.md Item 18 — Password reset tokens (single-use, short-lived, hashed at rest):** Mandatory
+  - Token-in-URL leaks via logs; hash at rest is the discipline.
+- **security.md Item 19 — No secrets in repo (gitleaks pre-commit + GitHub push protection):** Mandatory
+  - 90-day rotation cadence policy lives here.
+- **security.md Item 20 — Secrets loaded from secret manager at runtime:** Mandatory
+  - Aligned with devops Item 24; .env in repo is the cascade-A scaffold pattern.
+- **security.md Item 21 — Security headers (Helmet + Permissions-Policy / COOP / COEP):** Mandatory
+  - Spectre-class side-channel defenses for cross-tenant browser contexts.
+- **security.md Item 22 — CORS allowlist with explicit origins; never `*` with credentials:** Mandatory
+  - Customer integrations request origin allowlist; never wildcard.
+- **security.md Item 23 — File upload validation (magic-byte, size limit, isolated storage):** Mandatory
+  - File uploads to S3 still need server-side magic-byte validation post-upload.
+- **security.md Item 24 — Image processing via library bindings (sharp/libvips); never shell to ImageMagick:** Mandatory
+  - ImageTragick 2016 lesson.
+- **security.md Item 25 — Structured logging with PII/secret redaction at the logger layer:** Mandatory
+  - Aligned with sre Item 9.
+- **security.md Item 26 — Error handling (generic 500 to client, full trace server-side):** Mandatory
+  - Stack traces leak source paths, env vars, library versions.
+- **security.md Item 27 — Append-only audit log for security events:** Mandatory
+  - SOC 2 evidence + incident forensics; rotation policy lives here.
+- **security.md Item 28 — API rate limiting per identity:** Mandatory
+  - Aligned with backend Item 11; per-identity, not just per-IP.
+- **security.md Item 29 — Webhook signature verification (HMAC-SHA-256, timestamp tolerance 300s, constant-time):** Mandatory
+  - Per conflict B9; canonical owner of webhook crypto.
+- **security.md Item 30 — Dependency vulnerability scanning in CI with severity gate:** Mandatory
+  - HIGH+CRITICAL with available fix = BLOCK merge (per conflict B5).
+- **security.md Item 31 — Lockfile discipline and reproducible installs (`npm ci`, frozen lockfiles):** Mandatory
+  - SolarWinds 2020 + npm event-stream 2018 lessons.
+- **security.md Item 32 — Data classification at the schema level (PII / sensitive / public tags):** Mandatory
+  - Required for GDPR + SOC 2 evidence; per-column data tags.
+- **security.md Item 33 — Encryption at rest for sensitive data (AES-256-GCM via cloud KMS):** Mandatory
+  - PCI scope minimization (since payments are bought) + GDPR Article 32.
+- **security.md Item 34 — MFA support (TOTP minimum, recovery codes, step-up for admin):** Mandatory
+  - Snowflake 2024 lesson; admin step-up auth is enterprise table-stakes.
+- **security.md Item 46 — Compromised-password check on register/reset (HIBP k-anonymity):** Mandatory
+  - Twilio Authy 2024 / Snowflake 2024 — pre-compromised passwords are 2-3% of registrations.
+- **security.md Item 48 — HTTP request smuggling, host-header, cache-key hardening:** Mandatory
+  - CDN + origin disagreement on Content-Length / Transfer-Encoding parsing is exploitable.
+- **security.md Item 50 — DMARC + SPF + DKIM email authentication:** Mandatory
+  - Required for transactional email deliverability + spoofing defense.
+- **security.md Item 51 — Subresource Integrity (SRI) for third-party scripts and stylesheets:** Mandatory
+  - Polyfill.io 2024 + British Airways 2018 lessons.
+- **security.md Item 52 — Test-data PII hygiene (no production data in dev/staging/test):** Mandatory
+  - Aligned with qa Item 40 + devops Item 42.
+- **security.md Item 35 — NoSQL injection sanitization:** Conditional-trigger:MongoDB-or-similar-in-stack (fires only if a document store is present)
+  - Default Postgres stack does not trigger; flag-only if Mongo is added.
+- **security.md Item 38 — WebAuthn / passkeys for high-value accounts:** Conditional-trigger:enterprise-tier-or-admin-roles (fires for B2B once you have admin/owner roles)
+  - Triggers for admin accounts on enterprise plans.
+- **security.md Item 40 — GDPR data export and deletion endpoints:** Conditional-trigger:EU-customers-or-GDPR-applicability (fires for almost every B2B SaaS)
+  - Triggers immediately for this profile; EU residency or any customer facing GDPR.
+- **security.md Item 41 — Cookie consent and pre-consent tracking blocking:** Conditional-trigger:EU-traffic (fires for any web frontend serving EU)
+  - Triggers immediately; blocks analytics/marketing cookies pre-consent.
+- **security.md Item 47 — CSRF protection for cookie-authenticated endpoints:** Conditional-trigger:cookie-authenticated-flows (fires when web sessions use cookies, which they do for the dashboard)
+  - SameSite is necessary but not sufficient for state-changing endpoints.
+- **security.md Item 49 — Prompt injection / LLM input-output handling:** Conditional-trigger:LLM-on-user-path (fires only if the product surfaces LLM features)
+  - Skip unless an AI feature is on the roadmap.
+- **security.md Item 42 — Third-party penetration test:** F&D — flips to Mandatory before SOC 2 audit or first enterprise contract requiring it
+  - Annual cadence once triggered.
+- **security.md Item 43 — Public bug-bounty program:** F&D — flips to Mandatory once trust-page maturity warrants public exposure
+- **security.md Item 44 — HSM-backed key custody / FIPS 140-3:** F&D — flips to Mandatory for FedRAMP / regulated-industry contracts
+- **security.md Item 45 — Bring-your-own-key (BYOK) for enterprise tenants:** F&D — flips to Mandatory when enterprise contracts require customer-managed encryption keys
+
+### DevOps (49 items active)
+
+- **devops.md Item 1 — Branch protection on default branch:** Mandatory
+  - Required reviews + required status checks; foundation of every other gate.
+- **devops.md Item 2 — Trunk-based development with short-lived branches + merge queue:** Mandatory
+  - DORA evidence; long-lived branches are merge-conflict swamp.
+- **devops.md Item 3 — Conventional Commits with automated SemVer + changelog:** Mandatory
+  - Customer-facing deprecation notes need a changelog.
+- **devops.md Item 4 — CI on every PR + push to default (lint, typecheck, test, build, scan):** Mandatory
+  - Same gates everywhere; no manual checks bypassable.
+- **devops.md Item 5 — CI cache (deps, build artefacts, Docker layers):** Mandatory
+  - Required for the qa Item 4 ≤10 min PR feedback budget.
+- **devops.md Item 6 — Reproducible builds (pinned versions, committed lockfiles):** Mandatory
+  - SLSA evidence baseline.
+- **devops.md Item 7 — OIDC / Workload Identity for CI cloud authentication:** Mandatory
+  - CircleCI 2023 lesson; long-lived AWS access keys in CI = breach vector.
+- **devops.md Item 8 — Multi-stage Dockerfile with minimal runtime base + non-root user:** Mandatory
+  - Distroless or slim; non-root + read-only root FS.
+- **devops.md Item 9 — Build-once, deploy-many (single image artefact promoted across envs):** Mandatory
+  - 12-factor §V; no per-env builds.
+- **devops.md Item 10 — Image vulnerability scan in CI with severity-gated blocking:** Mandatory
+  - Per conflict B5; HIGH+CRITICAL with available fix = BLOCK.
+- **devops.md Item 11 — Image signing with Sigstore/cosign:** Mandatory
+  - SolarWinds 2020 lesson; admission controller verifies signature.
+- **devops.md Item 12 — Read-only root filesystem and dropped Linux capabilities at runtime:** Mandatory
+  - Security baseline.
+- **devops.md Item 13 — Resource requests and limits set on every workload:** Mandatory
+  - CFS-throttling and OOM-kill are silent killers; explicit limits prevent drift.
+- **devops.md Item 14 — Distinct liveness, readiness, and startup probes — correctly tuned:** Mandatory
+  - Per conflict B3; manifest tuning side.
+- **devops.md Item 15 — Graceful shutdown (terminationGracePeriodSeconds, preStop drain):** Mandatory
+  - 30s floor (cross-ref backend 17); preStop sleep 5s for LB deregistration.
+- **devops.md Item 16 — PodDisruptionBudget on every replicated workload:** Mandatory
+  - Node drains during cluster maintenance must not take all replicas at once.
+- **devops.md Item 17 — Zero-downtime rolling deploy with health-gate (maxUnavailable=0|1, maxSurge≥1):** Mandatory
+  - Knight Capital lesson is partially mitigated here.
+- **devops.md Item 18 — Tested rollback under 60 seconds (artefact swap, not commit revert):** Mandatory
+  - Quarterly rollback drill (cross-ref qa Item 39, sre Item 38).
+- **devops.md Item 19 — Database migrations decoupled from app deploy (expand/contract):** Mandatory
+  - Migration as a separate job before deploy; rollback safety.
+- **devops.md Item 20 — Dev/Staging/Prod environment parity from same image:** Mandatory
+  - 12-factor §X; differences are config-only.
+- **devops.md Item 21 — All infrastructure in Terraform/OpenTofu/Pulumi:** Mandatory
+  - AWS S3 2017 lesson; no click-ops.
+- **devops.md Item 22 — Remote Terraform state with locking and encryption:** Mandatory
+  - State corruption from concurrent applies = day-long recovery.
+- **devops.md Item 23 — Terraform plan as required PR check:** Mandatory
+  - Apply only via merge from default branch.
+- **devops.md Item 24 — Cloud secret manager at runtime; never bake secrets into images, env files in repo, CI logs:** Mandatory
+  - 90-day rotation cadence (per conflict B6).
+- **devops.md Item 25 — Automated, encrypted, off-region database backups with documented RPO/RTO:** Mandatory
+  - GitLab 2017 lesson.
+- **devops.md Item 26 — Quarterly backup-restore drills:** Mandatory
+  - Same lesson; backup that has never been restored has unknown RPO.
+- **devops.md Item 27 — Private subnets for compute, public subnets only for ingress, explicit egress controls:** Mandatory
+  - SSRF defense at the network layer (cross-ref security 12).
+- **devops.md Item 28 — TLS termination at edge with automated certificate renewal:** Mandatory
+  - ACM / Let's Encrypt; expired cert = full outage.
+- **devops.md Item 29 — Domain registry-lock, low TTL on changing records, MFA on registrar:** Mandatory
+  - Marketo 2017 / HBO Max 2020 lessons.
+- **devops.md Item 30 — WAF + provider-managed DDoS protection in front of all public endpoints:** Mandatory
+  - Cloudflare / AWS Shield / Google Cloud Armor.
+- **devops.md Item 31 — Dependency vulnerability scanning + automated update PRs (Renovate / Dependabot):** Mandatory
+  - Per conflict B5.
+- **devops.md Item 32 — SBOM generated and attached on every release:** Mandatory
+  - SLSA evidence; SOC 2 supply-chain control.
+- **devops.md Item 33 — 12-factor configuration (env vars only, validated at startup):** Mandatory
+  - Aligned with architect Item 6.
+- **devops.md Item 34 — Cost alerts, budget guardrails, and resource-tagging policy:** Mandatory
+  - Surprise $50k bills are real; cost-anomaly alarm.
+- **devops.md Item 35 — Separate cloud accounts per environment (prod / staging / dev) under an Organization:** Mandatory
+  - Blast radius isolation; prod blast cannot affect staging/dev.
+- **devops.md Item 36 — VPC Flow Logs, CloudTrail, structured-log aggregation infrastructure:** Mandatory
+  - SOC 2 + incident forensics.
+- **devops.md Item 37 — No `:latest` tag in production deployments; pin by digest:** Mandatory
+  - Reproducible deploys; rollback by digest.
+- **devops.md Item 49 — Feature-flag rollout mechanics (%-bucketing, tenant overrides, instant kill, expiry CI gate, quarterly drill):** Mandatory
+  - Aligned with architect Item 39.
+- **devops.md Item 50 — DSN / connection-string hygiene (build-time vs run-time secrets never conflated):** Mandatory
+  - Toyota 2023 lesson; never `ENV DATABASE_URL=...` in Dockerfile.
+- **devops.md Item 51 — Pinned third-party GitHub Actions (SHA-pinning, allowlisted publishers):** Mandatory
+  - tj-actions 2025 lesson.
+- **devops.md Item 52 — Domain registrar lock + auto-renewal + TLS auto-renewal monitoring:** Mandatory
+  - Reinforces 28+29; combined renewal+lock posture.
+- **devops.md Item 53 — Out-of-band status page on a different provider, region, and DNS:** Mandatory
+  - AWS us-east-1 outages — status page on the same infra is the case study.
+- **devops.md Item 38 — Pod anti-affinity / topology-spread for replicated workloads:** Conditional-trigger:multi-AZ-or-99.9%+-availability (fires for mid-scale B2B SaaS)
+  - Triggers immediately for this profile.
+- **devops.md Item 39 — Canary releases with automated rollback signal:** Conditional-trigger:DAU-≥-10k-or-customer-SLA (fires for mid-scale B2B SaaS)
+  - Triggers when blast radius of a bad deploy exceeds rollback recovery time.
+- **devops.md Item 40 — Multi-region active-passive (or active-active) failover infrastructure:** Conditional-trigger:99.95%+-customer-SLA (per conflict B8 — RPO ≤ 5min, RTO ≤ 30min)
+  - Triggers when enterprise SLA contract is signed.
+- **devops.md Item 41 — Drift detection (scheduled `terraform plan` against prod state):** Conditional-trigger:multi-engineer-team (fires once ≥2 engineers have prod access)
+  - Triggers immediately for any team larger than solo founder.
+- **devops.md Item 42 — Anonymized prod-shape staging data refresh:** Conditional-trigger:integration-bugs-need-prod-shape-data (typically fires for B2B with diverse customer schemas)
+  - Triggers when staging data divergence causes "works in staging, breaks in prod" cycles.
+- **devops.md Item 43 — Off-cloud backup copy:** Conditional-trigger:single-cloud-blast-radius-concern (fires for SOC 2 / enterprise contracts)
+  - Code Spaces 2014 lesson; one-cloud blast radius is unsurvivable.
+- **devops.md Item 44 — Ephemeral preview environments per PR:** Conditional-trigger:design-review-friction (fires for ≥3-engineer teams)
+  - Reduces merge-vs-design tension; PMs/designers can review before merge.
+- **devops.md Item 45 — License scanning for proprietary distribution:** Conditional-trigger:on-prem-or-self-hosted-distribution (typically not triggered for SaaS-only)
+  - Skip if pure SaaS; trigger if you offer self-hosted / on-prem distribution.
+- **devops.md Item 46 — Service mesh:** F&D — flips to Mandatory at ~30+ services with cross-cutting traffic policies (cross-ref architect 36)
+- **devops.md Item 47 — GitOps (ArgoCD or Flux):** F&D — flips to Mandatory once cluster config drift becomes operationally painful
+- **devops.md Item 48 — Progressive delivery platform (Argo Rollouts, Flagger):** F&D — flips to Mandatory when canary signal needs platform-level integration
+
+### SRE (44 items active)
+
+- **sre.md Item 1 — Define SLIs as ratios over valid events per critical user journey:** Mandatory
+  - Login success, dashboard load, save success — not pod-uptime.
+- **sre.md Item 2 — SLO targets grounded in user expectation:** Mandatory
+  - 99.99% costs 10x more than 99.9% with often no user benefit.
+- **sre.md Item 3 — Error-budget policy with codified freeze rules:** Mandatory
+  - When budget is exhausted, ship-freeze is automatic, not negotiated per incident.
+- **sre.md Item 4 — Multi-window multi-burn-rate alerts on every SLO:** Mandatory
+  - 14.4× × 1h short-window AND 6× × 6h long-window — Google SRE Workbook formula.
+- **sre.md Item 5 — SLO catalog with named owners and quarterly review cadence:** Mandatory
+  - SLOs without owners drift and decay.
+- **sre.md Item 6 — Structured single-line JSON logs (no `console.log` strings):** Mandatory
+  - LLM default is `console.log`; pino/winston with JSON layout is the standard.
+- **sre.md Item 7 — Log-level policy with disciplined semantics:** Mandatory
+  - WARN-as-noise / ERROR-as-noise destroys alerting fidelity.
+- **sre.md Item 8 — Trace-ID and span-ID injected into every log line:** Mandatory
+  - Aligned with backend Item 16; cross-system correlation.
+- **sre.md Item 9 — Tenant-ID + user-ID in business logs with codified PII redaction:** Mandatory
+  - Customer-issue diagnosis ("show me everything user X did at time Y") needs both fields.
+- **sre.md Item 10 — RED metrics for every service:** Mandatory
+  - Rate, Errors, Duration — Tom Wilkie framing on top of SRE Book four golden signals.
+- **sre.md Item 11 — USE metrics for every resource:** Mandatory
+  - Utilization, Saturation, Errors — Brendan Gregg framing.
+- **sre.md Item 12 — Histograms for latency, never averages:** Mandatory
+  - p50/p95/p99 are the conversation; average latency is misleading.
+- **sre.md Item 13 — Cardinality budget per metric (no `user_id` as a label):** Mandatory
+  - tenant_id often blows the budget too — bucket carefully.
+- **sre.md Item 14 — Business metrics + anomaly detection:** Mandatory
+  - Sign-up rate / activation rate / payment rate — anomaly alerting catches outages technical SLOs miss.
+- **sre.md Item 15 — OpenTelemetry instrumentation:** Mandatory
+  - Auto-instrumentation + explicit manual spans for business operations.
+- **sre.md Item 16 — W3C Trace Context propagation across HTTP and queue boundaries:** Mandatory
+  - Cross-process correlation; SQS message-attribute count is the gotcha.
+- **sre.md Item 17 — Symptom-based alerts (user impact), not cause-based (CPU/memory):** Mandatory
+  - "CPU > 80%" is a tutorial-default alert that always fires and never matches user pain.
+- **sre.md Item 18 — Every alert has a runbook URL annotation:** Mandatory
+  - Pager at 3 AM with no runbook = MTTR hours.
+- **sre.md Item 19 — Severity tiers with response-time SLAs:** Mandatory
+  - P1 = 15min, P2 = 1h, P3 = next business day; codified.
+- **sre.md Item 20 — Quarterly alert review to kill noisy alerts:** Mandatory
+  - Alert fatigue is the #1 cause of missed real incidents.
+- **sre.md Item 21 — No-action no-alert; informational signals on dashboards:** Mandatory
+  - Every alert is actionable; informational signal is dashboard-only.
+- **sre.md Item 22 — Incident command structure (IC / Comms / Ops):** Mandatory
+  - Roblox 2021 lesson; without ICS, multi-team incident is chaos.
+- **sre.md Item 23 — Status page automation tied to alert state:** Mandatory
+  - Manual status-page updates are missed during incidents.
+- **sre.md Item 24 — Blameless postmortem with action-item tracker:** Mandatory
+  - Without action-item tracking, the same incident recurs in 6 months.
+- **sre.md Item 25 — TTD / TTM / TTR metrics per incident:** Mandatory
+  - Trends matter more than per-incident numbers.
+- **sre.md Item 26 — Liveness vs readiness probe separation:** Mandatory
+  - Per conflict B3; semantics owner.
+- **sre.md Item 27 — Health-check handler timeout strictly less than orchestrator probe timeout:** Mandatory
+  - Liveness < 2s, orchestrator timeout ≥ 3s; mistuning = mass restart.
+- **sre.md Item 28 — One dashboard per critical user journey, not per service:** Mandatory
+  - Service dashboards are for engineers; user-journey dashboards are for incidents.
+- **sre.md Item 29 — SLO dashboard with error-budget burn front-and-center:** Mandatory
+  - Required for the Item 3 freeze policy to be visible.
+- **sre.md Item 30 — Load test against realistic traffic profile before launch:** Mandatory
+  - Per resolution C5; before-launch capacity model with realistic-traffic emphasis.
+- **sre.md Item 31 — Runbook validated by someone other than the author:** Mandatory
+  - Author-tested runbooks have implicit knowledge gaps.
+- **sre.md Item 32 — External multi-region synthetic probes for top user journeys:** Mandatory
+  - Catches DNS/CDN/edge issues that internal monitoring misses.
+- **sre.md Item 33 — Centralized error aggregator with release + trace context:** Mandatory
+  - Sentry / Bugsnag / Rollbar — release tagging tells you which deploy caused the spike.
+- **sre.md Item 34 — Log retention with PII expiration policy:** Mandatory
+  - GDPR Art. 5 storage limitation; PII redaction at log shipper.
+- **sre.md Item 47 — Region-staggered config and control-plane rollout:** Mandatory
+  - Datadog 2023 lesson; control-plane updates must roll region-by-region.
+- **sre.md Item 35 — Deterministic log sampling for high-volume paths:** Conditional-trigger:log-volume-cost-pressure (typically fires at mid-scale)
+  - Triggers when log ingestion cost dominates observability spend.
+- **sre.md Item 36 — Tail-based trace sampling with error-priority retention:** Conditional-trigger:trace-volume-cost-pressure (typically fires at mid-scale)
+  - Same trigger as Item 35.
+- **sre.md Item 38 — Quarterly DR drill against actual backup restore:** Conditional-trigger:enterprise-SLA-or-SOC2 (fires immediately for B2B SaaS with compliance program)
+  - GitLab 2017 lesson.
+- **sre.md Item 39 — Cost anomaly alerts on cloud spend:** Conditional-trigger:cloud-spend-≥-$1k/mo (fires for any production B2B SaaS)
+  - AWS Cost Anomaly + budget guardrail.
+- **sre.md Item 40 — Real-User Monitoring (RUM) for web frontends:** Conditional-trigger:web-frontend-with-perf-SLA (fires for B2B SaaS with rich web UI)
+  - p75 LCP / INP / CLS — Core Web Vitals.
+- **sre.md Item 41 — Source maps uploaded for symbolicated client errors:** Conditional-trigger:Sentry-or-equivalent-frontend-error-tracking (fires once Item 33 covers frontend)
+  - Source-map upload via release pipeline.
+- **sre.md Item 42 — Quarterly capacity planning beyond reactive autoscaling:** Conditional-trigger:autoscaling-saturated-or-cost-bound (fires at mid-scale)
+  - Reactive autoscaling alone misses planned traffic events.
+- **sre.md Item 46 — Observability stack independence from observed system:** Conditional-trigger:Roblox-class-cascade-risk (fires when observability stack uses same dependencies as the app)
+  - Roblox 2021 lesson.
+- **sre.md Item 37 — Continuous synthetic load in production:** Conditional-trigger:low-natural-traffic-on-critical-paths (typically not for high-DAU B2B SaaS but fires for admin/billing flows)
+  - Triggers for low-traffic critical paths (admin actions, billing flows) where natural traffic doesn't exercise the path.
+- **sre.md Item 43 — Chaos engineering program:** F&D — flips to Mandatory once team has stable on-call and stable SLO regime
+  - Cross-ref qa Item 38.
+- **sre.md Item 44 — Pager rotation infrastructure beyond solo founder:** F&D — flips to Mandatory at ≥2 on-call eligible engineers (typically immediately for B2B SaaS)
+- **sre.md Item 45 — Documented on-call compensation policy:** F&D — flips to Mandatory at the same trigger as 44
+
+### QA (37 items active)
+
+- **qa.md Item 1 — Test pyramid baseline (~70/20/10 with per-layer budgets):** Mandatory
+  - Feedback latency rule; budgets gated in CI.
+- **qa.md Item 2 — Tests live in same PR as code:** Mandatory
+  - Override-token audit catches "we'll add tests later" pattern.
+- **qa.md Item 3 — Author owns the test failure (no central QA team queue):** Mandatory
+  - CODEOWNERS routing.
+- **qa.md Item 4 — PR feedback budget (unit + integration ≤10 minutes):** Mandatory
+  - Required for trunk-based development feedback loop.
+- **qa.md Item 5 — Flake budget (tracked, retry-once, quarantine-with-SLA):** Mandatory
+  - 1%/30d budget; auto-quarantine + 5-day root-cause SLA.
+- **qa.md Item 6 — Branch coverage gate (≥70% branch, fail-on-decline):** Mandatory
+  - Coverage as regression alarm, not goal.
+- **qa.md Item 7 — AAA structure with one behavioral concept per test:** Mandatory
+  - Reviewer-enforced.
+- **qa.md Item 8 — Test through public API; never test private methods:** Mandatory
+  - Refactoring without breaking tests.
+- **qa.md Item 9 — Test data builders / factories (never inline literal fixtures):** Mandatory
+  - Stack-aligned builder pattern.
+- **qa.md Item 10 — Mock cascade is a design smell — refactor the system:** Mandatory
+  - ≤3 mocks rule.
+- **qa.md Item 11 — Integration tests against real Postgres via Testcontainers:** Mandatory
+  - Mocking the DB hides too many bugs.
+- **qa.md Item 12 — Integration tests hit real HTTP server via supertest:** Mandatory
+  - Middleware traversal with `buildApp(deps)`.
+- **qa.md Item 13 — Per-test database isolation (transaction-rollback or table-truncate):** Mandatory
+  - Shuffle order to surface coupling.
+- **qa.md Item 14 — Validate request/response payloads against same schema production uses:** Mandatory
+  - Per-test schema parse.
+- **qa.md Item 15 — Test transaction semantics (isolation level, deadlock retry, idempotency replay):** Mandatory
+  - SERIALIZABLE retry test catches B2B billing-invariant bugs.
+- **qa.md Item 16 — E2E with Playwright web-first assertions; never sleep, never poll-by-hand:** Mandatory
+  - Audit grep + tuned timeouts.
+- **qa.md Item 17 — Page Object Model for E2E maintainability:** Mandatory
+  - Page + Component Object discipline.
+- **qa.md Item 18 — Critical-journey E2E allowlist (not "one E2E per feature"):** Mandatory
+  - 5–15 journeys total; ownership per journey.
+- **qa.md Item 19 — E2E runs against staging-like environment, not localhost:** Mandatory
+  - Preview env workflow + 12-Factor parity.
+- **qa.md Item 20 — Deterministic seed data per test suite:** Mandatory
+  - `ON CONFLICT DO NOTHING` + fixed UUIDs / timestamps.
+- **qa.md Item 21 — Inject the clock; never read `Date.now()` directly:** Mandatory
+  - Aligned with architect Item 7; ManualClock + lint enforcement.
+- **qa.md Item 22 — Seedable RNG; never call `Math.random()`:** Mandatory
+  - mulberry32 + lint enforcement; aligned with architect Item 7.
+- **qa.md Item 23 — Documentation and example code blocks must run as tests in CI:** Mandatory
+  - Markdown / JSDoc `@example` doctest runner.
+- **qa.md Item 24 — SAST runs in PR pipeline:** Mandatory
+  - Semgrep `p/security-audit` + custom rules.
+- **qa.md Item 25 — Dependency vulnerability scanning blocks merge:** Mandatory
+  - Per conflict B5; HIGH+CRITICAL = block.
+- **qa.md Item 26 — Secret scanning runs pre-commit and in CI:** Mandatory
+  - gitleaks; project-specific patterns.
+- **qa.md Item 27 — Accessibility assertions in component + E2E tests via axe-core:** Mandatory
+  - 30-50% WCAG coverage; complement with Item 36 when contracted.
+- **qa.md Item 28 — OpenAPI/JSON-Schema as source of truth (bidirectional conformance tests):** Mandatory
+  - Aligned with architect Item 27 + backend Item 9.
+- **qa.md Item 40 — Test-data PII hygiene enforcement:** Mandatory
+  - Aligned with security Item 52.
+- **qa.md Item 29 — Anonymization pipeline before any production data enters non-prod:** Conditional-trigger:prod-shape-data-needed-in-staging (fires for B2B with diverse customer schemas)
+  - Aligned with devops Item 42; HMAC-anonymizer + verify-no-PII.
+- **qa.md Item 30 — Backward-compatibility test for every public-API schema change:** Conditional-trigger:public-API-with-customer-integrations (fires immediately for B2B SaaS)
+  - oasdiff gate + version-bump check.
+- **qa.md Item 31 — Visual regression testing for brand-critical UI surfaces:** Conditional-trigger:brand-critical-UI (fires for design-led B2B SaaS)
+  - Tuned thresholds; brand-critical surfaces only.
+- **qa.md Item 32 — Load testing pre-launch + smoke load on every release:** Conditional-trigger:performance-SLA (fires immediately for B2B SaaS with mid-scale)
+  - k6 scenario + thresholds + perf-budgets.json.
+- **qa.md Item 33 — DAST baseline scan against staging (OWASP ZAP) on every release candidate:** Conditional-trigger:public-API + compliance-program (fires for SOC 2 B2B SaaS)
+  - `.zap/rules.tsv`.
+- **qa.md Item 34 — Consumer-driven contract tests:** Conditional-trigger:≥2-independently-deployed-services (fires when team splits monolith or has separate frontend)
+  - Pact + provider/consumer pair pattern.
+- **qa.md Item 35 — Synthetic monitors as a continuous test layer in production:** Conditional-trigger:critical-paths-with-low-traffic (fires for admin/billing flows)
+  - Cross-ref sre Item 32+37.
+- **qa.md Item 36 — Keyboard navigation and screen-reader audit when WCAG conformance contracted:** Conditional-trigger:WCAG-contracted (fires for enterprise contracts requiring accessibility)
+  - NVDA/VoiceOver/TalkBack pass + VPAT 2.4 ACR.
+- **qa.md Item 37 — Mutation testing (Stryker) on critical-path modules:** F&D — flips to Mandatory once branch coverage saturates and quality bar needs raising
+- **qa.md Item 38 — Chaos engineering (cross-reference):** F&D — cross-ref to sre Item 43
+- **qa.md Item 39 — Quarterly rollback drill (cross-reference):** F&D — cross-ref to devops Item 18 + sre Item 38; flips to Mandatory immediately when SOC 2 or enterprise SLA contract is signed
+
+## Conditional items NOT triggered for this profile
+
+- **security.md Item 35 — NoSQL injection sanitization:** Default Postgres stack; trigger only if MongoDB / similar document store is added.
+- **security.md Item 49 — Prompt injection / LLM input-output handling:** Triggers only if the product surfaces LLM features (see ai-wrapper.md profile).
+- **devops.md Item 45 — License scanning for proprietary distribution:** Pure SaaS distribution; trigger only if you ship self-hosted / on-prem builds.
+- **architect.md Item 33 — CQRS:** Trigger when read and write models diverge to the point of contention; most B2B SaaS doesn't reach this.
+- **architect.md Item 34 — GraphQL gateway (BFF):** Trigger when 3+ frontend clients have divergent data shapes; most B2B SaaS has 1-2 frontends.
+- **architect.md Item 35 — Event sourcing:** Trigger only for hard audit/compliance entities; SOC 2 audit log (security Item 27) usually suffices.
+- **database.md Item C2 — Sharding:** Trigger when single shard exhausts CPU/IOPS/storage; mid-scale B2B SaaS typically doesn't reach this.
+- **database.md Item C3 — Multi-Region Replicas with Read-After-Write Routing:** Trigger only when Item 32 (architect) active-active fires.
+- **database.md Item C4 — Logical Replication for Major-Version Upgrades:** Trigger on major version migration or cross-cluster sync need.
+
+## Profile-specific emphasis
+
+**Multi-tenancy is the keystone.** The architect Item 3 → database Item 9+10 → security Item 8 chain is non-negotiable Day 1 and impossible to retrofit cleanly. RLS as canonical enforcement (per conflict B1) plus the application-scoped helper as defense in depth. Tenant-scoped cache keys (backend Item 39) prevent the silent cross-tenant leak that no test catches until a customer reports it. Region-aware data model (architect Item 19) carries `region_id` Day 1 even on a single region — the GDPR-residency conversation comes 18 months later and you cannot add this column cleanly.
+
+**Compliance triggers cascade.** Once GDPR applies (almost always), Items 26 (database hard-delete), 32 (data classification), 40 (export/delete endpoints), 41 (cookie consent), 50 (DMARC), 52+40 (test-data PII hygiene) all fire. Once SOC 2 enters the contract pipeline, Item 42 (pen test), Item 27 (audit log), Item C7 (database break-glass), DR drill (sre Item 38), DAST (qa Item 33) all flip from optional to evidence-required. The cost of retrofitting compliance is 5-10x the cost of building it in.
+
+**Rolling-deploy + rollback discipline matters more than feature velocity.** devops Items 17+18+19 (rolling deploy + 60s rollback + decoupled migration) plus architect Item 39 + devops Item 49 (kill-switch + feature flags) plus qa Item 39 + sre Item 38 (rollback drill + DR drill) form the safety net that lets a small team ship daily without taking the product down weekly. The Knight Capital, GitHub 2018, and Datadog 2023 lessons all reduce to this cluster.
+
+**Highest-leverage items for this profile:** architect Item 3 (tenant-isolation decision) → database Item 10 (RLS) → backend Item 12 (webhook receivers) → security Item 4 (login rate limiting) → devops Item 24 (secret manager runtime delivery).
+
+## Skip / not-applicable items
+
+Genuinely not applicable for the standard mid-scale B2B SaaS:
+
+- **architect.md Item 35 (Event sourcing)** — full event-sourcing is V2 complexity; SOC 2 audit log via security Item 27 covers the compliance need.
+- **security.md Item 44 (HSM-backed key custody / FIPS 140-3)** — only fires for FedRAMP / regulated-industry contracts.
+- **security.md Item 45 (BYOK / customer-managed keys)** — only fires for enterprise contracts requiring customer-managed encryption keys.
+
+Almost everything else applies. B2B SaaS is the densest profile in V1.
+
+<!-- PROFILE COMPLETE -->
