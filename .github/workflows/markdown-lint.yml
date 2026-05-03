@@ -1,0 +1,51 @@
+name: Markdown lint
+
+# Soft markdown hygiene. We deliberately keep MD013 (line length) at warn-only
+# because role-file prose intentionally uses long sentences and code blocks.
+# Real failures (broken headings, malformed tables, missing blank lines around
+# fenced code, link syntax) still block.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  markdownlint:
+    name: markdownlint-cli2
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install markdownlint-cli2
+        run: npm install --global markdownlint-cli2@0.13.0
+      - name: Write inline config
+        run: |
+          cat > .markdownlint-cli2.jsonc <<'EOF'
+          {
+            "config": {
+              "default": true,
+              "MD013": false,
+              "MD033": false,
+              "MD041": false,
+              "MD024": { "siblings_only": true },
+              "MD025": { "front_matter_title": "" },
+              "MD036": false,
+              "MD040": false
+            },
+            "globs": [
+              "**/*.md",
+              "!.planning/**",
+              "!plugins/vibecodingisold/core/**",
+              "!**/node_modules/**"
+            ]
+          }
+          EOF
+      - name: Run markdownlint
+        run: markdownlint-cli2

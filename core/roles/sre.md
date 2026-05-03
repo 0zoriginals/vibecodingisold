@@ -1980,6 +1980,8 @@ Two distinct HTTP endpoints:
 - **`/readyz`** — "should I receive traffic right now". Checks: DB ping (timeout 1s), critical cache reachable, app finished warm-up. Failure → orchestrator removes pod from load balancer, but does not restart.
 Combining them (a single `/health` that checks DB) creates a restart storm: when the DB blips, every pod fails health-check and gets killed, taking the cluster down faster than the DB blip would have. Probe handler timeout < orchestrator probe timeout (Item 27). Configured per `kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/`.
 
+**Canonical handler-timeout contract (binding, `core/_conflict-resolutions.md`):** both liveness and readiness HANDLERS MUST respond in **<2s**. The orchestrator-side timeouts below (`timeoutSeconds: 3` for liveness, `2` for readiness) are wider; the handler itself must clear 2s every time.
+
 **2. Why mandatory (failure mode):**
 AWS Builders Library "Implementing health checks" documents the cascade: a single DB connectivity blip taken as "process is unhealthy" turns into orchestrator-driven mass restart, restarts pile on the recovering DB, and the 30-second DB blip becomes a 30-minute outage. The liveness/readiness separation is the single most-cited preventive measure for this class of failure. Kubernetes documentation explicitly warns against deep health checks in liveness probes — but every default tutorial example uses a single `/health` endpoint.
 

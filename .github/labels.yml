@@ -1,0 +1,67 @@
+# Repository label catalog for vibecodingisold.
+#
+# To apply this catalog to the GitHub repo (Yusuf-manual, run once after gh repo create):
+#
+#   gh label create --file .github/labels.yml
+#
+# Or use a workflow like https://github.com/EndBug/label-sync to auto-sync.
+
+- name: bug
+  color: d73a4a
+  description: Wrong source, broken cross-reference, misaligned contract, factual error
+
+- name: new-item
+  color: 0e8a16
+  description: Proposal for a new Mandatory / Conditional / Flag-and-Defer item
+
+- name: new-profile
+  color: 1d76db
+  description: Proposal for a new project-type profile (V2 candidate)
+
+- name: documentation
+  color: 0075ca
+  description: README, CONTRIBUTING, examples, methodology, docs site
+
+- name: enhancement
+  color: a2eeef
+  description: Improvement to an existing item, integration, or plugin command
+
+- name: good-first-issue
+  color: 7057ff
+  description: Suitable starting point for new contributors
+
+- name: help-wanted
+  color: 008672
+  description: Maintainer wants community input or PR
+
+- name: wontfix
+  color: ffffff
+  description: Decision to not act, with rationale in the issue
+
+- name: duplicate
+  color: cfd3d7
+  description: Already covered elsewhere — link the canonical issue
+
+- name: canonical-knowledge
+  color: 5319e7
+  description: Touches files under core/
+
+- name: plugin
+  color: c2e0c6
+  description: Touches files under plugins/ or .claude-plugin/
+
+- name: integrations
+  color: bfd4f2
+  description: Touches files under integrations/
+
+- name: ci
+  color: 666666
+  description: Touches files under .github/
+
+- name: dependencies
+  color: 0366d6
+  description: Dependabot or manual dependency bump
+
+- name: security
+  color: b60205
+  description: Security-relevant — see SECURITY.md before triaging publicly

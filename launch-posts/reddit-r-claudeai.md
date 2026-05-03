@@ -68,8 +68,8 @@ worker terminals (one per role), then synthesis and adversarial-review
 subagents inside the Brain session. Doc in the repo if anyone wants the
 pattern for their own multi-phase content build.
 
-Repo: https://github.com/YOUR-GH-HANDLE/vibecodingisold
-B2B-SaaS worked example: https://github.com/YOUR-GH-HANDLE/vibecodingisold/blob/main/examples/b2b-saas-example.md
+Repo: https://github.com/0zoriginals/vibecodingisold
+B2B-SaaS worked example: https://github.com/0zoriginals/vibecodingisold/blob/main/examples/b2b-saas-example.md
 
 MIT-licensed. Looking for skill-format feedback specifically — what
 commands would you want that aren't there yet?

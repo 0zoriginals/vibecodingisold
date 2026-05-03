@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 500" role="img" aria-labelledby="pipelineTitle pipelineDesc">
+  <title id="pipelineTitle">The 4-Stage AI-Coding Pipeline</title>
+  <desc id="pipelineDesc">Visualizes the four sequential stages: Stage 1 Context Engineering produces a PRD; Stage 2 vibecodingisold injects 314 senior-engineering items into the plan requirements; Stage 3 Planning produces a tech plan; Stage 4 Execution produces code. Stage 2 is the layer that vibecodingisold provides.</desc>
+
+  <style>
+    /* Mid-tone palette readable on light AND dark GitHub backgrounds */
+    .stage-box        { fill: #f1f5f9; stroke: #475569; stroke-width: 2; }
+    .stage-box-hero   { fill: #fff7ed; stroke: #f97316; stroke-width: 4; }
+    .stage-num        { fill: #2563eb; font: 700 22px 'Segoe UI', system-ui, sans-serif; }
+    .stage-num-hero   { fill: #f97316; font: 700 26px 'Segoe UI', system-ui, sans-serif; }
+    .stage-title      { fill: #1e293b; font: 700 18px 'Segoe UI', system-ui, sans-serif; }
+    .stage-title-hero { fill: #c2410c; font: 700 19px 'Segoe UI', system-ui, sans-serif; }
+    .stage-line       { fill: #475569; font: 14px 'Segoe UI', system-ui, sans-serif; }
+    .stage-output     { fill: #64748b; font: italic 13px 'Segoe UI', system-ui, sans-serif; }
+    .stats-box        { fill: #fff7ed; stroke: #f97316; stroke-width: 1.5; }
+    .stats-text       { fill: #c2410c; font: 600 13px 'Segoe UI', system-ui, sans-serif; }
+    .arrow            { stroke: #475569; stroke-width: 3; fill: none; }
+    .arrow-hero       { stroke: #f97316; stroke-width: 3.5; fill: none; }
+    .header-text      { fill: #1e293b; font: 700 22px 'Segoe UI', system-ui, sans-serif; }
+    .header-sub       { fill: #475569; font: 14px 'Segoe UI', system-ui, sans-serif; }
+    .badge-text       { fill: #ffffff; font: 700 11px 'Segoe UI', system-ui, sans-serif; }
+    .badge-bg-hero    { fill: #f97316; }
+
+    @media (prefers-color-scheme: dark) {
+      .stage-box        { fill: #1e293b; stroke: #94a3b8; }
+      .stage-box-hero   { fill: #431407; stroke: #fb923c; }
+      .stage-num        { fill: #60a5fa; }
+      .stage-num-hero   { fill: #fb923c; }
+      .stage-title      { fill: #e2e8f0; }
+      .stage-title-hero { fill: #fdba74; }
+      .stage-line       { fill: #cbd5e1; }
+      .stage-output     { fill: #94a3b8; }
+      .stats-box        { fill: #431407; stroke: #fb923c; }
+      .stats-text       { fill: #fdba74; }
+      .arrow            { stroke: #cbd5e1; }
+      .arrow-hero       { stroke: #fb923c; }
+      .header-text      { fill: #f1f5f9; }
+      .header-sub       { fill: #cbd5e1; }
+    }
+  </style>
+
+  <defs>
+    <marker id="arrowhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#475569"/>
+    </marker>
+    <marker id="arrowhead-hero" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#f97316"/>
+    </marker>
+  </defs>
+
+  <!-- Header -->
+  <text x="600" y="38" text-anchor="middle" class="header-text">The 4-Stage AI-Coding Pipeline</text>
+  <text x="600" y="60" text-anchor="middle" class="header-sub">vibecodingisold sits at Stage 2 — the missing knowledge layer between context and planning</text>
+
+  <!-- Stage 1: Context Engineering -->
+  <g aria-label="Stage 1 Context Engineering">
+    <rect class="stage-box" x="40" y="110" width="240" height="220" rx="10" ry="10"/>
+    <text class="stage-num"   x="60" y="142">01</text>
+    <text class="stage-title" x="60" y="170">CONTEXT</text>
+    <text class="stage-title" x="60" y="190">ENGINEERING</text>
+    <text class="stage-line"  x="60" y="220">WHAT to build?</text>
+    <text class="stage-line"  x="60" y="240">For whom?</text>
+    <text class="stage-line"  x="60" y="260">Which stack?</text>
+    <text class="stage-line"  x="60" y="280">Which scale?</text>
+    <text class="stage-output" x="60" y="312">Output: PRD / Vision</text>
+  </g>
+
+  <!-- Arrow 1 to 2 (hero) -->
+  <line class="arrow-hero" x1="290" y1="220" x2="338" y2="220" marker-end="url(#arrowhead-hero)"/>
+
+  <!-- Stage 2: vibecodingisold (HERO) -->
+  <g aria-label="Stage 2 vibecodingisold knowledge injection layer (this project)">
+    <rect class="stage-box-hero" x="346" y="90" width="280" height="260" rx="12" ry="12"/>
+    <!-- Hero badge -->
+    <rect class="badge-bg-hero" x="346" y="76" width="120" height="22" rx="4" ry="4"/>
+    <text class="badge-text" x="406" y="91" text-anchor="middle">THIS PROJECT</text>
+
+    <text class="stage-num-hero"   x="368" y="132">02</text>
+    <text class="stage-title-hero" x="368" y="162">vibecoding-</text>
+    <text class="stage-title-hero" x="368" y="184">isold</text>
+    <text class="stage-line"       x="368" y="216">WHAT MUST be in the plan?</text>
+    <text class="stage-line"       x="368" y="236">(Senior team requirements)</text>
+    <text class="stage-output"     x="368" y="258">Output: PLAN-REQUIREMENTS.md</text>
+
+    <!-- Stats sub-box -->
+    <rect class="stats-box" x="368" y="272" width="236" height="64" rx="6" ry="6"/>
+    <text class="stats-text" x="486" y="294" text-anchor="middle">314 Items</text>
+    <text class="stats-text" x="486" y="312" text-anchor="middle">7 Roles</text>
+    <text class="stats-text" x="486" y="330" text-anchor="middle">6 Profiles</text>
+  </g>
+
+  <!-- Arrow 2 to 3 (hero) -->
+  <line class="arrow-hero" x1="638" y1="220" x2="686" y2="220" marker-end="url(#arrowhead-hero)"/>
+
+  <!-- Stage 3: Planning -->
+  <g aria-label="Stage 3 Planning">
+    <rect class="stage-box" x="694" y="110" width="220" height="220" rx="10" ry="10"/>
+    <text class="stage-num"   x="714" y="142">03</text>
+    <text class="stage-title" x="714" y="170">PLANNING</text>
+    <text class="stage-line"  x="714" y="210">HOW to build?</text>
+    <text class="stage-line"  x="714" y="230">(Phases, Tasks,</text>
+    <text class="stage-line"  x="714" y="250">Architecture)</text>
+    <text class="stage-output" x="714" y="312">Output: Tech Plan</text>
+  </g>
+
+  <!-- Arrow 3 to 4 -->
+  <line class="arrow" x1="924" y1="220" x2="972" y2="220" marker-end="url(#arrowhead)"/>
+
+  <!-- Stage 4: Execution -->
+  <g aria-label="Stage 4 Execution">
+    <rect class="stage-box" x="980" y="110" width="180" height="220" rx="10" ry="10"/>
+    <text class="stage-num"   x="1000" y="142">04</text>
+    <text class="stage-title" x="1000" y="170">EXECUTION</text>
+    <text class="stage-line"  x="1000" y="210">Build it.</text>
+    <text class="stage-line"  x="1000" y="230">Any AI tool</text>
+    <text class="stage-line"  x="1000" y="250">(Cursor, Claude</text>
+    <text class="stage-line"  x="1000" y="270">Code, Cline,</text>
+    <text class="stage-line"  x="1000" y="290">Aider, ChatGPT).</text>
+    <text class="stage-output" x="1000" y="322">Output: Code</text>
+  </g>
+
+  <!-- Footer caption -->
+  <text x="600" y="392" text-anchor="middle" class="header-sub">We feed planning tools, we don't replace them. Stage 2 is the layer that turns "vibe" into "senior".</text>
+  <text x="600" y="412" text-anchor="middle" class="stage-output">MIT-licensed | Tool-agnostic | 264 items active for B2B SaaS, 184 for Internal Tool</text>
+
+  <!-- Bottom legend bar -->
+  <line x1="40" y1="450" x2="1160" y2="450" stroke="#cbd5e1" stroke-width="1"/>
+  <text x="40"   y="475" class="stage-output">Stages 1, 3, 4 = existing in your workflow</text>
+  <text x="1160" y="475" text-anchor="end" class="stats-text">Stage 2 = vibecodingisold</text>
+</svg>

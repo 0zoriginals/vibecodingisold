@@ -1,0 +1,78 @@
+name: Quality Gates
+
+# Enforces the V1.0 content-quality contract: 9-field item template, Tier-1
+# source compliance, Numerical Contracts alignment, cross-reference integrity,
+# and plugin core/ vendoring freshness. Every job is fast (<60s on a normal
+# runner) so the gate stays interactive on PRs.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  item-template:
+    name: 9-field item-template + Tier-1 sources
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install jsonschema
+        run: pip install --no-cache-dir 'jsonschema>=4'
+      - name: Validate items
+        run: python .github/scripts/validate-items.py
+
+  numerical-contracts:
+    name: Numerical Contracts alignment
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Validate Numerical Contracts
+        run: python .github/scripts/validate-numerical-contracts.py
+
+  cross-references:
+    name: Cross-reference resolution
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Validate cross-references
+        run: python .github/scripts/validate-cross-references.py
+
+  plugin-sync:
+    name: Plugin core/ vendoring freshness
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Validate plugin sync
+        run: python .github/scripts/validate-plugin-sync.py
+
+  plugin-smoke:
+    name: Plugin smoke-test (in-place)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run plugin smoke test
+        run: bash plugins/vibecodingisold/scripts/smoke-test.sh
+
+  plugin-fresh-install:
+    name: Plugin smoke-test (fresh install)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run plugin fresh-install smoke
+        run: bash .github/scripts/validate-plugin-fresh-install.sh

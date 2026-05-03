@@ -1,0 +1,31 @@
+version: 2
+updates:
+  # GitHub Actions used in our CI workflows
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: "Europe/Berlin"
+    commit-message:
+      prefix: "chore(actions)"
+    labels:
+      - "ci"
+      - "dependencies"
+    open-pull-requests-limit: 5
+
+  # Python deps for validator scripts (only fires if .github/scripts/ ever ships a requirements.txt)
+  - package-ecosystem: pip
+    directory: /.github/scripts
+    schedule:
+      interval: monthly
+      day: "first monday"
+      time: "06:00"
+      timezone: "Europe/Berlin"
+    commit-message:
+      prefix: "chore(deps)"
+    labels:
+      - "ci"
+      - "dependencies"
+    open-pull-requests-limit: 3

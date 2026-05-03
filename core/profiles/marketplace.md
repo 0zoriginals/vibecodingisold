@@ -4,11 +4,14 @@ profile: marketplace
 generated_at: 2026-05-02
 mandatory_items_count: 246
 v1_gaps_flagged: 4
+approx_input_tokens: 8000
 ---
 
 # Profile: Marketplace (Multi-Sided Platform with Payments)
 
 > A platform connecting two or more user types (buyers and sellers, hosts and guests, riders and drivers, freelancers and clients), with payments flowing between them, often with escrow / split / payout mechanics. Examples: Airbnb, Etsy, Upwork, Fiverr, TaskRabbit, Reverb, smaller-scale: Cal.com Booking Marketplace, niche B2B marketplaces. Excludes single-sided commerce (regular ecommerce — that's b2c-saas-web with payment focus).
+
+> **Worked example:** [examples/marketplace-example.md](../../examples/marketplace-example.md) — BoardSwap (fictional P2P board game rental marketplace, Stripe Connect with escrow). Includes honest treatment of the 4 documented V1 gaps.
 
 ## Active roles (with weighting)
 

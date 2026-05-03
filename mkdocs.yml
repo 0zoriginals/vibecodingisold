@@ -1,0 +1,118 @@
+site_name: vibecodingisold
+site_description: The missing step between Context Engineering and AI Planning — 314 senior-engineering Mandatory Items injected before any AI tool plans your build.
+site_author: 0zoriginals
+site_url: https://0zoriginals.github.io/vibecodingisold/
+
+repo_name: 0zoriginals/vibecodingisold
+repo_url: https://github.com/0zoriginals/vibecodingisold
+edit_uri: edit/main/docs/
+
+copyright: Copyright &copy; 2026 0zoriginals — MIT licensed
+
+theme:
+  name: material
+  language: en
+  palette:
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
+  font:
+    text: Inter
+    code: JetBrains Mono
+  features:
+    - navigation.instant
+    - navigation.instant.progress
+    - navigation.tracking
+    - navigation.tabs
+    - navigation.tabs.sticky
+    - navigation.sections
+    - navigation.expand
+    - navigation.top
+    - navigation.footer
+    - search.suggest
+    - search.highlight
+    - search.share
+    - content.code.copy
+    - content.code.annotate
+    - content.tabs.link
+    - content.action.edit
+    - content.action.view
+    - toc.follow
+
+plugins:
+  - search
+  - awesome-pages
+  - git-revision-date-localized:
+      enable_creation_date: true
+      type: date
+      fallback_to_build_date: true
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+      permalink_title: Anchor link to this section
+      toc_depth: 3
+  - pymdownx.highlight:
+      anchor_linenums: true
+      line_spans: __span
+      pygments_lang_class: true
+  - pymdownx.inlinehilite
+  - pymdownx.snippets
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.details
+  - pymdownx.keys
+  - pymdownx.mark
+  - pymdownx.tilde
+  - pymdownx.caret
+  - pymdownx.smartsymbols
+  - pymdownx.tasklist:
+      custom_checkbox: true
+
+extra:
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/0zoriginals
+      name: 0zoriginals on GitHub
+  generator: false
+
+nav:
+  - Home: index.md
+  - Quick Start: quick-start.md
+  - Concepts:
+      - Why vibecodingisold: concepts/why-vibecodingisold.md
+      - Where it sits in your pipeline: concepts/pipeline-position.md
+      - The 9-field item template: concepts/item-template.md
+  - Profiles:
+      - Overview: profiles/overview.md
+  - Examples:
+      - Overview: examples/overview.md
+  - Plugin:
+      - Install: plugin/install.md
+      - Commands: plugin/commands.md
+      - Customization: plugin/customization.md
+  - Methodology:
+      - Brain-Worker Pattern: methodology/brain-worker-pattern.md
+  - Reference:
+      - Numerical Contracts: reference/numerical-contracts.md
+      - Source Tier System: reference/source-tier-system.md
+      - Changelog: reference/changelog.md
+  - Contributing:
+      - How to Contribute: contributing/how-to-contribute.md
+      - Adding Items: contributing/adding-items.md

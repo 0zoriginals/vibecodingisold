@@ -1,0 +1,156 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/0zoriginals/vibecodingisold/.github/schemas/item.schema.json",
+  "title": "vibecodingisold Item",
+  "description": "Schema for a single Mandatory / Conditional / Flag-and-Defer Item parsed from core/roles/*.md. Items are written as Markdown using the 9-field universal template (.planning/worker-briefings/_shared/item-template.md). The accompanying validator (validate-items.py) parses each Markdown item into an intermediate JSON object that conforms to this schema. Cross-reference stubs (titles ending '(cross-reference)') are validated against a reduced set of fields and are out of scope for this object schema.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "role_file",
+    "item_id",
+    "item_title",
+    "category",
+    "triggers_when",
+    "what_exactly",
+    "why_mandatory",
+    "minimum_implementation",
+    "minimum_implementation_has_code_block",
+    "failure_modes",
+    "validation_method",
+    "ai_failure_mode",
+    "sources",
+    "cross_references",
+    "time_to_retrofit",
+    "resume_marker"
+  ],
+  "properties": {
+    "role_file": {
+      "type": "string",
+      "description": "Source role file basename (e.g., 'architect.md').",
+      "pattern": "^[a-z]+\\.md$"
+    },
+    "item_id": {
+      "type": "string",
+      "description": "Item identifier as it appears in the heading. Examples: '1', '23', 'C7', 'F2'.",
+      "pattern": "^(C|F)?\\d+$"
+    },
+    "item_title": {
+      "type": "string",
+      "description": "Full title text after the em-dash on the heading line.",
+      "minLength": 5
+    },
+    "category": {
+      "type": "string",
+      "enum": ["Mandatory", "Conditional", "Flag-and-Defer"]
+    },
+    "item_type": {
+      "type": "string",
+      "enum": ["technical", "process-class", "flag-and-defer-class"],
+      "default": "technical",
+      "description": "Item-type discriminator. 'technical' (default): code-bearing item, field 3 must contain a code block, field 6 must reference an anti-pattern category. 'process-class': operational / governance / compliance item with no meaningful code surface (annual pen-test, bug-bounty program, autovacuum tuning, HSM custody, BYOK). 'flag-and-defer-class': explicit do-not-build-until-trigger decision using template-B. The contextual validator relaxes the code-block and ai_failure_mode keyword rules for the latter two values; all other quality bars (Tier-1 sources, citation, validation method, time-to-retrofit) remain in force."
+    },
+    "triggers_when": {
+      "type": "string",
+      "minLength": 5,
+      "description": "Concrete trigger condition (binary or quantitative) for Conditional / Flag-and-Defer; literal 'always' for Mandatory."
+    },
+    "what_exactly": {
+      "type": "string",
+      "minLength": 50,
+      "description": "Concrete pattern, code, or config — never a slogan.",
+      "not": {
+        "pattern": "(?i)\\b(use proper|do it right|follow best practices|industry best practice)\\b"
+      }
+    },
+    "why_mandatory": {
+      "type": "string",
+      "minLength": 80,
+      "description": "Specific failure-mode prose. Real-world citations live in field 7 (sources) — this field is the human-readable explanation of what breaks. Length floor enforced; the validator does not require an inline citation here because that is field 7's job."
+    },
+    "minimum_implementation": {
+      "type": "string",
+      "minLength": 30,
+      "description": "Field-3 raw text. May be code-only (in which case minimum_implementation_has_code_block=true), prose-only (the validator allows for diagrammatic / runbook items), or both. The string here is the raw markdown including any fenced code blocks."
+    },
+    "minimum_implementation_has_code_block": {
+      "type": "boolean",
+      "description": "True iff the source markdown for field 3 contains at least one fenced code block. The contextual validator enforces this for full-template items but allows false for Flag-and-Defer template-B items (where field 3 is 'When to revisit', a prose field) and for runbook-style items."
+    },
+    "failure_modes": {
+      "type": "string",
+      "minLength": 50
+    },
+    "validation_method": {
+      "type": "string",
+      "minLength": 30,
+      "description": "Concrete reproducible test/command/check.",
+      "not": {
+        "pattern": "(?i)\\b(check that it works|verify it works|test the feature)\\b"
+      }
+    },
+    "ai_failure_mode": {
+      "type": "string",
+      "minLength": 20,
+      "description": "Field-6 prose. The accompanying validator additionally enforces presence of one of the seven failure-mode category keywords from core/anti-patterns.md (training-data underrepresentation, path-of-least-resistance, outdated-pattern, implicit-assumption, stack-default, tutorial-era, context-loss) for technical items. For process-class / flag-and-defer-class items, validator accepts the process-class vocabulary (out of llm scope, process / culture, senior topic) instead. Generic phrases like 'AI tools forget this' are rejected."
+    },
+    "sources": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["raw", "tier"],
+        "properties": {
+          "raw": {
+            "type": "string",
+            "minLength": 8,
+            "description": "Raw bullet text as it appears in the source markdown."
+          },
+          "url": {
+            "type": "string",
+            "description": "Extracted https URL when present (book-chapter citations omit URL).",
+            "pattern": "^https?://"
+          },
+          "tier": {
+            "type": "integer",
+            "enum": [1, 2, 3]
+          }
+        }
+      },
+      "description": "Each item must declare a Tier classification (1/2/3). At least 2 entries are required; the validator additionally enforces that at least 2 are Tier 1."
+    },
+    "cross_references": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["raw"],
+        "properties": {
+          "raw": {
+            "type": "string",
+            "minLength": 4
+          },
+          "target_role": {
+            "type": "string",
+            "pattern": "^[a-z]+\\.md$"
+          },
+          "target_item_id": {
+            "type": "string",
+            "pattern": "^(C|F)?\\d+$"
+          }
+        }
+      },
+      "description": "Empty array is permitted. The validator resolves each parsed (target_role, target_item_id) pair against the actual Items index."
+    },
+    "time_to_retrofit": {
+      "type": "string",
+      "minLength": 3,
+      "pattern": "(?i)(\\bminute|\\bhour|\\bday|\\bweek|\\bmonth|\\bquarter|\\byear|rewrite required|rewrite|retrofit-impossible)"
+    },
+    "resume_marker": {
+      "type": "string",
+      "pattern": "^<!-- ITEM-(C|F)?\\d+ COMPLETE -->$",
+      "description": "Resume marker that closes the item block. Item-id portion must match the heading's item-id."
+    }
+  }
+}

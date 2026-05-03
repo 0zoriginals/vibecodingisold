@@ -1,0 +1,60 @@
+name: Deploy Docs to GitHub Pages
+
+# Builds the mkdocs-material site from docs/ and deploys it to the
+# gh-pages branch. Triggers on push to main when docs sources change,
+# on direct edits to mkdocs.yml or README.md (which the docs reference),
+# and on manual dispatch.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/**'
+      - 'mkdocs.yml'
+      - 'README.md'
+      - '.github/workflows/docs-deploy.yml'
+  workflow_dispatch:
+
+# Modern GitHub Pages requirement: contents:write to push gh-pages,
+# pages:write + id-token:write for the Pages deployment API.
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+# Don't cancel in-progress deploys — let the publish complete.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build and deploy mkdocs site
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          # Full history needed for git-revision-date-localized plugin
+          fetch-depth: 0
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+
+      - name: Install mkdocs-material and plugins
+        run: |
+          pip install --no-cache-dir \
+            'mkdocs-material>=9.5' \
+            'mkdocs-awesome-pages-plugin>=2.9' \
+            'mkdocs-git-revision-date-localized-plugin>=1.2'
+
+      - name: Configure git identity for gh-deploy
+        run: |
+          git config --global user.name 'github-actions[bot]'
+          git config --global user.email 'github-actions[bot]@users.noreply.github.com'
+
+      - name: Build and deploy site
+        run: mkdocs gh-deploy --force --clean --verbose

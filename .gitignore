@@ -27,6 +27,9 @@ desktop.ini
 *.swo
 *~
 
+# Claude Code project-level local settings (machine-specific)
+.claude/settings.local.json
+
 # Worker scratch space (for in-flight worker outputs we don't want to commit prematurely)
 .worker-scratch/
 *.partial.md

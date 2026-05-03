@@ -4,9 +4,9 @@ Before pushing to GitHub, replace the canonical placeholder token with your actu
 
 ## Canonical token
 
-- `YOUR-GH-HANDLE` — your GitHub username (e.g., `yusufcanoz`).
+- `0zoriginals` — your GitHub username (e.g., `yusufcanoz`).
 
-The full repo URL is constructed as `https://github.com/YOUR-GH-HANDLE/vibecodingisold` everywhere it appears, so a single token replacement is sufficient.
+The full repo URL is constructed as `https://github.com/0zoriginals/vibecodingisold` everywhere it appears, so a single token replacement is sufficient.
 
 ## Files affected
 
@@ -16,7 +16,7 @@ The full repo URL is constructed as `https://github.com/YOUR-GH-HANDLE/vibecodin
 - `launch-posts/reddit-r-claudeai.md` (2 occurrences)
 - `launch-posts/reddit-r-indiehackers.md` (2 occurrences)
 
-Total: 11 occurrences of `YOUR-GH-HANDLE` across 5 launch-post files.
+Total: 11 occurrences of `0zoriginals` across 5 launch-post files.
 
 ## Replacement commands
 
@@ -27,7 +27,7 @@ $handle = 'your-actual-handle'
 Get-ChildItem -Path .\launch-posts -Filter *.md -File |
   Where-Object { $_.Name -ne '_PLACEHOLDER-REPLACEMENT.md' } |
   ForEach-Object {
-    (Get-Content $_.FullName -Raw) -replace 'YOUR-GH-HANDLE', $handle |
+    (Get-Content $_.FullName -Raw) -replace '0zoriginals', $handle |
       Set-Content -NoNewline $_.FullName -Encoding utf8
   }
 ```
@@ -37,7 +37,7 @@ Get-ChildItem -Path .\launch-posts -Filter *.md -File |
 ```bash
 HANDLE='your-actual-handle'
 find launch-posts -type f -name '*.md' ! -name '_PLACEHOLDER-REPLACEMENT.md' \
-  -exec sed -i "s/YOUR-GH-HANDLE/${HANDLE}/g" {} +
+  -exec sed -i "s/0zoriginals/${HANDLE}/g" {} +
 ```
 
 (macOS BSD `sed`: replace `-i` with `-i ''`.)
@@ -47,13 +47,13 @@ find launch-posts -type f -name '*.md' ! -name '_PLACEHOLDER-REPLACEMENT.md' \
 After replacement, confirm zero remaining placeholders:
 
 ```bash
-grep -rn 'YOUR-GH-HANDLE' launch-posts/ || echo 'OK — no placeholders left'
+grep -rn '0zoriginals' launch-posts/ || echo 'OK — no placeholders left'
 ```
 
 PowerShell equivalent:
 
 ```powershell
-Select-String -Path .\launch-posts\*.md -Pattern 'YOUR-GH-HANDLE' -SimpleMatch
+Select-String -Path .\launch-posts\*.md -Pattern '0zoriginals' -SimpleMatch
 # (no output = clean)
 ```
 

@@ -11,6 +11,7 @@
 ### [Item N — Item-Name]
 
 **Category:** Mandatory | Conditional | Flag-and-Defer
+**Item-Type:** technical | process-class | flag-and-defer-class    (optional; default = technical)
 **Triggers when:** [If Conditional or Flag-and-Defer: concrete trigger condition. If Mandatory: write "always"]
 
 **1. What exactly:**
@@ -80,6 +81,16 @@ Exactly one of three values. No new categories.
 - **Mandatory:** Required for every project of any size in the active project profile. Skipping it = production defect.
 - **Conditional:** Required only when a specific trigger fires. Trigger MUST be concrete and measurable (user count, region count, payment volume, compliance requirement, etc.).
 - **Flag-and-Defer:** Acknowledged as needed eventually, but explicitly deferred for V1 with a clear marker. The plan must contain the deferral note.
+
+### Item-Type (optional, default = `technical`)
+
+Most items are `technical` — concrete code patterns the AI tool should generate. A small minority are operational, governance, or compliance items that have no meaningful code surface; for those, the 9-field template is overconstraining. Three legal values:
+
+- **`technical`** (default — omit the line if technical): Item describes a code pattern, configuration, or wired-up library. Field 3 (minimum_implementation) MUST contain a fenced code block. Field 6 (ai_failure_mode) MUST reference one of the seven anti-pattern categories from `core/anti-patterns.md`.
+- **`process-class`**: Item describes a recurring process, governance program, or compliance activity (annual pen-test, public bug-bounty program, autovacuum operational tuning, HSM key custody policy, BYOK customer agreement). No code is appropriate. Field 3 may be prose only. Field 6 may use the process-class vocabulary (`out of llm scope`, `out of llm-code scope`, `out of single-repo scope`, `process / culture`, `senior topic`) without an anti-pattern keyword. Other fields (1, 2, 4, 5, 7, 8, 9) are still required at full quality.
+- **`flag-and-defer-class`**: Item is an explicit "do not build until trigger" decision (multi-master replication, bitemporal tables, distributed routing layer). Uses the 8-field Flag-and-Defer template-B variant. Field 3 ("When to revisit") is prose by design. Field 6 may use process-class vocabulary as above.
+
+A `process-class` or `flag-and-defer-class` item still requires ≥2 Tier-1 sources, a real failure-mode citation in field 2, a concrete validation method in field 5, and a non-vague time-to-retrofit in field 9. The exception is **scoped to fields that genuinely cannot be expressed as code, not a license to skip rigour**.
 
 ### Triggers when
 Required field for Conditional and Flag-and-Defer items. Must be quantitative or binary, never vague:

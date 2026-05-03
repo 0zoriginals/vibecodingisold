@@ -536,7 +536,7 @@ Weeks for any app with significant time-dependent logic (subscriptions, expiries
 **Triggers when:** always
 
 **1. What exactly:**
-This item defines the contract; implementation lives in backend.md. The architectural commitment: every POST/PUT/DELETE endpoint that mutates state accepts an `Idempotency-Key` header (RFC-aligned name, server-side stored 24-72h), and every async job has a `job_id` that the worker dedupes on. The store of seen idempotency keys is part of the data model (a table or Redis set) and is included in the read/write transaction so that the response and the side effect commit atomically. Endpoints that violate this — e.g., a "send email" endpoint that doesn't dedupe — are explicitly excluded by an ADR.
+This item defines the contract; implementation lives in backend.md. The architectural commitment: every POST/PUT/DELETE endpoint that mutates state accepts an `Idempotency-Key` header (RFC-aligned name, server-side stored for the canonical TTL of **24 hours minimum** — see `core/_conflict-resolutions.md` Numerical Contracts; extension up to 72h is acceptable per use case but never below the 24h floor), and every async job has a `job_id` that the worker dedupes on. The store of seen idempotency keys is part of the data model (a table or Redis set) and is included in the read/write transaction so that the response and the side effect commit atomically. Endpoints that violate this — e.g., a "send email" endpoint that doesn't dedupe — are explicitly excluded by an ADR.
 
 **2. Why mandatory (failure mode):**
 Without it: any network retry (mobile flaky network, browser back-button + form resubmit, queue replay, gateway timeout retry) produces a duplicate side effect. Stripe's "Designing robust APIs" documents the classic failure: a 504-then-retry on `POST /charges` produces two charges. Every payment, signup, invitation, refund, message-send, and webhook-handler is at risk. Retrofitting requires re-auditing every endpoint, every consumer's retry logic, and every replay path — exponential cost.
@@ -2384,6 +2384,10 @@ Months. Notion's writeup describes a multi-quarter project. Figma's similarly. T
 
 **Category:** Conditional
 **Triggers when:** Any of: (a) target users are in regions with >150ms RTT to the primary, AND latency is a product feature (real-time collaboration, voice, gaming), OR (b) data residency regulation requires data physically located in a specific region (GDPR for EU PII, US-only data for FedRAMP), OR (c) availability SLO requires regional failover (>99.99% with planned region failures).
+
+**Canonical RPO/RTO contract (binding, see `core/_conflict-resolutions.md`):**
+- Active-active: **RPO < 1 minute**, **RTO ≤ 5 minutes** (conflict-resolution policy mandatory).
+- Active-passive default (covered by devops.md Item 40): RPO ≤ 5 min, RTO ≤ 30 min.
 
 **1. What exactly:**
 Stand up two or more independent regional stacks (each a full clone: app, DB cluster, Redis, queue) with explicit per-tenant region affinity (Item 19) and a conflict-resolution policy for cross-region writes (typically: each tenant has a "home" region; cross-region operations are read-only or explicitly mediated). Choose a database that supports the model: regional Postgres clusters with per-tenant routing (default), or globally distributed (CockroachDB, Spanner, YugabyteDB, AWS Aurora Global). DNS routes users to their home region (latency-based or tenant-bound). Cross-region traffic is the exception, not the rule.

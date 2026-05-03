@@ -4,11 +4,14 @@ profile: mobile-app
 generated_at: 2026-05-02
 mandatory_items_count: 220
 v1_gaps_flagged: 5
+approx_input_tokens: 8200
 ---
 
 # Profile: Mobile App with Backend (Web-Backend Portion Only)
 
 > A mobile-first product (iOS / Android / cross-platform via React Native or Flutter) backed by a web-callable API. This profile covers ONLY the backend that serves the mobile clients — the mobile-platform-specific items (push notifications, in-app purchase receipts, deep links, on-device storage encryption, app-store review hooks) are NOT yet in V1 and are flagged as gaps. Examples: Strava, Headspace, Duolingo, Robinhood (mobile-only segment), Calm, Notion mobile-only userbase.
+
+> **Worked example:** [examples/mobile-app-example.md](../../examples/mobile-app-example.md) — ShelfTrack (fictional B2C mobile inventory app, React Native, on-device LLM recipe suggestion). Includes honest treatment of the 5 documented V1 gaps.
 
 ## Active roles (with weighting)
 

@@ -1,0 +1,36 @@
+# Auto-label PRs based on changed file paths
+# https://github.com/actions/labeler
+
+canonical-knowledge:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'core/**'
+
+plugin:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'plugins/**'
+          - '.claude-plugin/**'
+
+integrations:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'integrations/**'
+
+documentation:
+  - changed-files:
+      - any-glob-to-any-file:
+          - '*.md'
+          - 'docs/**'
+          - 'examples/**'
+          - 'methodology/**'
+
+ci:
+  - changed-files:
+      - any-glob-to-any-file:
+          - '.github/**'
+
+launch-assets:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'launch-posts/**'

@@ -1,0 +1,13 @@
+{
+  "name": "vibecodingisold",
+  "description": "Pre-planning knowledge injection. Reads project context, picks the right project profile, pulls the filtered Mandatory items from the canonical 314-item knowledge base, writes PLAN-REQUIREMENTS.md. Includes the vibecodingisold-auditor subagent for token-isolated drift checks against the active profile. Run BEFORE any AI tool plans the build. Stage 2 of the 4-stage AI-coding pipeline.",
+  "version": "1.0.0",
+  "author": {
+    "name": "vibecodingisold contributors",
+    "url": "https://github.com/0zoriginals/vibecodingisold"
+  },
+  "homepage": "https://github.com/0zoriginals/vibecodingisold",
+  "repository": "https://github.com/0zoriginals/vibecodingisold",
+  "license": "MIT",
+  "agents": ["agents/vibecodingisold-auditor.md"]
+}

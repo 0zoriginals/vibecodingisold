@@ -3,6 +3,7 @@ type: project-profile
 profile: internal-tool
 generated_at: 2026-05-02
 mandatory_items_count: 184
+approx_input_tokens: 8600
 ---
 
 # Profile: Internal Tool / Admin Dashboard (Lower Availability Targets)
@@ -10,6 +11,8 @@ mandatory_items_count: 184
 > A web application used only by employees / contractors of the building organization, never exposed to public internet end-users, with relaxed availability targets (99% acceptable, not 99.9%+), authentication via internal SSO/SAML/OIDC, and a smaller user count (typically <500 users). Examples: internal admin dashboards, ops back-office tools, customer-support consoles, internal analytics dashboards, internal forms / approval workflows. Excludes customer-facing portals (those are b2b-saas-web even when "B2B").
 
 > Critical principle: "internal" does NOT mean "unsafe". Most security items still apply. The relaxations are operational (multi-region, status page, canary releases) not security.
+
+> **Worked example:** [examples/internal-tool-example.md](../../examples/internal-tool-example.md) — OpsConsole (fictional internal admin console for 250-employee SaaS Lattica, mid-SOC-2). 8 explicit operational skips with ADR-numbers; security stays full.
 
 ## Active roles (with weighting)
 

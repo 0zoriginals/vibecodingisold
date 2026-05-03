@@ -1,0 +1,35 @@
+{
+  "name": "vibecodingisold",
+  "owner": {
+    "name": "0zoriginals",
+    "url": "https://github.com/0zoriginals"
+  },
+  "metadata": {
+    "description": "Pre-planning knowledge injection layer for AI-coded projects. 314 senior-engineering Mandatory Items across 7 roles, filtered to 6 project profiles, injected before any AI tool plans the build. Stage 2 of the 4-stage AI-coding pipeline.",
+    "version": "1.0.0"
+  },
+  "plugins": [
+    {
+      "name": "vibecodingisold",
+      "source": "./plugins/vibecodingisold",
+      "description": "Generates PLAN-REQUIREMENTS.md profile-filtered against the canonical 314-item knowledge base, before any AI planning tool sees the project. Audit-mode diffs an existing plan against the same baseline.",
+      "version": "1.0.0",
+      "author": {
+        "name": "vibecodingisold contributors",
+        "url": "https://github.com/0zoriginals/vibecodingisold"
+      },
+      "homepage": "https://github.com/0zoriginals/vibecodingisold",
+      "license": "MIT",
+      "keywords": [
+        "pre-planning",
+        "ai-coding",
+        "claude-code",
+        "knowledge-injection",
+        "senior-engineering",
+        "plan-requirements",
+        "production-ready",
+        "stage-2"
+      ]
+    }
+  ]
+}

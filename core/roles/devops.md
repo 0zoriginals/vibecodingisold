@@ -854,6 +854,8 @@ Tutorial-era preference: many Kubernetes "hello world" manifests omit `resources
 **1. What exactly:**
 Each container declares three distinct probes: `startupProbe` (lenient, allows slow boot), `readinessProbe` (controls whether the pod receives traffic; transient — failure pulls out of Service endpoints), `livenessProbe` (controls whether the pod is killed and restarted; failure should be exceptional). Probes hit a dedicated lightweight endpoint that does not test downstream dependencies (DB checks belong in readiness, not liveness — otherwise a DB blip restarts every replica simultaneously). `failureThreshold`, `periodSeconds`, `timeoutSeconds` set per-probe with rationale.
 
+**Canonical handler-timeout contract (binding, `core/_conflict-resolutions.md`):** liveness handler MUST respond in **<2s**; readiness handler MUST respond in **<2s**. The `timeoutSeconds: 2` values in the YAML below pin this; if your handler can't meet 2s, the handler — not the timeout — needs fixing.
+
 **2. Why mandatory (failure mode):**
 Liveness probe that hits a deep `/health` endpoint touching the database produces correlated restart storms during DB hiccup — every replica fails liveness simultaneously and the cluster restart-loops itself out of capacity. Missing readiness probe sends traffic to a half-started pod (502 storms during deploy). The AWS Builders Library "Implementing health checks" article is canonical: "shallow vs deep" probe distinction, and the "do not connect dependencies in liveness" rule.
 
@@ -924,7 +926,7 @@ Implicit-assumption gap: LLMs frequently emit a `livenessProbe` only ("liveness 
 **Triggers when:** always
 
 **1. What exactly:**
-Container PID 1 receives SIGTERM, immediately fails readiness probe (so traffic stops), drains in-flight requests with a budget (default 25 s), then exits. Pod spec sets `terminationGracePeriodSeconds: 60` (≥ drain budget + buffer) and a `preStop` hook that sleeps `sleep 5` to bridge the gap between Service endpoint removal propagation and SIGTERM. Express/Node app uses `server.close()` and tracks open sockets; Postgres connection pool drains explicitly.
+Container PID 1 receives SIGTERM, immediately fails readiness probe (so traffic stops), drains in-flight requests with a budget (default 25 s), then exits. Pod spec sets `terminationGracePeriodSeconds: 60` (this example is above the **canonical floor of 30s minimum** — the rule per `core/_conflict-resolutions.md` is `terminationGracePeriodSeconds ≥ app.shutdownTimeout + 10s`, never below 30s) and a `preStop` hook that sleeps `sleep 5` to bridge the gap between Service endpoint removal propagation and SIGTERM. Express/Node app uses `server.close()` and tracks open sockets; Postgres connection pool drains explicitly.
 
 **2. Why mandatory (failure mode):**
 Without graceful shutdown, every rolling deploy aborts in-flight requests visible to users as 502s — at scale, ~0.1-1% of requests hit a draining pod. With incorrect ordering (SIGTERM before endpoint removal), in-flight requests are aborted because the load balancer is still routing to the dying pod. AWS Builders Library "Ensuring rollback safety during deployments" and Kubernetes Pod Lifecycle docs both spell this out: deploys cause the most user-visible errors of any operation.
@@ -2566,6 +2568,10 @@ Implicit-assumption gap: canary requires both the deployment-controller (Argo Ro
 
 **1. What exactly:**
 Application stateless components run in ≥2 regions; database has cross-region read replicas (Aurora Global Database, RDS cross-region replicas) with a tested promote-and-fail-over procedure. DNS failover via Route53 health checks (or equivalent), with TTL ≤60 s on the failover record during incidents. Static assets served via global CDN. Region failover is rehearsed annually.
+
+**Canonical RPO/RTO contract (binding, `core/_conflict-resolutions.md`):**
+- Active-passive (this item's default): **RPO ≤ 5 minutes**, **RTO ≤ 30 minutes**.
+- Active-active alternative (covered by architect.md Item 32): RPO < 1 min, RTO ≤ 5 min.
 
 **2. Why mandatory (failure mode):**
 Single-region deployment trusts a single AWS region (or single GCP region) as a unit of unavailability. Real regional outages happen multiple times per year per cloud (us-east-1 has had multi-hour outages every year of the last five). Without multi-region, those incidents are total outages; with multi-region active-passive, they are 5-15 min DNS-failover blips. AWS Builders Library "Static stability" and Cloudflare's outage analyses both anchor multi-region as the only credible defense for high-availability requirements.

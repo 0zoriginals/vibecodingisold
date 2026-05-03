@@ -1,0 +1,20 @@
+# Funding configuration for vibecodingisold.
+#
+# IMPORTANT (Yusuf-manual): activate this file by uncommenting one or more
+# providers AFTER setting up the corresponding account. Until then, GitHub
+# will show "no sponsorship configured" which is the desired pre-launch state.
+#
+# Setup checklist:
+#   1. GitHub Sponsors: visit https://github.com/sponsors and complete onboarding
+#      (paid bank account + tax info required). Then uncomment `github:` below.
+#   2. Ko-fi or Buy-Me-a-Coffee: register handle, then uncomment.
+#   3. Open Collective: register a fiscal host or use Open Source Collective,
+#      then uncomment.
+#
+# Activate ONE provider initially. Add more later as adoption grows.
+
+# github: [0zoriginals]
+# ko_fi: 0zoriginals
+# buy_me_a_coffee: 0zoriginals
+# open_collective: vibecodingisold
+# custom: ['https://your-payment-link.example']

@@ -1427,7 +1427,7 @@ grep '0123456789abcdef0123456789abcdef' /var/log/app.json | jq -r .span_id | sor
 On SIGTERM:
 1. Mark process **not ready** (readiness probe returns 503 — see Item 18).
 2. Stop accepting new connections (`server.close()`).
-3. Wait for in-flight requests to complete with a deadline (e.g., 25s — set just under platform's `terminationGracePeriodSeconds`).
+3. Wait for in-flight requests to complete with a deadline (e.g., 25s app-side drain budget — fits inside platform's `terminationGracePeriodSeconds`, which has a **canonical floor of 30s minimum** per `core/_conflict-resolutions.md`; the rule is `terminationGracePeriodSeconds ≥ app.shutdownTimeout + 10s`).
 4. Stop pulling new jobs from queues; wait for active jobs to finish or move to retry.
 5. Close DB pool, Redis, AMQP, etc.
 6. `process.exit(0)`.
@@ -1518,6 +1518,7 @@ Two endpoints, never share a handler:
 - `GET /readyz` (readiness) — returns 200 **iff** the process can serve traffic right now. Includes lightweight checks of critical dependencies (DB ping with 200ms timeout; cache ping; queue connection alive). Returns 503 during startup, 503 during shutdown drain (Item 17), 503 if a critical dep is unreachable. Failure → load balancer removes from rotation but pod stays running.
 - Probes never log at INFO level — they'd flood logs.
 - Probes are unauthenticated but on a separate port or IP-restricted to the cluster network.
+- **Canonical handler-timeout contract (binding, `core/_conflict-resolutions.md`):** liveness handler MUST respond in **<2s**; readiness handler MUST respond in **<2s**. The orchestrator-side probe timeouts below are wider so they don't false-positive on a slow handler.
 - Liveness check window: 30s timeout, 3 failures = restart.
 - Readiness check window: 5s timeout, 1 failure = remove from LB.
 

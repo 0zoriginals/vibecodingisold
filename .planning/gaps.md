@@ -49,7 +49,77 @@ Bei jeder Anwendung von `vibecodingisold` auf ein echtes Projekt (Orion-Kunde, A
 
 ## Aktuelle Sessions
 
-(noch leer — Eigennutzung beginnt nach V1.0-Public-Push)
+### uncarry — 2026-05-03 Eigennutzung-Test V1.0 [PENDING — Yusuf füllt nach Test-Run]
+
+**Test-Protokoll:** `eigennutzung-test-v1.0.md`
+**Project path:** `C:\Users\SYusu\Desktop\uncarry-project\`
+**Predicted profile:** mobile-app oder b2c-saas-web (Klärung in Step 2)
+**Stack:** [Yusuf-fill]
+**Phase / Scope:** Phase 7 Pre-Launch (Cloud-Sync-Backend Staging-Pentest)
+**Install-Path used:** [marketplace-add | symlink | manual — Yusuf-fill]
+**Total test duration:** [Yusuf-fill]
+
+#### Step-by-step results
+**Step 1 (smoke-test):** [Yusuf-fill]
+**Step 2 (profile):** [Yusuf-fill — vorgeschlagenes Profile, signals, confidence 1-5]
+**Step 3 (init):** [Yusuf-fill — time-to-output, file-size, ≥3 useful items, ≥1 false-positive]
+**Step 4 (audit):** [Yusuf-fill / SKIP if no prior plan]
+**Step 5 (idempotency):** [Yusuf-fill — observed behavior]
+
+#### Items that fired and saved time
+- [Yusuf-fill]
+
+#### Items I needed but couldn't find
+- [Yusuf-fill]
+
+#### Items that misfired (false-positive Mandatory)
+- [Yusuf-fill]
+
+#### Plugin-UX observations
+- [Yusuf-fill — install friction, command surprises, output quality]
+
+#### Bugs blocking V1 launch
+- [Yusuf-fill — sortiert by severity]
+
+#### Total items actually applied
+- [Yusuf-fill]
+
+---
+
+### AutomationArchitect — 2026-05-03 Eigennutzung-Test V1.0 [PENDING — Yusuf füllt nach Test-Run]
+
+**Test-Protokoll:** `eigennutzung-test-v1.0.md`
+**Project path:** `C:\Users\SYusu\Desktop\REPOS\AutomationArchitect\`
+**Predicted profile:** internal-tool oder ai-wrapper (Klärung in Step 2)
+**Stack:** [Yusuf-fill]
+**Phase / Scope:** [Yusuf-fill]
+**Install-Path used:** [Yusuf-fill]
+**Total test duration:** [Yusuf-fill]
+
+#### Step-by-step results
+**Step 1 (smoke-test):** [Yusuf-fill]
+**Step 2 (profile):** [Yusuf-fill]
+**Step 3 (init):** [Yusuf-fill]
+**Step 4 (audit):** [Yusuf-fill / SKIP]
+**Step 5 (idempotency):** [Yusuf-fill]
+
+#### Items that fired and saved time
+- [Yusuf-fill]
+
+#### Items I needed but couldn't find
+- [Yusuf-fill]
+
+#### Items that misfired (false-positive Mandatory)
+- [Yusuf-fill]
+
+#### Plugin-UX observations
+- [Yusuf-fill]
+
+#### Bugs blocking V1 launch
+- [Yusuf-fill]
+
+#### Total items actually applied
+- [Yusuf-fill]
 
 ---
 
@@ -57,7 +127,7 @@ Bei jeder Anwendung von `vibecodingisold` auf ein echtes Projekt (Orion-Kunde, A
 
 Hier landen aggregierte Insights aus mehreren Sessions:
 
-- (noch nichts)
+- (noch nichts — wartet auf Eigennutzung-Test-Daten)
 
 ---
 

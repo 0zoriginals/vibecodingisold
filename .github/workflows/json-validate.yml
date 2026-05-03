@@ -1,0 +1,62 @@
+name: JSON validate
+
+# Syntactically validates every .json file under .github/, plugins/, and any
+# integration that ships JSON. Catches the boring-but-fatal "trailing comma in
+# manifest" failure before the plugin loader sees it.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  json-syntax:
+    name: JSON syntax check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Validate JSON files
+        run: |
+          python - <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          repo = Path('.').resolve()
+          # Globs that we expect to contain machine-consumable JSON. .planning/
+          # is excluded because it can hold scratch artifacts.
+          patterns = [
+              '.github/**/*.json',
+              'plugins/**/*.json',
+              'integrations/**/*.json',
+          ]
+          targets = []
+          for pat in patterns:
+              targets.extend(p for p in repo.glob(pat) if p.is_file())
+          targets = sorted(set(targets))
+          if not targets:
+              print('No JSON files found under tracked paths.')
+              sys.exit(0)
+          failures = []
+          for path in targets:
+              try:
+                  with path.open(encoding='utf-8') as f:
+                      json.load(f)
+                  print(f'  ok  {path.relative_to(repo)}')
+              except json.JSONDecodeError as exc:
+                  failures.append((path, exc))
+                  print(f'  FAIL {path.relative_to(repo)}: {exc}')
+          if failures:
+              print()
+              print(f'JSON validation failed for {len(failures)} file(s).')
+              sys.exit(1)
+          print()
+          print(f'All {len(targets)} JSON file(s) parsed successfully.')
+          PY

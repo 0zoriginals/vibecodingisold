@@ -2185,6 +2185,7 @@ Implicit-assumption gap + stack-default mismatch. Tutorial code wires `gtag` dir
 ### Item 42 — Third-party penetration test (annual + before SOC 2 / before enterprise sales)
 
 **Category:** Flag-and-Defer
+**Item-Type:** process-class
 **Triggers when:** Pre-SOC 2 Type II audit window opens; OR first enterprise contract requests a "recent pen-test attestation"; OR product reaches public availability with paying customers
 
 **1. What exactly:**
@@ -2226,6 +2227,7 @@ Out of LLM scope; flag for the human.
 ### Item 43 — Public bug-bounty program (HackerOne / Bugcrowd / Intigriti)
 
 **Category:** Flag-and-Defer
+**Item-Type:** process-class
 **Triggers when:** Product is post-Series-A, OR holds non-trivial PII at scale (≥100k users), OR has consumer trust requirements (financial, health). Open the program after baseline maturity to avoid drowning in low-quality reports
 
 **1. What exactly:**
@@ -2270,6 +2272,7 @@ Out of scope for code generation.
 ### Item 44 — HSM-backed key custody / FIPS 140-3
 
 **Category:** Flag-and-Defer
+**Item-Type:** process-class
 **Triggers when:** Compliance regime requires FIPS 140-2/-3 validated key custody (US federal, FedRAMP Moderate+, some HIPAA interpretations, financial/PCI L1 in some scopes); OR processing card data at scale (PCI-DSS L1)
 
 **1. What exactly:**
@@ -2306,6 +2309,7 @@ Out of LLM-code scope; flag.
 ### Item 45 — Bring-your-own-key (BYOK) / customer-managed keys for enterprise tenants
 
 **Category:** Flag-and-Defer
+**Item-Type:** process-class
 **Triggers when:** Enterprise procurement asks "can we use our own KMS key?", OR security review template demands customer-controlled keys, OR vertical-specific compliance (banking, defense) demands separability
 
 **1. What exactly:**

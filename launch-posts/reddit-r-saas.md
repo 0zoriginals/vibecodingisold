@@ -54,8 +54,8 @@ profile flags 5 gaps inline). No ML-engineer role for AI-product builders.
 No UX/CRO role. ASVS 4.0 references not 5.0. I'd rather ship V1 with the
 gaps named than ship a V1 that pretends to cover everything.
 
-Repo: https://github.com/YOUR-GH-HANDLE/vibecodingisold
-Worked B2B-SaaS example: https://github.com/YOUR-GH-HANDLE/vibecodingisold/blob/main/examples/b2b-saas-example.md
+Repo: https://github.com/0zoriginals/vibecodingisold
+Worked B2B-SaaS example: https://github.com/0zoriginals/vibecodingisold/blob/main/examples/b2b-saas-example.md
 
 Three asks if you have time:
 

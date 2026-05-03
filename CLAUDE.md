@@ -67,7 +67,7 @@ vibecodingisold/
 │   ├── comment-response-templates.md  # 5 Archetypen für HN-Comments
 │   ├── launch-checklist.md            # Tue-Thu 9-11am Eastern timing
 │   ├── post-launch-cadence.md         # D1-D7 + Week 2 Plan
-│   └── _PLACEHOLDER-REPLACEMENT.md    # sed-Commands für YOUR-GH-HANDLE
+│   └── _PLACEHOLDER-REPLACEMENT.md    # sed-Commands für 0zoriginals
 ├── methodology/
 │   └── brain-worker-orchestration.md  # Wie das Repo gebaut wurde (962 Zeilen)
 ├── .planning/                         ← BUILD-WORKFLOW (intern, nicht User-facing)

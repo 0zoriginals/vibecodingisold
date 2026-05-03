@@ -123,8 +123,8 @@ Honest about V1 gaps:
 
 **11/12** (264 chars)
 ```
-Repo: github.com/YOUR-GH-HANDLE/vibecodingisold
-B2B-SaaS worked example: github.com/YOUR-GH-HANDLE/vibecodingisold/blob/main/examples/b2b-saas-example.md
+Repo: github.com/0zoriginals/vibecodingisold
+B2B-SaaS worked example: github.com/0zoriginals/vibecodingisold/blob/main/examples/b2b-saas-example.md
 
 Looking for: which items are overstated, which obvious ones are missing,
 which postmortems I cited wrong. Reply or open an issue.

@@ -1,0 +1,35 @@
+# Code ownership for vibecodingisold
+# https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners
+
+# Default owner for everything
+*                                       @0zoriginals
+
+# Plugin distribution layer
+/plugins/                               @0zoriginals
+/.claude-plugin/                        @0zoriginals
+
+# Canonical knowledge — REQUIRES Yusuf review for any change
+/core/                                  @0zoriginals
+/core/_conflict-resolutions.md          @0zoriginals
+/core/_cross-references.md              @0zoriginals
+/core/roles/                            @0zoriginals
+/core/profiles/                         @0zoriginals
+/core/PLAN-REQUIREMENTS.template.md     @0zoriginals
+/core/anti-patterns.md                  @0zoriginals
+
+# CI / Quality enforcement
+/.github/workflows/                     @0zoriginals
+/.github/scripts/                       @0zoriginals
+/.github/schemas/                       @0zoriginals
+
+# Tool-distribution integrations
+/integrations/                          @0zoriginals
+
+# Documentation
+/README.md                              @0zoriginals
+/CHANGELOG.md                           @0zoriginals
+/CONTRIBUTING.md                        @0zoriginals
+/CODE_OF_CONDUCT.md                     @0zoriginals
+/SECURITY.md                            @0zoriginals
+/SUPPORT.md                             @0zoriginals
+/methodology/                           @0zoriginals

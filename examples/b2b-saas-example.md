@@ -36,7 +36,7 @@ The profile is now anchored. Every downstream item gets evaluated against this c
 
 ## Step 2 — Activating the b2b-saas-web profile
 
-Read `core/profiles/b2b-saas-web.md` (or invoke `/vibecodingisold init b2b-saas-web` in the Claude Code skill). The profile activates **264 of the 314 items** as Mandatory or actively-triggered Conditional. The remaining 50 are either not-applicable (NoSQL injection — we use Postgres only), F&D pending an enterprise contract trigger (HSM/BYOK), or out-of-profile (Mobile-Engineer items deferred — no mobile yet).
+Read `core/profiles/b2b-saas-web.md` (or invoke `/vibecodingisold:init --profile b2b-saas-web` via the Claude Code plugin). The profile activates **264 of the 314 items** as Mandatory or actively-triggered Conditional. The remaining 50 are either not-applicable (NoSQL injection — we use Postgres only), F&D pending an enterprise contract trigger (HSM/BYOK), or out-of-profile (Mobile-Engineer items deferred — no mobile yet).
 
 The keystone items for this profile:
 
@@ -62,7 +62,7 @@ Plus the GDPR cascade (security 40 + 41, database 26, security 32+33+50+52, qa 4
 
 The technical co-founder uses Claude Code with the `/gsd:plan-milestone-gaps` workflow. The invocation sequence:
 
-1. `/vibecodingisold init b2b-saas-web` — loads the 264-item profile slice as planning context.
+1. `/vibecodingisold:init --profile b2b-saas-web` — loads the 264-item profile slice as planning context.
 2. `/gsd:new-project HiringDesk` — sets up `.planning/` directory with PROJECT.md.
 3. `/gsd:plan-milestone-gaps M1-foundation` — Claude generates the M1 plan, addressing every Mandatory item in the profile or explicitly justifying deferral.
 

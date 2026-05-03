@@ -2603,6 +2603,7 @@ Days for the procedure; weeks for confidence. Major-version upgrade with pg_upgr
 ### Item C5 — Autovacuum Tuning When Per-Table Bloat Persists or Vacuum Cannot Keep Up
 
 **Category:** Conditional
+**Item-Type:** process-class
 **Triggers when:** A specific table consistently shows `dead_tup / live_tup > 30%` for hours; OR autovacuum_workers are saturated (`pg_stat_activity` shows them all running); OR specific tables have write rates that outpace autovacuum's default cadence (audit logs, hot counter tables, queue tables).
 
 **1. What exactly:**
@@ -2854,6 +2855,7 @@ Days to wire SSO/Vault break-glass + pgaudit + audit-log shipping. Weeks of cult
 ### Item F1 — Multi-Master / Global Active-Active Replication
 
 **Category:** Flag-and-Defer
+**Item-Type:** flag-and-defer-class
 **Triggers when:** A single primary cannot serve writes from all regions within latency budget AND read-only replicas are insufficient (every region needs to write).
 
 **1. What exactly:**
@@ -2888,6 +2890,7 @@ Weeks-to-months for the migration; the operational maturity to run it safely is 
 ### Item F2 — System-Versioned (Bitemporal) Tables for Full History
 
 **Category:** Flag-and-Defer
+**Item-Type:** flag-and-defer-class
 **Triggers when:** Regulatory or audit requirement to answer "what did this row look like on 2024-03-15 14:00 UTC?" beyond what `*_history` tables or backups provide.
 
 **1. What exactly:**
@@ -2908,7 +2911,7 @@ When (a) compliance requires "snapshot at any past time," not just "last modifie
 - ISO/IEC 9075-2:2016 SQL Foundation (SQL:2011 system-versioning specification, summarized in Postgres community discussion threads) — Tier 1
 
 **6. Why AI tools systematically miss this:**
-LLMs propose `*_history` tables freely without acknowledging the storage and trigger cost; they rarely flag "do you actually need this?"
+Path-of-least-resistance bias: LLMs propose `*_history` tables freely without acknowledging the storage and trigger cost; they rarely flag "do you actually need this?" — the flag-and-defer discipline (refuse to build until a real trigger fires) is exactly the senior-topic decision LLMs avoid making.
 
 **7. Cross-references:**
 - See also: Item 3 (Audit columns satisfy most needs)
