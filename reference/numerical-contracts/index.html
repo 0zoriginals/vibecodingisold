@@ -1,0 +1,2057 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="The 8 binding numerical values that must align verbatim across every role, profile, and integration. Changing one without propagating to the others is a P0 bug.">
+      
+      
+        <meta name="author" content="0zoriginals">
+      
+      
+        <link rel="canonical" href="https://0zoriginals.github.io/vibecodingisold/reference/numerical-contracts/">
+      
+      
+        <link rel="prev" href="../../methodology/brain-worker-pattern/">
+      
+      
+        <link rel="next" href="../source-tier-system/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.6">
+    
+    
+      
+        <title>Numerical Contracts - vibecodingisold</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.484c7ddc.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.ab4e12ef.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Inter:300,300i,400,400i,700,700i%7CJetBrains+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Inter";--md-code-font:"JetBrains Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#numerical-contracts" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="vibecodingisold" class="md-header__button md-logo" aria-label="vibecodingisold" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            vibecodingisold
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Numerical Contracts
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+          <a href="javascript:void(0)" class="md-search__icon md-icon" title="Share" aria-label="Share" data-clipboard data-clipboard-text="" data-md-component="search-share" tabindex="-1">
+            
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9a3 3 0 0 0-3 3 3 3 0 0 0 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.15c-.05.21-.08.43-.08.66 0 1.61 1.31 2.91 2.92 2.91s2.92-1.3 2.92-2.91A2.92 2.92 0 0 0 18 16.08"/></svg>
+          </a>
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/0zoriginals/vibecodingisold" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    0zoriginals/vibecodingisold
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+    
+      
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../quick-start/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Quick Start
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../concepts/why-vibecodingisold/" class="md-tabs__link">
+          
+  
+  
+  Concepts
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../profiles/overview/" class="md-tabs__link">
+          
+  
+  
+  Profiles
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../examples/overview/" class="md-tabs__link">
+          
+  
+  
+  Examples
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../plugin/install/" class="md-tabs__link">
+          
+  
+  
+  Plugin
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../methodology/brain-worker-pattern/" class="md-tabs__link">
+          
+  
+  
+  Methodology
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="./" class="md-tabs__link">
+          
+  
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../contributing/how-to-contribute/" class="md-tabs__link">
+          
+  
+  
+  Contributing
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="vibecodingisold" class="md-nav__button md-logo" aria-label="vibecodingisold" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    vibecodingisold
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/0zoriginals/vibecodingisold" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    0zoriginals/vibecodingisold
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../quick-start/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quick Start
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Concepts
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Concepts
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/why-vibecodingisold/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Why vibecodingisold
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/pipeline-position/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Where it sits in your pipeline
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/item-template/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The 9-field item template
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Profiles
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Profiles
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../profiles/overview/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Examples
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Examples
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../examples/overview/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Plugin
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Plugin
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../plugin/install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Install
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../plugin/commands/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Commands
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../plugin/customization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Customization
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Methodology
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Methodology
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../methodology/brain-worker-pattern/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Brain-Worker Pattern
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Numerical Contracts
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Numerical Contracts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#the-8-contracts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The 8 contracts
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#why-each-contract-exists" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Why each contract exists
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Why each contract exists">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#1-idempotency-key-ttl-24-hours-minimum" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Idempotency-Key TTL — 24 hours minimum
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2-liveness-handler-timeout-2s" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Liveness handler timeout — &lt;2s
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#3-terminationgraceperiodseconds-floor-30s-minimum" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. terminationGracePeriodSeconds floor — 30s minimum
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#4-webhook-timestamp-tolerance-300s-5-minutes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Webhook timestamp tolerance — 300s (5 minutes)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#5-vuln-scan-severity-gate-highcritical-with-available-fix-blocks-merge" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Vuln-scan severity gate — HIGH+CRITICAL with available fix BLOCKS merge
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#6-secret-rotation-cadence-90-days" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Secret rotation cadence — 90 days
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#7-active-passive-rporto-floor-5min-rpo-30min-rto" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. Active-passive RPO/RTO floor — 5min RPO / 30min RTO
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#8-active-active-rporto-floor-1min-rpo-5min-rto" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. Active-active RPO/RTO floor — &lt;1min RPO / 5min RTO
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-the-validator-enforces-alignment" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How the validator enforces alignment
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-you-do-if-a-contract-needs-to-change" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What you do if a contract needs to change
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../source-tier-system/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Source Tier System
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../changelog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Contributing
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributing/how-to-contribute/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How to Contribute
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributing/adding-items/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Adding Items
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#the-8-contracts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The 8 contracts
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#why-each-contract-exists" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Why each contract exists
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Why each contract exists">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#1-idempotency-key-ttl-24-hours-minimum" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Idempotency-Key TTL — 24 hours minimum
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2-liveness-handler-timeout-2s" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Liveness handler timeout — &lt;2s
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#3-terminationgraceperiodseconds-floor-30s-minimum" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. terminationGracePeriodSeconds floor — 30s minimum
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#4-webhook-timestamp-tolerance-300s-5-minutes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Webhook timestamp tolerance — 300s (5 minutes)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#5-vuln-scan-severity-gate-highcritical-with-available-fix-blocks-merge" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Vuln-scan severity gate — HIGH+CRITICAL with available fix BLOCKS merge
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#6-secret-rotation-cadence-90-days" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Secret rotation cadence — 90 days
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#7-active-passive-rporto-floor-5min-rpo-30min-rto" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. Active-passive RPO/RTO floor — 5min RPO / 30min RTO
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#8-active-active-rporto-floor-1min-rpo-5min-rto" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. Active-active RPO/RTO floor — &lt;1min RPO / 5min RTO
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-the-validator-enforces-alignment" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How the validator enforces alignment
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-you-do-if-a-contract-needs-to-change" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What you do if a contract needs to change
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+    <a href="https://github.com/0zoriginals/vibecodingisold/edit/main/docs/reference/numerical-contracts.md" title="Edit this page" class="md-content__button md-icon" rel="edit">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4zm10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1z"/></svg>
+    </a>
+  
+  
+    
+      
+    
+    <a href="https://github.com/0zoriginals/vibecodingisold/raw/main/docs/reference/numerical-contracts.md" title="View source of this page" class="md-content__button md-icon">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M17 18c.56 0 1 .44 1 1s-.44 1-1 1-1-.44-1-1 .44-1 1-1m0-3c-2.73 0-5.06 1.66-6 4 .94 2.34 3.27 4 6 4s5.06-1.66 6-4c-.94-2.34-3.27-4-6-4m0 6.5a2.5 2.5 0 0 1-2.5-2.5 2.5 2.5 0 0 1 2.5-2.5 2.5 2.5 0 0 1 2.5 2.5 2.5 2.5 0 0 1-2.5 2.5M9.27 20H6V4h7v5h5v4.07c.7.08 1.36.25 2 .49V8l-6-6H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h4.5a8.2 8.2 0 0 1-1.23-2"/></svg>
+    </a>
+  
+
+
+<h1 id="numerical-contracts">Numerical Contracts<a class="headerlink" href="#numerical-contracts" title="Anchor link to this section">&para;</a></h1>
+<p><code>vibecodingisold</code> carries <strong>8 binding Numerical Contracts</strong>. These values must appear verbatim in every file where they're referenced. Changing one in one role file without propagating to all the others is a P0 contract violation, caught by the <code>validate-numerical-contracts.py</code> validator in CI.</p>
+<p>The canonical source for all 8 contracts is <a href="https://github.com/0zoriginals/vibecodingisold/blob/main/core/_conflict-resolutions.md"><code>core/_conflict-resolutions.md</code></a>. When in doubt, that file wins.</p>
+<hr />
+<h2 id="the-8-contracts">The 8 contracts<a class="headerlink" href="#the-8-contracts" title="Anchor link to this section">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Concept</th>
+<th>Canonical value</th>
+<th>Files where it must align</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Idempotency-Key TTL</td>
+<td>24 hours minimum</td>
+<td>architect.md Item 8, backend.md Item 1</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Liveness handler timeout</td>
+<td>&lt;2s</td>
+<td>backend.md Item 18, devops.md Item 14, sre.md Item 26</td>
+</tr>
+<tr>
+<td>3</td>
+<td>terminationGracePeriodSeconds floor</td>
+<td>30s minimum</td>
+<td>backend.md Item 17, devops.md Item 15</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Webhook timestamp tolerance</td>
+<td>300s (5 minutes)</td>
+<td>backend.md Item 12, security.md Item 29</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Vuln-scan severity gate</td>
+<td>HIGH+CRITICAL with available fix BLOCKS merge</td>
+<td>devops.md Item 10, security.md Item 30, qa.md Item 25</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Secret rotation cadence</td>
+<td>90 days</td>
+<td>security.md Items 19+20, devops.md Item 24</td>
+</tr>
+<tr>
+<td>7</td>
+<td>Active-passive RPO/RTO floor</td>
+<td>5min RPO / 30min RTO</td>
+<td>architect.md Item 32, devops.md Item 40</td>
+</tr>
+<tr>
+<td>8</td>
+<td>Active-active RPO/RTO floor</td>
+<td>&lt;1min RPO / 5min RTO</td>
+<td>architect.md Item 32, devops.md Item 40</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="why-each-contract-exists">Why each contract exists<a class="headerlink" href="#why-each-contract-exists" title="Anchor link to this section">&para;</a></h2>
+<h3 id="1-idempotency-key-ttl-24-hours-minimum">1. Idempotency-Key TTL — 24 hours minimum<a class="headerlink" href="#1-idempotency-key-ttl-24-hours-minimum" title="Anchor link to this section">&para;</a></h3>
+<p><strong>Why this number:</strong> mobile clients retry over hours of background time. A 1-hour TTL is too short — a user closes the app, the OS suspends the process, the user reopens 4 hours later, the queued retry fires, and the original idempotency record has already expired. The duplicate charge happens.</p>
+<p><strong>24 hours</strong> is the minimum that survives realistic mobile-app and integration-partner retry windows. Stripe ships their own idempotency-key infra at this TTL. RFC drafts converge on the same number.</p>
+<p><strong>Sources:</strong></p>
+<ul>
+<li>Stripe Engineering: "Designing robust and predictable APIs with idempotency" (Brandur Leach, 2017).</li>
+<li>IETF draft-ietf-httpapi-idempotency-key-header-06.</li>
+</ul>
+<p><strong>Companion shape:</strong> Key format = 8-128 chars, charset <code>[A-Za-z0-9_-]</code>. Body-hash = SHA-256. Conflict response = 409 + Problem Details <code>urn:problem:idempotency-conflict</code>. In-flight detection = 60-second reaper for entries with NULL response status.</p>
+<hr />
+<h3 id="2-liveness-handler-timeout-2s">2. Liveness handler timeout — &lt;2s<a class="headerlink" href="#2-liveness-handler-timeout-2s" title="Anchor link to this section">&para;</a></h3>
+<p><strong>Why this number:</strong> the liveness probe is a "process is alive" check, not a "all dependencies healthy" check. It must respond fast — &lt;2s — so the orchestrator's slow-readiness threshold doesn't kill a pod that's actually fine. A liveness handler that takes 5s to respond because it's checking a downstream DB is wrong; that's a readiness check.</p>
+<p><strong>&lt;2s</strong> is the handler-side ceiling. The probe configuration adds slack: <code>timeoutSeconds: 3</code>, <code>periodSeconds: 10</code>, <code>failureThreshold: 3</code>.</p>
+<p><strong>Sources:</strong></p>
+<ul>
+<li>Kubernetes Documentation: Configure Liveness, Readiness and Startup Probes.</li>
+<li>Google SRE Workbook: Probes and health checks.</li>
+</ul>
+<p><strong>Companion contract:</strong> readiness handler timeout also &lt;2s; startup probe <code>failureThreshold × periodSeconds &gt;= 60s</code> for slow-boot apps.</p>
+<hr />
+<h3 id="3-terminationgraceperiodseconds-floor-30s-minimum">3. terminationGracePeriodSeconds floor — 30s minimum<a class="headerlink" href="#3-terminationgraceperiodseconds-floor-30s-minimum" title="Anchor link to this section">&para;</a></h3>
+<p><strong>Why this number:</strong> graceful shutdown needs three time budgets stacked: (a) the load-balancer deregistration grace (5s preStop sleep), (b) the in-flight request drain (typically 15-20s), &copy; connection-pool close + open-transaction commit (5-10s). Sum: 25-35s. <strong>30s minimum</strong> is the floor that fits the typical stack.</p>
+<p>The full contract is <code>terminationGracePeriodSeconds &gt;= app.shutdownTimeout + 10s</code>. App default <code>shutdownTimeout</code> = 20s. Therefore terminationGracePeriodSeconds default = 30s.</p>
+<p><strong>Sources:</strong></p>
+<ul>
+<li>Kubernetes Documentation: Pod Lifecycle (terminationGracePeriodSeconds semantics).</li>
+<li>AWS Builders Library: Implementing health checks.</li>
+</ul>
+<p><strong>Companion shape:</strong> preStop hook must include a <code>sleep 5</code> for load-balancer deregistration grace.</p>
+<hr />
+<h3 id="4-webhook-timestamp-tolerance-300s-5-minutes">4. Webhook timestamp tolerance — 300s (5 minutes)<a class="headerlink" href="#4-webhook-timestamp-tolerance-300s-5-minutes" title="Anchor link to this section">&para;</a></h3>
+<p><strong>Why this number:</strong> webhook receivers must reject replayed events to defend against an attacker who captures a webhook payload and replays it after the original processing. The defense is a timestamp check — the receiver compares the Webhook-Timestamp header against <code>now()</code> and rejects if the gap is too large.</p>
+<p><strong>300s</strong> is Stripe's standard tolerance and matches industry practice. Tighter (e.g., 60s) breaks under legitimate clock skew between sender and receiver. Looser (e.g., 1h) widens the replay window unnecessarily.</p>
+<p><strong>Sources:</strong></p>
+<ul>
+<li>Stripe Engineering: Webhook security and signature verification documentation.</li>
+<li>IETF draft on Webhook signature standards.</li>
+</ul>
+<p><strong>Companion shape:</strong> HMAC verification is mandatory (security.md Item 29); timestamp tolerance is the second leg of replay defense.</p>
+<hr />
+<h3 id="5-vuln-scan-severity-gate-highcritical-with-available-fix-blocks-merge">5. Vuln-scan severity gate — HIGH+CRITICAL with available fix BLOCKS merge<a class="headerlink" href="#5-vuln-scan-severity-gate-highcritical-with-available-fix-blocks-merge" title="Anchor link to this section">&para;</a></h3>
+<p><strong>Why this rule:</strong> image and dependency scans surface CVEs continuously. Without a clear policy, teams drift toward "we'll address it next sprint" — and the sprint never closes. The policy below is the minimum that prevents drift while staying achievable.</p>
+<p><strong>The full policy:</strong></p>
+<ul>
+<li><strong>HIGH+CRITICAL with available fix:</strong> BLOCK merge.</li>
+<li><strong>CRITICAL without fix:</strong> BLOCK merge until exception ticket created with 14-day SLA.</li>
+<li><strong>MEDIUM with fix:</strong> open auto-PR (Renovate/Dependabot).</li>
+<li><strong>LOW:</strong> tracked but non-blocking.</li>
+</ul>
+<p><strong>Sources:</strong></p>
+<ul>
+<li>OWASP Dependency-Check documentation.</li>
+<li>CIS Benchmarks: Vulnerability management.</li>
+<li>GitHub Advisory Database SLAs.</li>
+</ul>
+<p><strong>Companion ownership:</strong> security.md Item 30 owns the policy; devops.md Item 10 owns the implementation (Trivy/Grype in pipeline); qa.md Item 25 owns the merge-gate enforcement; devops.md Item 31 owns automated update PRs (Renovate/Dependabot config).</p>
+<hr />
+<h3 id="6-secret-rotation-cadence-90-days">6. Secret rotation cadence — 90 days<a class="headerlink" href="#6-secret-rotation-cadence-90-days" title="Anchor link to this section">&para;</a></h3>
+<p><strong>Why this number:</strong> 90-day rotation is the SOC 2 / ISO 27001 / industry-baseline cadence for secrets that don't have automated lifecycle management. Tighter (30 days) is achievable for fully-automated rotation but breaks legacy integrations. Looser (180 days) fails most compliance audits.</p>
+<p><strong>The full policy:</strong></p>
+<ul>
+<li><strong>Database credentials:</strong> 90 days.</li>
+<li><strong>API keys (external services):</strong> 90 days.</li>
+<li><strong>Webhook signing secrets:</strong> 90 days, with grace-period dual-validation during rotation.</li>
+<li><strong>TLS certificates:</strong> automated via ACME, 2-week-before-expiry alarm.</li>
+<li><strong>OIDC tokens:</strong> short-lived (1h), no rotation needed.</li>
+</ul>
+<p><strong>Sources:</strong></p>
+<ul>
+<li>SOC 2 Trust Services Criteria.</li>
+<li>NIST 800-57: Recommendation for Key Management.</li>
+<li>AWS Builders Library: Secret management.</li>
+</ul>
+<p><strong>Companion ownership:</strong> security.md Items 19+20 own the <em>what</em> (no plaintext anywhere, rotation policy, scanning). devops.md Item 24 owns the <em>delivery mechanism</em> (IAM role / OIDC for fetch, boot-time injection, never bake into image).</p>
+<hr />
+<h3 id="7-active-passive-rporto-floor-5min-rpo-30min-rto">7. Active-passive RPO/RTO floor — 5min RPO / 30min RTO<a class="headerlink" href="#7-active-passive-rporto-floor-5min-rpo-30min-rto" title="Anchor link to this section">&para;</a></h3>
+<p><strong>Why these numbers:</strong> active-passive means a primary region serves traffic and a passive region is warm-standby. RPO (Recovery Point Objective) = how much data loss is acceptable on failover. RTO (Recovery Time Objective) = how long until traffic is restored.</p>
+<p><strong>5min RPO</strong> is achievable with continuous WAL streaming + verified replica lag monitoring. Tighter requires synchronous replication, which has latency cost. Looser means the failover loses meaningful customer data.</p>
+<p><strong>30min RTO</strong> assumes manual failover decision (humans in the loop) + automated DNS update + read-only warmup of the passive replica. Automated failover (no humans) can hit ~5min RTO but adds the risk of false-positive failover. 30min is the floor for the manual-decision path.</p>
+<p><strong>Sources:</strong></p>
+<ul>
+<li>AWS Builders Library: Disaster recovery patterns.</li>
+<li>Google SRE Workbook: DR planning.</li>
+</ul>
+<p><strong>Companion ownership:</strong> architect.md Item 32 owns the <em>commitment</em> (which RPO/RTO target the product is committing to). devops.md Item 40 owns the <em>implementation</em> (replication, failover runbook, DR drill cadence).</p>
+<hr />
+<h3 id="8-active-active-rporto-floor-1min-rpo-5min-rto">8. Active-active RPO/RTO floor — &lt;1min RPO / 5min RTO<a class="headerlink" href="#8-active-active-rporto-floor-1min-rpo-5min-rto" title="Anchor link to this section">&para;</a></h3>
+<p><strong>Why these numbers:</strong> active-active means multiple regions serve traffic simultaneously, with conflict-resolution for cross-region writes. RPO is <strong>&lt;1min</strong> because a region failure loses only the in-flight requests for that region. RTO is <strong>5min</strong> because traffic shifting is automated and DNS TTLs dominate.</p>
+<p>These are floors, not targets. Real active-active topologies on the consumer-grade stack (CockroachDB, Spanner, multi-region Aurora) hit RPO=0 / RTO&lt;1min. The 5min RTO floor accommodates DNS propagation lag.</p>
+<p><strong>Sources:</strong></p>
+<ul>
+<li>AWS Builders Library: Multi-region active-active patterns.</li>
+<li>Cloudflare Engineering Blog: Anycast routing and failover.</li>
+</ul>
+<p><strong>Companion ownership:</strong> same as active-passive — architect.md Item 32 commitment, devops.md Item 40 implementation.</p>
+<hr />
+<h2 id="how-the-validator-enforces-alignment">How the validator enforces alignment<a class="headerlink" href="#how-the-validator-enforces-alignment" title="Anchor link to this section">&para;</a></h2>
+<p>The validator at <code>.github/scripts/validate-numerical-contracts.py</code> does these checks:</p>
+<ol>
+<li>Read the canonical table from <code>core/_conflict-resolutions.md</code>.</li>
+<li>For each contract, scan every named file for the value.</li>
+<li>Fail loudly if the value is missing in a file where it must appear, OR if the value differs from the canonical.</li>
+</ol>
+<p>The validator runs on every PR that touches <code>core/</code>. It's intentionally fast (&lt;10s) so PRs aren't blocked by slow checks.</p>
+<p>You can run it locally:</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>python<span class="w"> </span>.github/scripts/validate-numerical-contracts.py
+</span></code></pre></div>
+<hr />
+<h2 id="what-you-do-if-a-contract-needs-to-change">What you do if a contract needs to change<a class="headerlink" href="#what-you-do-if-a-contract-needs-to-change" title="Anchor link to this section">&para;</a></h2>
+<p>Numerical Contracts are binding. <strong>Do not change one in your fork without proposing the change upstream first.</strong></p>
+<p>The process for proposing a contract change:</p>
+<ol>
+<li>Open a GitHub issue titled <code>Numerical Contract change proposal: &lt;which one&gt;</code>.</li>
+<li>Include: the proposed new value, the failure-mode the change addresses, the citation chain (&gt;=2 Tier-1 sources for the new value), and which other contracts the change interacts with.</li>
+<li>The maintainer (or the broader community on V2+) reviews and decides.</li>
+<li>If accepted: PR updates <code>core/_conflict-resolutions.md</code> AND every file the contract appears in, in a single atomic commit.</li>
+</ol>
+<p>Local override pattern (for projects that genuinely need a different value): document the override as an ADR-style note inside your <code>PLAN-REQUIREMENTS.md</code>, not as a modification of the canonical contract. Example:</p>
+<div class="language-markdown highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="gu">## Override: Idempotency-Key TTL</span>
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="gs">**Canonical value:**</span> 24 hours (per vibecodingisold V1.0).
+</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="gs">**Project value:**</span> 7 days.
+</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="gs">**Rationale:**</span> integration partner X has SLA-documented retry windows up to 4 days; we add safety margin.
+</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="gs">**Trigger to revisit:**</span> if integration X SLA tightens, or if we move to a vendor with shorter retry SLAs.
+</span></code></pre></div>
+<p>This keeps your project consistent with itself, without breaking the upstream contract.</p>
+
+
+
+
+
+
+
+  
+    
+  
+  
+    
+  
+
+
+  <aside class="md-source-file">
+    
+      
+  <span class="md-source-file__fact">
+    <span class="md-icon" title="Last update">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
+    </span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="May 3, 2026 20:55:44 UTC">May 3, 2026</span>
+  </span>
+
+    
+    
+      
+  <span class="md-source-file__fact">
+    <span class="md-icon" title="Created">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M14.47 15.08 11 13V7h1.5v5.25l3.08 1.83c-.41.28-.79.62-1.11 1m-1.39 4.84c-.36.05-.71.08-1.08.08-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8c0 .37-.03.72-.08 1.08.69.1 1.33.32 1.92.64.1-.56.16-1.13.16-1.72 0-5.5-4.5-10-10-10S2 6.5 2 12s4.47 10 10 10c.59 0 1.16-.06 1.72-.16-.32-.59-.54-1.23-.64-1.92M18 15v3h-3v2h3v3h2v-3h3v-2h-3v-3z"/></svg>
+    </span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="May 3, 2026 20:55:44 UTC">May 3, 2026</span>
+  </span>
+
+    
+    
+    
+  </aside>
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../../methodology/brain-worker-pattern/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Brain-Worker Pattern">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Brain-Worker Pattern
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../source-tier-system/" class="md-footer__link md-footer__link--next" aria-label="Next: Source Tier System">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Source Tier System
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2026 0zoriginals — MIT licensed
+    </div>
+  
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+    <a href="https://github.com/0zoriginals" target="_blank" rel="noopener" title="0zoriginals on GitHub" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+      <div class="md-progress" data-md-component="progress" role="progressbar"></div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.instant", "navigation.instant.progress", "navigation.tracking", "navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.expand", "navigation.top", "navigation.footer", "search.suggest", "search.highlight", "search.share", "content.code.copy", "content.code.annotate", "content.tabs.link", "content.action.edit", "content.action.view", "toc.follow"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.79ae519e.min.js"></script>
+      
+    
+  </body>
+</html>
