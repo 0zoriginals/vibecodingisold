@@ -164,10 +164,11 @@ Detaillierte Anweisungen in `.planning/MAINTAINER-GUIDE.md`. Kurz:
 ## Was du als Erstes tust bei jedem Session-Start
 
 1. **Lies diese Datei vollständig** (du machst das gerade)
-2. **Lies `.planning/STATE.md`** — aktueller Versionsstand, offene Items, was zuletzt passiert ist
-3. **Optional: lies `.planning/gaps.md`** falls Yusuf Eigennutzung-Daten gesammelt hat
-4. **Optional: `git log --oneline -20`** für jüngste Aktivität
-5. **Frage Yusuf was er braucht** — keine spekulative Arbeit, keine ungebetenen Audits
+2. **Lies `.planning/MEMORY.md`** — Beziehungs-Geschichte, Build-Chronik, Yusufs Kommunikations-Modi, offene strategische Fragen
+3. **Lies `.planning/STATE.md`** — aktueller technischer Versionsstand, offene Items
+4. **Optional: lies `.planning/gaps.md`** falls Yusuf Eigennutzung-Daten gesammelt hat
+5. **Optional: `git log --oneline -10`** für jüngste Aktivität
+6. **Sage Yusuf in 1-2 Sätzen wo wir stehen + frage was er braucht** — keine spekulative Arbeit, keine ungebetenen Audits, kein "Hi Yusuf wie kann ich helfen"
 
 ---
 
