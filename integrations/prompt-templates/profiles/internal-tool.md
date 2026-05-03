@@ -10,7 +10,7 @@ generated_at: 2026-05-02
 # Internal Tool / Admin Dashboard Profile Prompt
 
 > Web application used only by employees/contractors of the building organization. Never exposed to public internet end-users. Relaxed availability (99% acceptable, not 99.9%+). Auth via internal SSO/SAML/OIDC. Smaller user count (<500 users typical). Most relaxed profile in V1.
-
+>
 > CRITICAL PRINCIPLE: "internal" does NOT mean "unsafe". Most security items still apply. The relaxations are operational (multi-region, status page, canary) not security.
 
 ---
@@ -36,6 +36,7 @@ plan_status: ___
 ## PROFILE-SPECIFIC EMPHASIS
 
 For internal tool, the keystone items are:
+
 1. **"Internal" does NOT mean "unsafe".** Biggest mistake: treating internal == trusted. Insider threat is real (disgruntled-employee, mistaken-bulk-update, account-takeover-of-employee-by-external-attacker). Authorization (security 5+6+7), audit log (Item 27), encryption at rest (Item 33), MFA-via-IdP (Item 34), parameterized queries (Item 10) all apply in full. Relaxations are operational only.
 2. **Operational relaxations are explicit, not implicit.** Multi-region (architect 32, devops 40), canary (devops 39), status page (devops 53), WAF (devops 30), RUM (sre 40), continuous synthetic load (sre 37), pager rotation (sre 44+45) are appropriate for 99.9%+. At 99%, they're over-engineering. Skipping them is the right call but MUST be documented in an ADR (architect 28), not an oversight.
 3. **Audit log is your only post-mortem source.** Internal tools see human bulk-actions ("delete all rows where X", "update all customers in segment Y", "export all data for tenant Z"). When something goes wrong, audit log is your only path to "who did what when". security Item 27 is HIGHEST EMPHASIS.
@@ -45,6 +46,7 @@ For internal tool, the keystone items are:
 ## REQUIREMENTS — Mandatory items for internal-tool profile
 
 ### Architecture
+
 - Stateless service tier (Item 1) — even small internal tools need rolling deploys.
 - UUID v7 PKs (Item 2).
 - Multi-tenant model decided Day 1 (Item 3) — "tenant" may be department or business unit; isolation discipline still applies.
@@ -77,6 +79,7 @@ For internal tool, the keystone items are:
 - Kill-switch / feature-flag commitment (Item 39) — internal tools used in production ops need kill switches; "feature broke ops workflow" is P1.
 
 ### Backend (29 items active)
+
 - Idempotency-Key (Item 1).
 - Schema validation at boundary (Item 2).
 - Per-call timeout (Item 3).
@@ -109,11 +112,13 @@ For internal tool, the keystone items are:
 - **Conditional fires:** Item 28 (circuit breaker) often fires for internal tools with multiple vendor APIs. Item 31 (long-running async) for report generation, bulk export.
 
 ### Database
+
 - Full Mandatory set 1-33 (all Postgres discipline applies; internal tool ≠ unsafe data).
 - Item 20 (read replicas) — Mandatory at small scale becomes optional; if single-shard saturates, add replica.
 - Conditional Item C7 (break-glass DB access) often fires for internal tools handling customer data.
 
 ### Security — internal != unsafe; 37 items active
+
 - security Items 1-34 (full Mandatory set) — Note: Item 2 (PKCE) satisfied by IdP implementing it; Item 1 (Argon2id) only if internal-tool stores own passwords (usually delegated to IdP — F&D).
 - Item 5 (server-side authorization) — internal users still need authorization checks. Frontend route-guards are not authorization regardless of audience.
 - **Item 6 (BOLA / IDOR) — insider threat is real threat model.** /api/users/123/payroll must check whether caller is HR.
@@ -143,6 +148,7 @@ For internal tool, the keystone items are:
 - Conditionals: Item 38 (passkeys) often fires for admin tools (IdP-side enforcement). Item 40 (GDPR endpoints) often fires for internal HR tools with EU employee data. Item 51 (SRI) when third-party scripts loaded.
 
 ### DevOps — operational relaxations applied here
+
 - devops Items 1-9 (CI/CD foundation) — Mandatory.
 - Items 10-11 (image scan + signing) — Mandatory.
 - Items 12-17 (runtime hardening + zero-downtime) — Mandatory.
@@ -168,6 +174,7 @@ For internal tool, the keystone items are:
 - **Typically SKIP (document in ADR per Item 28):** Item 30 (WAF + DDoS — VPN-fronted has no public surface), Item 38 (anti-affinity — single AZ acceptable), Item 39 (canary — small user base, blue/green sufficient), Item 40 (multi-region — single region acceptable at 99%), Item 53 (out-of-band status page — internal Slack notification sufficient).
 
 ### SRE — relaxed targets
+
 - sre Items 1-34 — Mandatory at relaxed thresholds. SLO target may be 99% (not 99.9%); error budget 1% (~7h/month).
 - Item 47 (region-staggered config rollout) — Mandatory.
 - Item 17 (symptom-based alerts) — Mandatory; pager goes off when ops users can't perform work, not when CPU >80%.
@@ -178,6 +185,7 @@ For internal tool, the keystone items are:
 - Item 39 (cost anomaly) — often fires.
 
 ### QA — backward-compat / load-test relaxed
+
 - qa Items 1-28 — Mandatory.
 - Item 40 (test-data PII hygiene) — Mandatory; internal tools often handle production data.
 - Item 27 (a11y assertions) — Mandatory; internal-tool a11y required by ADA in many jurisdictions for employer-provided tools.
@@ -217,21 +225,27 @@ For internal tool, the keystone items are:
 ## OUTPUT FORMAT
 
 ### Section 1 — Items addressed
+
 - `[domain.item N] [name]: [how, 10-25 words]`
 
 ### Section 2 — Items missing
+
 - `[domain.item N] [name]: [minimum addition, 15-30 words]`
 
 ### Section 3 — Operational relaxations (state explicitly)
+
 For each operational item you intend to skip (typically: WAF, anti-affinity, canary, multi-region, status page, RUM, pager rotation), state explicitly that you've decided to skip it AND document the decision in an ADR. If your CONTEXT changes the picture (e.g., mission-critical), reverse the skip.
 
 ### Section 4 — Top 5 highest-leverage items for internal tool
+
 Profile baseline ranking: 1. BOLA (security 6 — insider threat) → 2. audit log (security 27) → 3. backup discipline + custody (database 21+22+33) → 4. RLS for departmental tenancy (security 8 + database 10) → 5. rate limiting per identity (security 28 — runaway script defense). Adjust if CONTEXT changes the ranking.
 
 ### Section 5 — IdP delegation verification
+
 Confirm your IdP (Okta/Auth0/Azure AD/Google Workspace) implements: Item 1 (Argon2id), Item 2 (OAuth 2.1 + PKCE), Item 4 (login rate limit + non-DoS lockout), Item 34 (MFA), Item 46 (HIBP). If any is unconfirmed, that item flips back to your responsibility.
 
 ### Section 6 — Verdict
+
 SHIP-AS-IS | REWORK-FOR-MVP | RESTART-PLAN — one sentence why.
 
 END PROMPT

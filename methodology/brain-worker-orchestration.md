@@ -18,6 +18,7 @@ Komplexe AI-Coding-Tasks, die in einem einzelnen Chat-Fenster nicht qualitativ e
 Drei Architektur-Pfade existieren (Pure Subagent, Hybrid, Pure Terminal). **Hybrid ist Default** für Tasks mit Multi-Rollen-Tiefe.
 
 Die Methodik steht oder fällt mit:
+
 1. **Rigide Worker-Briefings** (identisches Template, harte Mindest-Anforderungen)
 2. **Inkrementelles Schreiben** (Worker schreiben Output-Files inkrementell, nicht erst am Ende)
 3. **Quality-Gates** (vor Akzeptanz: Format, Vollzähligkeit, Quellen, Verifikation)
@@ -29,6 +30,7 @@ Die Methodik steht oder fällt mit:
 ## 1. Das Problem, das diese Methodik löst
 
 ### 1.1 Symptom-Ebene
+
 Jeder kennt diese Failure-Modes bei AI-Coding-Tools mit komplexen Tasks:
 
 - **Context-Window-Erschöpfung mitten im Task** — Modell vergisst frühere Anforderungen
@@ -68,6 +70,7 @@ Das Brain-Terminal ist der **Architekt und Reviewer**. Es hat folgende Aufgaben:
 - **Konsolidierung:** Final Synthesis aller Worker-Outputs in das Master-Artefakt.
 
 **Was das Brain NIE tut:**
+
 - Production-Code schreiben
 - Tiefe Recherche selbst durchführen (gehört zu Workern)
 - Detail-Implementation (gehört zu Workern)
@@ -85,6 +88,7 @@ Ein Worker ist eine **isolierte AI-Instanz** mit folgenden Eigenschaften:
 - Liefert am Ende einen kurzen Status-Report zurück, **nicht den vollen Output**
 
 **Worker können sein:**
+
 - Ein **separates Terminal-Fenster** mit `claude --dangerously-skip-permissions` (oder Cursor Composer in Agent-Mode, Cline-Session, etc.)
 - Ein **Subagent-Call** innerhalb der Brain-Session (z. B. Claude Code's `Agent`-Tool)
 
@@ -109,18 +113,21 @@ Drei Gründe, warum Brain und Worker getrennte Context-Windows haben müssen:
 **Setup:** Brain-Session startet alle Worker als Subagent-Calls innerhalb der eigenen Session (z. B. `Agent`-Tool in Claude Code). Subagents schreiben Files, Brain reviewt, alles in einer Session.
 
 **Stärken:**
+
 - **Stabilität:** Wenn Subagent failt, restartet Brain ihn sofort mit Re-Brief, kein User-Eingriff nötig.
 - **Konsistenz:** Alle Subagents laufen mit identischen Tool-Defaults, identischer Permission-Mode, gleichem Modell.
 - **Aufwand:** User muss nur "ja, starte" sagen.
 - **Realtime-Quality-Gates:** Brain sieht Output direkt nach Subagent-Ende, kann sofort Re-Brief auslösen.
 
 **Schwächen:**
+
 - **Begrenzte Tiefe pro Worker:** Subagent-Context-Window typisch ~200k, davon viel für Briefing/Tools weg. Effektiv 100-150k für Recherche — knapp für tiefe Multi-Quellen-Recherche.
 - **Worker-Timeout-Risk:** Subagents haben implizite Zeit-Limits (typisch 5-30 Min). Lange Recherche bricht ab.
 - **Crash-Pattern:** Wenn Brain-Session crasht, sind laufende Subagents weg, ihr Zwischenstand auch (außer sie haben in Files geschrieben).
 - **Token-Konzentration:** Alle Tokens laufen über das Brain-Konto. Hohe Spike-Last.
 
 **Wann Pfad A optimal ist:**
+
 - Tasks mit kurzen, deterministischen Sub-Steps (Konsolidierung, Format-Konvertierung, Adversarial-Review nach Existing-Outputs)
 - Wenn User keinen manuellen Aufwand investieren will
 - Wenn Recovery-Latenz wichtiger ist als Output-Tiefe
@@ -128,22 +135,26 @@ Drei Gründe, warum Brain und Worker getrennte Context-Windows haben müssen:
 ### 3.2 Pfad B — Hybrid (Empfohlener Default)
 
 **Setup:**
+
 - **Brain:** macht Foundation-Arbeit selbst inline (Repo-Setup, Templates, Briefing-Files)
 - **Tiefe-Research-Phasen:** echte separate Terminal-Worker mit `--dangerously-skip-permissions`
 - **Konsolidierungs-/Adversarial-/Integrations-Phasen:** Subagents (kürzer, deterministischer)
 
 **Stärken:**
+
 - **Maximale Output-Tiefe:** Jeder Tiefe-Worker nutzt sein volles Context-Window für einen einzigen Task
 - **Crash-Resilienz:** Worker-Outputs liegen in Files, Brain-Session-Crash ist nicht-kritisch
 - **Token-Verteilung:** Worker haben eigene Token-Budgets, Brain trägt nur Konsolidierung
 - **Echtes `--dangerously-skip-permissions`:** Worker laufen mit voller Autonomie ohne Permission-Prompts
 
 **Schwächen:**
+
 - **Konsistenz-Risk:** Verschiedene Terminals können verschiedene Modelle, CLAUDE.md-States oder Settings haben → Drift
 - **Setup-Aufwand:** User muss N Terminal-Fenster öffnen und starten (5-10 Min)
 - **Review-Latenz:** Brain reviewt erst nach "alle fertig"-Signal, nicht in Echtzeit
 
 **Wann Pfad B optimal ist:**
+
 - Multi-Rollen-Knowledge-Bases (jede Rolle braucht echte Recherche-Tiefe)
 - Long-Running-Recherche (mehrere Stunden pro Sub-Task)
 - Wenn maximaler Output-Wert das oberste Ziel ist
@@ -154,16 +165,19 @@ Drei Gründe, warum Brain und Worker getrennte Context-Windows haben müssen:
 **Setup:** Alles läuft in separaten Terminals. User orchestriert manuell. Brain ist nur Konsolidierungs-Schicht ganz am Ende.
 
 **Stärken:**
+
 - **Maximale Token-Verteilung**
 - **Maximale Worker-Autonomie**
 - **Brain-Crash hat null Impact**
 
 **Schwächen:**
+
 - **Hoher User-Aufwand:** alle Phasen-Übergänge manuell
 - **Keine Inter-Phasen-Quality-Gates:** Sammel-Review am Ende, viele Re-Briefs gleichzeitig
 - **Konsistenz-Risk maximal**
 
 **Wann Pfad C optimal ist:**
+
 - Wenn der User selbst Senior genug ist, die Quality-Gates manuell zu fahren
 - Wenn das Projekt wirklich unabhängige Streams hat, die nicht aufeinander aufbauen
 - Selten optimal — meist ist Hybrid besser
@@ -520,6 +534,7 @@ Nach jedem fertigen Item: `<!-- ITEM-N COMPLETE -->`. Bei Re-Start des Workers: 
 Worker schreibt parallel zur Output-Datei eine `_verification.md`, in der er **selbst** seine Compliance prüft. Macht Brain-Review effizienter — Brain prüft die Verifikation, nicht jedes Item einzeln.
 
 **Implementation:**
+
 ```markdown
 # Verification — [Worker-Name]
 - Items total: 27 (Mindest: 25) ✓
@@ -567,41 +582,49 @@ Re-Briefs müssen idempotent sein: ein Worker, der zweimal denselben Re-Brief be
 Liste der typischen Failure-Modes und ihrer Recovery-Patterns.
 
 ### 8.1 Worker liefert zu wenig Items
+
 - **Symptom:** 18 Items statt geforderter 25
 - **Diagnose:** Worker hat zu früh aufgehört, oder Mindest-Anforderung nicht im Briefing-Frontmatter scharf genug
 - **Recovery:** Re-Brief mit "ergänze 7 weitere Items mit Fokus auf [Lücke X, Y, Z]". Bestehende 18 nicht anfassen.
 
 ### 8.2 Worker halluziniert Quellen
+
 - **Symptom:** Stichprobe zeigt: zitierter URL liefert 404, oder Inhalt der Quelle deckt Item nicht
 - **Diagnose:** Worker hat unter Zeit-Druck Quellen erfunden
 - **Recovery:** Re-Brief mit konkreten Item-Nummern, "verifiziere und ersetze Quellen". Plus Tightening: in zukünftigen Briefings expliziter Hinweis "halluzinierte Quellen sind sofortiger Output-Reject"
 
 ### 8.3 Worker driftet in Output-Format
+
 - **Symptom:** Item 1-15 im 7-Felder-Format, Item 16-25 nur 4 Felder
 - **Diagnose:** Context-Window-Erschöpfung, Worker fasst sich kürzer um Tokens zu sparen
 - **Recovery:** Re-Brief mit konkreten Item-Nummern, "vervollständige fehlende Felder". Diagnose-Frage: war das Briefing zu lang? Wenn ja: in zukünftigen Briefings das Item-Template als separate Datei referenzieren statt inline-duplizieren
 
 ### 8.4 Worker-Output ist generisch / schwammig
+
 - **Symptom:** Items wie "Use proper logging", "Configure firewall correctly"
 - **Diagnose:** Worker hat sich nicht in Senior-Identity geankert
 - **Recovery:** Re-Brief mit Identity-Verstärkung ("Du bist Senior X. Ein Generalist würde 'use proper logging' schreiben. Du schreibst 'use structured JSON logs with trace-id propagation, ship to OpenSearch with 30-day retention, alert on log-level=error rate >0.5% over 5min window'.")
 
 ### 8.5 Brain-Session crasht während Subagents laufen
+
 - **Symptom:** Session weg, Subagent-Status unbekannt
 - **Diagnose:** Subagents haben keinen User-Side-State
 - **Recovery:** User startet neue Brain-Session, Brain liest Worker-Output-Files, identifiziert wo abgebrochen, neue Subagents für offene Tasks. Wichtig: Subagents schreiben **immer** in Files, niemals nur in Conversation-Output.
 
 ### 8.6 Zwei Worker liefern widersprüchliche Items
+
 - **Symptom:** Worker A (Security) sagt "X mandatory", Worker B (DevOps) sagt "X anti-pattern"
 - **Diagnose:** Domain-Grenzen unklar im Taxonomy-File, oder echte fachliche Spannung
 - **Recovery:** Brain-Entscheidung. Konflikt explizit in `_conflicts.md` dokumentieren, mit Rationale wer recht hat. Adversarial-Phase soll solche Konflikte gezielt suchen.
 
 ### 8.7 Quality-Gate-Loop (Worker failt mehrfach)
+
 - **Symptom:** 3× Re-Brief, immer noch Probleme
 - **Diagnose:** Briefing ist strukturell unklar, oder Modell-Fit ist falsch
 - **Recovery:** Stop. Brain analysiert das Briefing-File auf Schwächen. Möglich: Briefing in 2 kleinere Worker splitten. Oder anderes Modell für diesen Worker verwenden (z. B. Opus statt Sonnet bei besonders nuancierten Domains).
 
 ### 8.8 Tokens-Budget erschöpft mid-Phase
+
 - **Symptom:** User sieht Rate-Limit oder Quota-Wall
 - **Diagnose:** Token-Konzentration zu hoch
 - **Recovery:** Pause. Brain wechselt von Subagent-Pfad auf Terminal-Pfad für nachfolgende Worker (verteilt Token-Last auf andere Sessions/Konten). Falls weitere Phasen anstehen: warten auf Reset oder externe Worker.
@@ -651,6 +674,7 @@ claude --dangerously-skip-permissions
 ### Schritt 3 — Worker arbeiten (~3-8h, parallel)
 
 Jeder Worker:
+
 1. Liest sein Briefing
 2. Liest `_shared/item-template.md` und `_shared/source-tier-index.md`
 3. Erstellt Output-Datei mit Header
@@ -666,6 +690,7 @@ User checkt nicht jeden Output, nur Existenz der `_verification.md` für jeden W
 ### Schritt 5 — Brain reviewt (~1-2h)
 
 Brain durchläuft Quality-Gates für jeden Worker:
+
 1. Liest jeweils `_verification.md` zuerst
 2. Stichproben-Test auf 3-5 Items pro Worker (Format, Quellen-Validität, Tiefe)
 3. Cross-Worker-Konsistenz-Check
@@ -685,6 +710,7 @@ Subagent mit Briefing:
 ### Schritt 8 — Distribution (4 Subagents parallel, ~2h)
 
 4 Subagents parallel:
+
 - Cursor-Rules-Konvertierung
 - Cline-Custom-Instructions-Konvertierung
 - Aider-CONVENTIONS-Konvertierung
@@ -705,51 +731,61 @@ Final Subagent: README, Demo-GIF-Script, Marketing-Drafts.
 Alle diese habe ich (oder andere Brain-Sessions) schon mal gemacht. Sie killen den Workflow.
 
 ### 10.1 Schwammige Briefings
+
 **Pattern:** "Recherchiere Mandatory-Items für Security."
 **Problem:** Worker driftet, Output ist generic.
 **Fix:** Briefing mit rigidem Identity-Anker, Mindest-Item-Anzahl, Pflicht-Felder, Quellen-Tier, Anti-Patterns.
 
 ### 10.2 Brain macht Recherche selbst
+
 **Pattern:** Brain hat "kurz" eine Sub-Recherche selbst gemacht.
 **Problem:** Brain-Context-Window verbrannt, kann nicht mehr sauber konsolidieren.
 **Fix:** Disziplin. Brain delegiert IMMER tiefe Recherche.
 
 ### 10.3 Worker schreibt erst am Ende
+
 **Pattern:** Worker schreibt 3 Stunden lang, dann großer Output-Block.
 **Problem:** Crash = alles weg.
 **Fix:** Briefing zwingt inkrementelles Schreiben.
 
 ### 10.4 Quality-Gate übersprungen
+
 **Pattern:** Brain sieht Output schaut OK aus, leitet weiter.
 **Problem:** Lücken propagieren in nachfolgende Phasen, Synthesizer baut auf falschem Material.
 **Fix:** Gates sind nicht-verhandelbar.
 
 ### 10.5 Zu viele Worker parallel
+
 **Pattern:** 12 Worker gleichzeitig.
 **Problem:** Brain kann 12 nicht reviewen, User kann 12 nicht orchestrieren.
 **Fix:** Max 5-7 parallel. Wenn mehr nötig: in Wellen.
 
 ### 10.6 Worker-Briefings ohne Stop-Condition
+
 **Pattern:** "Schreibe so viel du kannst."
 **Problem:** Worker schreibt bis Token-Limit, Output unvollständig oder driftet am Ende.
 **Fix:** Klare Stop-Condition (Mindest-Anzahl + Verifikation + COMPLETE-Marker).
 
 ### 10.7 Konfliktauflösung im Synthesizer
+
 **Pattern:** Synthesizer entscheidet still, welcher Worker recht hat, wenn sie sich widersprechen.
 **Problem:** Verloren geht die Diagnose: war es Domain-Grenzen-Problem oder echter fachlicher Konflikt?
 **Fix:** Adversarial-Phase identifiziert Konflikte explizit, Brain entscheidet, Synthesizer dokumentiert.
 
 ### 10.8 README zuerst
+
 **Pattern:** Brain schreibt schönen README zu Anfang.
 **Problem:** README ist Marketing für etwas, das noch nicht existiert. Bias des Pitches drift in Inhalt.
 **Fix:** README zuletzt, basierend auf was tatsächlich entstanden ist.
 
 ### 10.9 Single-Tool-Lock-In
+
 **Pattern:** Output ist nur als Claude-Code-Skill nutzbar.
 **Problem:** Halbiert Reichweite.
 **Fix:** Tool-agnostische Markdown-Source-of-Truth, Tool-spezifische Layer obendrauf.
 
 ### 10.10 Ignorieren der Quellen-Disziplin
+
 **Pattern:** Worker zitiert Reddit/Medium großzügig.
 **Problem:** Output verliert Glaubwürdigkeit beim Senior-Reviewer.
 **Fix:** Tier-1-Quellen-Liste im Briefing, Mindest-Quellen-Anzahl, Adversarial-Check auf Halluzinationen.
@@ -763,6 +799,7 @@ Diese Methodik ist Skill-konvertierbar. Im Folgenden: wie das geht für verschie
 ### 11.1 Claude Code Skill
 
 Verzeichnis-Struktur:
+
 ```
 .claude/skills/brain-worker-orchestration/
 ├── SKILL.md                            # Skill-Manifest
@@ -778,6 +815,7 @@ Verzeichnis-Struktur:
 ```
 
 `SKILL.md` Frontmatter:
+
 ```yaml
 ---
 name: brain-worker-orchestration
@@ -789,6 +827,7 @@ description: Use when starting a complex multi-phase task that needs Brain-Worke
 ```
 
 Skill-Body:
+
 1. Liest aktuelles Project-Scope
 2. Schlägt Worker-Aufteilung vor (basierend auf Heuristik aus Abschnitt 3.4)
 3. Generiert Briefing-Files in `.planning/worker-briefings/`
@@ -798,6 +837,7 @@ Skill-Body:
 ### 11.2 Cursor Rule
 
 `.cursor/rules/brain-worker-orchestration.mdc`:
+
 ```markdown
 ---
 description: Brain-Worker pattern for complex multi-phase tasks
@@ -813,6 +853,7 @@ When user starts a complex task requiring multiple parallel sub-tasks
 ### 11.3 Cline Custom Instructions
 
 In `.clinerules`:
+
 ```
 [gleiche Embedded-Summary + Templates wie Cursor-Variante]
 ```
@@ -820,6 +861,7 @@ In `.clinerules`:
 ### 11.4 Aider Conventions
 
 In `CONVENTIONS.md` im Projekt-Root:
+
 ```
 For multi-phase work: split into Brain (planning) and Worker (execution) sessions.
 Use template at templates/worker-briefing.template.md.
@@ -829,6 +871,7 @@ Apply quality gates from templates/quality-gates.md before phase transitions.
 ### 11.5 Plain-Prompt-Template (für jeden anderen LLM)
 
 Eine `prompt-templates/start-brain-worker.md` mit copy-paste-ready Prompt:
+
 ```
 You are a Brain orchestrator. Apply the Brain-Worker pattern to the following task:
 
@@ -849,15 +892,19 @@ Output:
 Die Methodik skaliert mit Task-Größe. Drei Kalibrierungs-Stufen:
 
 ### 12.1 Klein (1-3 Sub-Tasks, <2h Wall-Clock)
+
 **Empfehlung:** Brain-Worker-Overhead nicht nötig. Inline arbeiten oder maximal 1-2 Subagents.
 
 ### 12.2 Mittel (3-7 Sub-Tasks, 2-12h Wall-Clock)
+
 **Empfehlung:** Pfad A (Pure Subagent). Briefings als Inline-Prompts. Quality-Gates light (manuell pro Output).
 
 ### 12.3 Groß (7+ Sub-Tasks, >12h Wall-Clock, Multi-Domain-Tiefe)
+
 **Empfehlung:** Pfad B (Hybrid). Volle Methodik wie in dieser Datei beschrieben.
 
 ### 12.4 Sehr groß (Multi-Tag, mehrere Domain-Experten-Outputs)
+
 **Empfehlung:** Pfad B mit Phase-Splits. Ggf. mehrere Brain-Sessions über Tage hinweg, mit Vault/Markdown-Files als persistentem State.
 
 ### 12.5 Adaptierungs-Dimensionen
@@ -879,34 +926,41 @@ Die Methodik bleibt gleich, einzelne Dimensionen passen sich an:
 ## 13. Praktische Tipps aus Erfahrung
 
 ### 13.1 Modell-Wahl pro Worker
+
 - **Brain:** stärkstes verfügbares Reasoning-Modell (Opus, GPT-5-Reasoning, etc.)
 - **Tiefe-Research-Worker:** stärkstes Modell mit Web-Tools, lange Context-Windows
 - **Konsolidierungs-Subagents:** mittleres Modell reicht (Sonnet/Haiku-class) — Aufgabe ist deterministisch
 
 ### 13.2 Token-Budget-Management
+
 - Worker-Briefings KURZ halten (<3000 Tokens), aber präzise
 - Item-Templates als separate Datei, nicht inline duplizieren
 - Worker-Output-Reports sind **Status**, nicht **Inhalt** — Inhalt ist in Files
 
 ### 13.3 Vault-Integration (wenn vorhanden)
+
 - Output-Files in versioniertem Repo, nicht nur auf Desktop
 - Briefing-Files auch versioniert — sie sind Teil der Methode
 - Sessions zwischen Tagen: Brain liest Vault-State, statt Conversation-Memory zu erfordern
 
 ### 13.4 User-Aufmerksamkeit ökonomisch nutzen
+
 - User soll nicht jeden Worker-Output lesen müssen
 - User-Touch-Points: Terminal-Setup (1×), "fertig"-Signal (1× pro Phase), Final-Review (1× am Ende)
 - Brain trägt die Detail-Last
 
 ### 13.5 Wenn ein Worker-Pfad scheitert
+
 - **Nicht** denselben Pfad mit gleichem Briefing 3× neustarten
 - Nach 2× Fail: Briefing analysieren, ggf. splitten, ggf. anderes Modell
 
 ### 13.6 Konsolidierungs-Hygiene
+
 - Synthesizer nimmt **nur validierte** Worker-Outputs als Input
 - Wenn ein Worker nicht durchs Gate kommt, wird er **nicht** in Synthesis eingebunden — eher Synthesis pausiert
 
 ### 13.7 Beispiel-Driven Briefings
+
 - Wenn möglich, einem Worker ein Beispiel-Item im perfekten Format mitgeben (1-2 Stück)
 - Worker hat dann konkretes Vorbild, nicht abstrakte Felder-Liste
 - Achtung: das Beispiel sollte aus einer anderen Domain sein, damit Worker es nicht copy-pasted

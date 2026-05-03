@@ -6,6 +6,7 @@ Title-case title (subreddit convention). ~430 words body.
 ---
 
 **Title:**
+
 ```
 I Built a 314-Item Senior-Engineering Checklist Specifically for AI-Generated SaaS. Here's Why You'll Want It Before Your Next Build.
 ```
@@ -86,6 +87,7 @@ Happy to answer questions in the comments.
 **Three asks.** The third ask ("tell me why I'm wrong") is the rare-and-effective r/SaaS move. Most launch posts on the subreddit are sycophancy bait; explicitly inviting disagreement is differentiating and tends to bring out the high-quality commenters.
 
 **What NOT to include:**
+
 - Any mention of "Show HN went well" — cross-platform crowing is hostile on Reddit.
 - Star counts. r/SaaS readers reflexively distrust them.
 - Calls to action like "follow me on Twitter" — bans the post on most subreddits including r/SaaS.

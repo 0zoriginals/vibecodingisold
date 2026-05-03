@@ -42,6 +42,7 @@ Identify the ≤5 Critical User Journeys (CUJs) of the product (e.g., sign-up, l
 Without ratio-form SLIs over valid events, you cannot compute SLO compliance over a window — every "uptime" claim becomes a hand-wave. Aggregate uptime from a status page is not an SLI: it includes invalid traffic (404s, pre-auth 401s, client aborts) that distort the signal in both directions. Stripe Engineering's published reliability work explicitly attributes their per-API SLI taxonomy to this distinction: a journey-scoped ratio shows that "sign-up is degraded while checkout is fine," which a single uptime gauge buries. Without journey-scoped SLIs, the freeze-policy in Item 3 has no input data and the multi-burn-rate alerts in Item 4 cannot be expressed.
 
 **3. Minimum implementation:**
+
 ```typescript
 // src/observability/sli.ts — Stack: Express + prom-client
 import client from 'prom-client';
@@ -73,6 +74,7 @@ export function sliMiddleware(req, res, next) {
   next();
 }
 ```
+
 ```yaml
 # prometheus/rules/sli.yml — recording rules expose SLI ratios for SLO eval
 groups:
@@ -100,12 +102,14 @@ SLI from server-side metric misses outages where the user can't reach the server
 Training-data underrepresentation: the SLO-as-ratio formulation is rare in tutorials, which conflate "uptime monitoring" with "ping a /health endpoint and chart green/red". LLMs trained on observability blog posts produce dashboards-and-alerts code without the upstream SLI definition that makes downstream alerts meaningful. The result is a Prometheus deployment where dashboards exist but `sli:*:ratio_*` recording rules do not — you can graph latency but cannot answer "are we meeting our SLO."
 
 **7. Sources (≥2 Tier-1 primary):**
+
 - Site Reliability Workbook Ch. 2 ("Implementing SLOs") — Tier 1
 - Site Reliability Engineering Book Ch. 4 ("Service Level Objectives") — Tier 1
-- Stripe Engineering: "Online migrations at scale" (uses per-journey SLI framing) — https://stripe.com/blog/online-migrations — Tier 1
-- Google SRE Workbook: "Implementing SLOs" — https://sre.google/workbook/implementing-slos/ — Tier 1
+- Stripe Engineering: "Online migrations at scale" (uses per-journey SLI framing) — <https://stripe.com/blog/online-migrations> — Tier 1
+- Google SRE Workbook: "Implementing SLOs" — <https://sre.google/workbook/implementing-slos/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: backend.md (HTTP error semantics that feed `status_class`), Item 4 (burn-rate alert consumes these recording rules), Item 13 (cardinality discipline on `journey` label), Item 32 (synthetic probes for client-side SLI complement).
 - Required for: Items 2, 3, 4, 5, 17, 29 (every SLO-derived item depends on these recording rules existing).
 
@@ -126,6 +130,7 @@ For each SLI from Item 1, set an SLO target that is justified by either (a) meas
 SRE Workbook Ch. 2 explicitly warns against "aspirational SLOs" — targets above measured baseline immediately exhaust error budget on routine deploys, training the team to ignore the alerts that follow. The cost of one extra "nine" above 99.9% is roughly an order of magnitude in infrastructure spend (multi-region, redundant dependencies, autonomous failover); a free-tier feature priced at "we'll get to it" cannot afford 99.99%. Conversely, an SLO set below user tolerance (e.g., 95% on payment) burns trust the first time it's "compliant but broken". The target is an engineering input, not a marketing output.
 
 **3. Minimum implementation:**
+
 ```yaml
 # slos/checkout.yaml — OpenSLO format, generates Prometheus rules via Sloth
 apiVersion: openslo/v1
@@ -156,6 +161,7 @@ spec:
     - target: 0.99    # 99% of requests under 1s — chosen from CUJ user-research
       displayName: p95 < 1s
 ```
+
 ```typescript
 // scripts/check-slo-realism.ts — fail CI if SLO target > current 28d compliance
 import { query } from './prom-client.js';
@@ -177,12 +183,14 @@ A 28d rolling window obscures regressions in week 1 — pair with a 1d/7d second
 Path-of-least-resistance bias: when asked "set up an SLO", LLMs default to the single most-cited round number from training data — 99.99% — because tutorial blog posts use it as the example. The trade-off math (cost of each nine, dependency multiplication, error-budget consequence) is subtle and stack-specific, so it gets dropped. The result is a service with a 99.99% target on a single-AZ Postgres deployment whose underlying reliability tops out at ~99.6%.
 
 **7. Sources (≥2 Tier-1 primary):**
+
 - Site Reliability Workbook Ch. 2 ("Implementing SLOs") — Tier 1
 - Site Reliability Engineering Book Ch. 4 ("Service Level Objectives") — Tier 1
-- Google SRE Workbook: "The Art of SLOs" — https://sre.google/workbook/art-of-slos/ — Tier 1
-- OpenSLO Specification — https://github.com/OpenSLO/OpenSLO — Tier 1
+- Google SRE Workbook: "The Art of SLOs" — <https://sre.google/workbook/art-of-slos/> — Tier 1
+- OpenSLO Specification — <https://github.com/OpenSLO/OpenSLO> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 1 (SLI ratios), Item 3 (error budget computed from this target), Item 5 (SLO catalog).
 - Conflicts with: marketing SLA promises that pre-date measurement.
 - Required for: Item 4 (burn-rate alert thresholds derive from `1 - target`).
@@ -204,6 +212,7 @@ Document an Error-Budget Policy in the repo (`docs/error-budget-policy.md`) cove
 SRE Workbook Ch. 4 documents the central failure of budget-less reliability work: without a pre-agreed policy, every burn-down becomes a per-incident negotiation between "ship the feature" and "stabilize", and product wins every time because reliability work has no scheduled slot. The policy is the *only* thing that converts a number on a dashboard into product-prioritization input. Companies that adopted SLOs without an explicit freeze policy (Google's own early adoption, documented in Workbook Ch. 4) saw SLO compliance drift downward over 12-18 months because alerts fired but nobody paused features.
 
 **3. Minimum implementation:**
+
 ```markdown
 # docs/error-budget-policy.md
 ## Active SLOs and budget
@@ -223,6 +232,7 @@ SRE Workbook Ch. 4 documents the central failure of budget-less reliability work
 ## requires CEO sign-off; logged in INCIDENT_LOG.md.
 ## Lifted when: budget recovers to 50%+ remaining, OR window rolls over.
 ```
+
 ```yaml
 # prometheus/rules/error_budget.yml — exposes burn rate as a metric usable in alerts
 - record: slo:checkout:budget_remaining
@@ -250,11 +260,13 @@ Confirm both signatures present on `docs/error-budget-policy.md`. Run a tabletop
 Implicit-assumption gap: LLMs treat policy/process artifacts as "human paperwork, not code", so they generate the alerting rule without the surrounding policy document, owner sign-off, or freeze workflow. The result is an alert that fires for months while engineers click "acknowledge" because no agreed action follows.
 
 **7. Sources (≥2 Tier-1 primary):**
+
 - Site Reliability Workbook Ch. 4 ("SLO Engineering Case Studies", error budget policy) — Tier 1
 - Site Reliability Engineering Book Ch. 3 ("Embracing Risk") — Tier 1
-- Google SRE Workbook: "Implementing SLOs" — https://sre.google/workbook/implementing-slos/ — Tier 1
+- Google SRE Workbook: "Implementing SLOs" — <https://sre.google/workbook/implementing-slos/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 2 (target), Item 4 (burn-rate alert), devops.md (deploy freeze enforcement at CI level).
 - Required for: Item 4 (alerts route to the freeze workflow this policy defines).
 
@@ -275,6 +287,7 @@ Per SLO, configure two alert pairs: (a) **fast burn** — `burn_rate × short_wi
 SRE Workbook Ch. 5 derives the multi-window multi-burn-rate scheme as the optimal trade-off between detection time, false-positive rate, and reset time. Single-window threshold alerts have one of: (a) too short → false-pages; (b) too long → real outages detected after damage; (c) symmetric → both. Without burn-rate alerts an SLO is decoration. The 14.4 / 6 numbers are derived: at 14.4× normal-burn over 1 hour, you've consumed 1h × 14.4 / (28d × 24h) ≈ 2.1% of budget, the threshold at which a P0 page is justified.
 
 **3. Minimum implementation:**
+
 ```yaml
 # prometheus/rules/slo_alerts.yml
 groups:
@@ -319,11 +332,13 @@ Inject 100% errors for 5 minutes against checkout in staging — fast-burn alert
 Training-data underrepresentation: multi-window multi-burn-rate alerting was published in the 2018 SRE Workbook (Ch. 5) but is rare in pre-2020 tutorials, which dominate training data. Asked for a "Prometheus alert on error rate", LLMs reach for `rate(http_5xx[5m]) > 0.01`, the single-threshold pattern that Workbook Ch. 5 explicitly refutes. The math derivation (14.4, 6) is also rarely shown, so even when an LLM produces a multi-window alert, the constants are picked from a single example post and don't match the SLO target.
 
 **7. Sources (≥2 Tier-1 primary):**
+
 - Site Reliability Workbook Ch. 5 ("Alerting on SLOs") — Tier 1
-- Google SRE Workbook: "Alerting on SLOs" — https://sre.google/workbook/alerting-on-slos/ — Tier 1
-- Prometheus Documentation: "Alerting Rules" — https://prometheus.io/docs/prometheus/latest/configuration/alerting_rules/ — Tier 1
+- Google SRE Workbook: "Alerting on SLOs" — <https://sre.google/workbook/alerting-on-slos/> — Tier 1
+- Prometheus Documentation: "Alerting Rules" — <https://prometheus.io/docs/prometheus/latest/configuration/alerting_rules/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 1 (SLIs), Item 3 (freeze policy consuming these alerts), Item 17 (symptom-based principle), Item 18 (runbook_url).
 - Required for: Item 19 (severity tiers), Item 29 (SLO dashboard panels).
 
@@ -344,6 +359,7 @@ A single repo file `docs/slo-catalog.md` (or `slos/README.md`) lists every SLO w
 SRE Workbook Ch. 2 documents that orphan SLOs go stale within 6 months — targets become irrelevant when the underlying CUJ changes (UI rewrite, new payment provider) and nobody updates them. The result is alerts firing against a target that no longer represents user experience, which trains the team to ignore them. Without named ownership, the question "should we still have this SLO?" has no answer. The catalog is the audit trail that lets a new on-call engineer answer "what is this alert about" in <60 seconds.
 
 **3. Minimum implementation:**
+
 ```markdown
 # docs/slo-catalog.md
 | SLO | Owner | Target | Current 28d | Last Review | Retire When |
@@ -362,6 +378,7 @@ SRE Workbook Ch. 2 documents that orphan SLOs go stale within 6 months — targe
 2. CODEOWNERS for `slos/<name>.yaml` set to owning team
 3. Recording rules (Item 1) AND alerts (Item 4) ship in same PR
 ```
+
 ```text
 # .github/CODEOWNERS — paths that must have an owner reviewer
 slos/checkout-*.yaml @org/payments-team
@@ -379,11 +396,13 @@ slos/*.yaml @org/sre-team   # fallback owner for review
 Implicit-assumption gap: LLMs generate the alert YAML when asked but treat the catalog/ownership/review as "human governance, out of scope". The catalog is also the kind of cross-cutting artifact that doesn't show up in any one tutorial — it's emergent from running multiple SLOs over time, so it's underrepresented in training data.
 
 **7. Sources (≥2 Tier-1 primary):**
+
 - Site Reliability Workbook Ch. 2 ("Implementing SLOs") — Tier 1
 - Site Reliability Engineering Book Ch. 4 ("Service Level Objectives") — Tier 1
-- Google SRE Workbook: "SLO Engineering Case Studies" — https://sre.google/workbook/slo-engineering-case-studies/ — Tier 1
+- Google SRE Workbook: "SLO Engineering Case Studies" — <https://sre.google/workbook/slo-engineering-case-studies/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Items 1, 2, 3, 4 (the catalog indexes them), devops.md Item 1 (CODEOWNERS).
 - Required for: Item 19 (severity tiers reference SLO names from this catalog).
 
@@ -404,6 +423,7 @@ All logs emit single-line JSON via a structured logger (pino, winston, bunyan; p
 SRE Book Ch. 16 ("Tracking Outages") documents that unstructured logs at production volume require regex parsing in the query path, which is 10-100× more expensive than indexed JSON-field queries; the cost differential drives teams to "we'll keep 1 day of logs" decisions that then bite during multi-day incident reconstruction. AWS Builders Library "Instrumenting distributed systems for operational visibility" specifies single-line JSON as the operational standard precisely because grep on multi-line records loses field semantics across line boundaries. A common AI-coded failure mode: the first incident reveals that `console.log` strings are the only signal, the team spends 6 hours grep-ing during the outage, and then commits to "we'll fix logs after this" — the same promise as the previous incident.
 
 **3. Minimum implementation:**
+
 ```typescript
 // src/observability/logger.ts — Stack: pino
 import pino from 'pino';
@@ -429,6 +449,7 @@ export const logger = pino({
 logger.info({ userId, tenantId, route: '/checkout' }, 'checkout requested');
 logger.error({ err, orderId }, 'checkout failed');  // pino auto-serializes Error to {type, message, stack}
 ```
+
 ```javascript
 // .eslintrc.cjs — block console.* in committed code
 module.exports = {
@@ -451,11 +472,13 @@ Pino at >50k log-lines/s saturates the JSON-serializer thread on a single-core V
 Tutorial-era preference: the overwhelming majority of Node tutorials in training data use `console.log` as the sole logging mechanism — it's the path-of-least-resistance default for "show me a running server in 20 lines". LLMs generate `console.log("user ${id} logged in")` instinctively because that's what 90% of their training examples do. The transition to structured logging is a project-level decision LLMs don't make unless explicitly instructed.
 
 **7. Sources (≥2 Tier-1 primary):**
+
 - Site Reliability Engineering Book Ch. 16 ("Tracking Outages") — Tier 1
-- AWS Builders Library: "Instrumenting distributed systems for operational visibility" — https://aws.amazon.com/builders-library/instrumenting-distributed-systems-for-operational-visibility/ — Tier 1
-- NIST SP 800-92 ("Guide to Computer Security Log Management") §3 — https://csrc.nist.gov/pubs/sp/800/92/final — Tier 1
+- AWS Builders Library: "Instrumenting distributed systems for operational visibility" — <https://aws.amazon.com/builders-library/instrumenting-distributed-systems-for-operational-visibility/> — Tier 1
+- NIST SP 800-92 ("Guide to Computer Security Log Management") §3 — <https://csrc.nist.gov/pubs/sp/800/92/final> — Tier 1
 
 **8. Cross-references:**
+
 - See also: backend.md (request/response logging middleware), Item 7 (level discipline), Item 8 (trace-id), Item 9 (PII redaction), security.md (auth event logging).
 - Required for: Items 7, 8, 9 (all assume the structured logger exists).
 
@@ -471,6 +494,7 @@ Tutorial-era preference: the overwhelming majority of Node tutorials in training
 
 **1. What exactly:**
 Document level semantics in `docs/logging.md` and enforce via lint:
+
 - **TRACE** — per-call instrumentation, dev-only, never enabled in prod.
 - **DEBUG** — code path debugging, off in prod by default; can be toggled per-tenant for incident triage via feature flag.
 - **INFO** — durable state changes (deploy started, user signed up, payment captured); the audit trail.
@@ -483,6 +507,7 @@ Production default: INFO. Logs are diagnostic, not the primary alert source — 
 Without a written policy, `ERROR` becomes the default level for any caught exception (including ones the code recovered from), which floods log-based alerting with noise and trains the team to ignore real errors. Conversely, `INFO` becomes the dumping ground for `DEBUG`-level chatter, blowing up storage cost (cross-ref Item 34). NIST SP 800-92 §4 specifies that log records must be classifiable by severity to enable retention/access tiering — without a policy, the classification is per-developer and inconsistent within hours of a new hire.
 
 **3. Minimum implementation:**
+
 ```typescript
 // docs/logging.md is the authoritative document; lint enforces a subset:
 // .eslintrc.cjs — custom rule that flags 'logger.error' on a known recoverable path
@@ -496,6 +521,7 @@ Without a written policy, `ERROR` becomes the default level for any caught excep
   },
 }
 ```
+
 ```typescript
 // src/observability/logger.ts — runtime level override per module
 import pino from 'pino';
@@ -524,11 +550,13 @@ Search top-100 ERROR-level log emitters in the last 30 days; confirm each one co
 Path-of-least-resistance bias: LLMs generate `try { ... } catch (err) { logger.error(err); throw err; }` as a copy-paste idiom because it appears in tens of thousands of tutorial repos. The taxonomy of "is this WARN (recovered) or ERROR (request impacted)" requires per-call analysis the model doesn't perform unless explicitly directed. The result is an `error_count` metric where 90% of "errors" are recovered retries — every alert based on it is noise.
 
 **7. Sources (≥2 Tier-1 primary):**
-- NIST SP 800-92 ("Guide to Computer Security Log Management") §4 — https://csrc.nist.gov/pubs/sp/800/92/final — Tier 1
+
+- NIST SP 800-92 ("Guide to Computer Security Log Management") §4 — <https://csrc.nist.gov/pubs/sp/800/92/final> — Tier 1
 - Site Reliability Engineering Book Ch. 16 ("Tracking Outages") — Tier 1
-- AWS Builders Library: "Instrumenting distributed systems for operational visibility" — https://aws.amazon.com/builders-library/instrumenting-distributed-systems-for-operational-visibility/ — Tier 1
+- AWS Builders Library: "Instrumenting distributed systems for operational visibility" — <https://aws.amazon.com/builders-library/instrumenting-distributed-systems-for-operational-visibility/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 6 (structured logger), Item 14 (logs vs metrics for alerts), Item 34 (retention).
 - Required for: Item 21 (no-action no-alert; metric-driven, not log-driven).
 
@@ -549,6 +577,7 @@ HTTP middleware extracts (or generates) the trace context from incoming `tracepa
 Without trace-id correlation, debugging a multi-service incident requires reconstructing the call graph from timestamps, which is unreliable across clock-skewed nodes and impossible across asynchronous boundaries. AWS Builders Library "Instrumenting distributed systems" attributes a 5-10× MTTR reduction to mandatory request-id propagation; their internal `X-Amzn-Trace-Id` predates W3C Trace Context for this reason. The W3C Trace Context (recommendation since 2020) is the cross-language, cross-vendor standard — sticking to it means logs from a Node service and a Python worker correlate without custom glue.
 
 **3. Minimum implementation:**
+
 ```typescript
 // src/observability/tracing.ts — initialize OTel BEFORE other imports
 import { NodeSDK } from '@opentelemetry/sdk-node';
@@ -560,6 +589,7 @@ new NodeSDK({
   instrumentations: [getNodeAutoInstrumentations()],
 }).start();
 ```
+
 ```typescript
 // src/observability/logger.ts — bind trace context to every log line
 import { context, trace } from '@opentelemetry/api';
@@ -575,6 +605,7 @@ export const logger = pino({
   },
 });
 ```
+
 ```typescript
 // src/middleware/request-context.ts — works for HTTP and queue consumers alike
 import { context, trace } from '@opentelemetry/api';
@@ -600,12 +631,14 @@ Auto-instrumentations cover http/express/pg/redis but NOT custom in-memory event
 Context-loss: LLMs add the OTel SDK initialization and the logger initialization in separate turns, but don't wire the logger's `mixin` to read the active span — the two systems exist side by side without integration. The user gets logs and traces but no correlation, and the failure is invisible until the first cross-service incident.
 
 **7. Sources (≥2 Tier-1 primary):**
-- W3C Trace Context Recommendation — https://www.w3.org/TR/trace-context/ — Tier 1
-- AWS Builders Library: "Instrumenting distributed systems for operational visibility" — https://aws.amazon.com/builders-library/instrumenting-distributed-systems-for-operational-visibility/ — Tier 1
-- OpenTelemetry Specification — https://opentelemetry.io/docs/specs/otel/ — Tier 1
+
+- W3C Trace Context Recommendation — <https://www.w3.org/TR/trace-context/> — Tier 1
+- AWS Builders Library: "Instrumenting distributed systems for operational visibility" — <https://aws.amazon.com/builders-library/instrumenting-distributed-systems-for-operational-visibility/> — Tier 1
+- OpenTelemetry Specification — <https://opentelemetry.io/docs/specs/otel/> — Tier 1
 - Site Reliability Engineering Book Ch. 16 ("Tracking Outages") — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 6 (structured logger), Item 15 (OTel SDK), Item 16 (queue propagation).
 - Required for: Item 33 (Sentry consumes trace-id for cross-event correlation).
 
@@ -626,6 +659,7 @@ For every log line emitted inside a request handler in a multi-tenant product, t
 GDPR Art. 5(1)(c) (data minimization) and Art. 17 (right to erasure) impose that personal data in logs be (a) the minimum needed for the operational purpose, and (b) deletable on subject request. An email in a log line creates an erasure obligation across every backup and cold-storage tier; a UUID does not. OWASP ASVS V8 ("Logging and Error Handling") explicitly forbids logging credentials, session tokens, and PII without redaction. The 2018 Twitter incident (passwords logged in plaintext to internal logs, disclosed publicly) illustrates the failure: well-meaning developers logged the request body during debugging, the log retention policy kept the data 30 days, and the breach was the disclosure obligation, not the log itself.
 
 **3. Minimum implementation:**
+
 ```typescript
 // src/middleware/log-context.ts
 import { logger } from '../observability/logger.js';
@@ -638,6 +672,7 @@ export function logContext(req, res, next) {
   next();
 }
 ```
+
 ```typescript
 // src/observability/logger.ts — pino redact config
 import pino from 'pino';
@@ -667,6 +702,7 @@ export const logger = pino({
   },
 });
 ```
+
 ```typescript
 // scripts/lint-log-fields.ts — CI: every logger.info({...}, ...) field must be in allow-list
 const ALLOWED = new Set(['tenant_id','user_id','route','method','status','duration_ms','order_id','trace_id','span_id','module']);
@@ -683,11 +719,13 @@ Pino redact paths are static — a nested `req.body.user.email` may bypass `*.em
 Implicit-assumption gap: LLMs generate `logger.info({ email, password })` because logging the entire request body is a common debugging idiom in tutorials. Redaction is project-policy that doesn't appear in single-file examples. The compliance link (GDPR Art. 17, Art. 5(1)(c)) is also rarely cited in observability tutorials, so the model doesn't surface the consequence even when prompted about logging PII.
 
 **7. Sources (≥2 Tier-1 primary):**
-- OWASP Application Security Verification Standard 4.0 §V8 ("Logging and Error Handling") — https://owasp.org/www-project-application-security-verification-standard/ — Tier 1
-- NIST SP 800-92 ("Guide to Computer Security Log Management") §4-§5 — https://csrc.nist.gov/pubs/sp/800/92/final — Tier 1
-- GDPR Article 5(1)(c) and Article 17 — https://gdpr-info.eu/art-5-gdpr/ — Tier 1
+
+- OWASP Application Security Verification Standard 4.0 §V8 ("Logging and Error Handling") — <https://owasp.org/www-project-application-security-verification-standard/> — Tier 1
+- NIST SP 800-92 ("Guide to Computer Security Log Management") §4-§5 — <https://csrc.nist.gov/pubs/sp/800/92/final> — Tier 1
+- GDPR Article 5(1)(c) and Article 17 — <https://gdpr-info.eu/art-5-gdpr/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: security.md (auth event log content), Item 34 (retention enforces erasure window), backend.md (request-body validation that gates what reaches the log).
 - Required for: Item 34 (retention policy depends on PII classification).
 
@@ -708,6 +746,7 @@ Every service exposes a `/metrics` Prometheus endpoint with at minimum: (a) **Ra
 SRE Book Ch. 6 ("Monitoring Distributed Systems") names the four golden signals — Latency, Traffic, Errors, Saturation. RED is L+T+E for serving services; Saturation comes from USE (Item 11) for resources. Without RED metrics, the SLOs in Items 1-2 cannot be computed, and the burn-rate alerts in Item 4 have no input. RED is the lowest common denominator that lets every service answer the on-call question "is it the user-facing request or the underlying resource?". A service that exposes only logs and no metrics will burn an entire incident on log-grepping just to get the error rate.
 
 **3. Minimum implementation:**
+
 ```typescript
 // src/observability/metrics.ts — Stack: prom-client
 import client from 'prom-client';
@@ -756,6 +795,7 @@ app.get('/metrics', async (_req, res) => {
   res.end(await client.register.metrics());
 });
 ```
+
 ```yaml
 # k8s/podmonitor.yml — Prometheus Operator
 apiVersion: monitoring.coreos.com/v1
@@ -779,12 +819,14 @@ spec:
 Stack-default mismatch: LLMs writing Node servers default to "logging tells you what happened" rather than the metrics-first model — Rails and Django ecosystems have stronger tutorial coverage of full metric pipelines, while Node tutorials more often stop at logging. Asked for "monitoring for an Express app", LLMs reach for `express-status-monitor` (a UI dashboard with no Prometheus exposition) instead of `prom-client`. The result is an `/admin/status` HTML page nobody can scrape.
 
 **7. Sources (≥2 Tier-1 primary):**
+
 - Site Reliability Engineering Book Ch. 6 ("Monitoring Distributed Systems") — Tier 1
-- Prometheus Documentation: "Instrumentation" — https://prometheus.io/docs/practices/instrumentation/ — Tier 1
-- AWS Builders Library: "Instrumenting distributed systems for operational visibility" — https://aws.amazon.com/builders-library/instrumenting-distributed-systems-for-operational-visibility/ — Tier 1
-- CNCF Prometheus Documentation: "Naming" — https://prometheus.io/docs/practices/naming/ — Tier 1
+- Prometheus Documentation: "Instrumentation" — <https://prometheus.io/docs/practices/instrumentation/> — Tier 1
+- AWS Builders Library: "Instrumenting distributed systems for operational visibility" — <https://aws.amazon.com/builders-library/instrumenting-distributed-systems-for-operational-visibility/> — Tier 1
+- CNCF Prometheus Documentation: "Naming" — <https://prometheus.io/docs/practices/naming/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Items 1, 11, 12, 13, 28; backend.md (route definitions feed `route` label).
 - Required for: Items 1, 4, 17, 28, 29.
 
@@ -805,6 +847,7 @@ For every shared resource the service depends on (CPU, memory, disk, network ban
 SRE Book Ch. 6 ("Monitoring Distributed Systems") introduces saturation as one of the four golden signals; without it, you see the symptom (high latency, errors) but not the cause (resource queueing). The classic AI-coded failure: a Postgres-pool-exhausted incident where `http_request_duration` p99 spikes, every metric except pool saturation looks fine, and the on-call spends 40 minutes adding logging before realizing the pool was the bottleneck. AWS Builders Library "Avoiding insurmountable queue backlogs" makes the same point in the queue-depth context — saturation drives load-shedding decisions; absent saturation, load shedding fires too late.
 
 **3. Minimum implementation:**
+
 ```typescript
 // src/observability/pool-metrics.ts — Stack: pg-pool
 import { Pool } from 'pg';
@@ -833,6 +876,7 @@ new client.Counter({
   labelNames: ['reason'] as const,
 });
 ```
+
 ```yaml
 # k8s/scrape.yml — node_exporter + cAdvisor for host/container USE metrics
 apiVersion: v1
@@ -843,6 +887,7 @@ spec:
 # Cluster scrapes node_exporter for cpu_seconds_total, memory_MemAvailable_bytes,
 # disk_io_time_seconds_total, node_load1 (saturation proxy), filefd_allocated etc.
 ```
+
 ```yaml
 # Recording rules: derive utilization/saturation from raw counters
 - record: instance:cpu_utilization
@@ -861,12 +906,14 @@ Synthetic load: open 100 simultaneous DB connections against a pool sized for 20
 Implicit-assumption gap: LLMs add request-side metrics (RED) when prompted "instrument my service" but rarely add resource-side (USE) metrics — those come from the operator perspective, which the model treats as out-of-scope. Connection-pool metrics specifically require knowing that pool libraries expose internals (`pool.waitingCount` for pg-pool) — this knowledge is buried in driver READMEs, not surfaced in tutorials. The result is that "monitoring is set up" but the first pool-exhaustion incident has zero direct signal.
 
 **7. Sources (≥2 Tier-1 primary):**
+
 - Site Reliability Engineering Book Ch. 6 ("Monitoring Distributed Systems") — Tier 1
-- AWS Builders Library: "Avoiding insurmountable queue backlogs in distributed systems" — https://aws.amazon.com/builders-library/avoiding-insurmountable-queue-backlogs-in-distributed-systems/ — Tier 1
-- Prometheus node_exporter Documentation — https://github.com/prometheus/node_exporter — Tier 1
+- AWS Builders Library: "Avoiding insurmountable queue backlogs in distributed systems" — <https://aws.amazon.com/builders-library/avoiding-insurmountable-queue-backlogs-in-distributed-systems/> — Tier 1
+- Prometheus node_exporter Documentation — <https://github.com/prometheus/node_exporter> — Tier 1
 - DDIA Ch. 1 ("Reliable, Scalable, and Maintainable Applications") — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 10 (RED), Item 12 (histograms for queue-wait latency), database.md (pool sizing), devops.md Item 13 (resource limits).
 - Required for: Item 17 (saturation as input to symptom-based alerts when user-facing).
 
@@ -887,6 +934,7 @@ Latency is exposed as a Prometheus `Histogram` (or `Summary` only when global ag
 Gil Tene's "How NOT to measure latency" (cited in DDIA Ch. 1) demonstrates that the average of a fat-tailed latency distribution is consistently misleading — it can show 50ms while p99 is 5s. Users do not experience the average; they experience the tail every Nth request. SRE Book Ch. 6 mandates histograms because: (a) they are aggregable across instances (averages aren't), (b) they preserve the distribution at scrape time (summaries don't), (c) they enable `histogram_quantile` over arbitrary windows. The 2014 Twitter latency-incident family of postmortems repeatedly fingers averaged latency dashboards as the reason engineers didn't notice the tail until users complained.
 
 **3. Minimum implementation:**
+
 ```typescript
 // src/observability/metrics.ts — bucket choice matters
 import client from 'prom-client';
@@ -901,6 +949,7 @@ export const httpRequestDuration = new client.Histogram({
   buckets: [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 0.75, 1, 1.5, 2.5, 5, 10],
 });
 ```
+
 ```yaml
 # Prometheus query examples
 # p99 latency per route, last 5 min:
@@ -924,11 +973,13 @@ Send 1000 requests with known artificial latency distribution (e.g., 990 at 50ms
 Tutorial-era preference: a huge fraction of monitoring blog posts in training data show "average response time" as the headline metric because it's the easy thing to compute. Even when LLMs use a histogram, default bucket choices come from the prom-client default `[0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10]` — fine for general use but not tuned for the product's SLO threshold. The skill of bucket-tuning is rare in tutorial form.
 
 **7. Sources (≥2 Tier-1 primary):**
+
 - Site Reliability Engineering Book Ch. 6 ("Monitoring Distributed Systems") — Tier 1
 - DDIA Ch. 1 ("Reliable, Scalable, and Maintainable Applications") — Tier 1
-- Prometheus Documentation: "Histograms and summaries" — https://prometheus.io/docs/practices/histograms/ — Tier 1
+- Prometheus Documentation: "Histograms and summaries" — <https://prometheus.io/docs/practices/histograms/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Items 1, 10, 28; backend.md (where to instrument).
 - Required for: Items 1, 4, 17, 28, 29.
 
@@ -949,6 +1000,7 @@ Every metric has a documented cardinality budget — the maximum number of uniqu
 Prometheus stores each unique label combination as a separate time series; `user_id` as a label with 100k users × 5 routes × 4 methods = 2M series per metric, which OOMs Prometheus and makes Grafana queries time out. The Prometheus best-practices doc explicitly warns: "high cardinality is the most common reason a Prometheus server falls over." AWS-internal Cloudwatch metrics have cardinality limits because the same physics applies. Honeycomb's high-cardinality model exists to *intentionally* allow user_id as a dimension — but with a fundamentally different storage model and pricing; using Prometheus with Honeycomb-shaped labels is the worst of both worlds.
 
 **3. Minimum implementation:**
+
 ```typescript
 // src/observability/cardinality-lint.ts — CI script
 import { Project } from 'ts-morph';
@@ -970,6 +1022,7 @@ for (const sf of project.getSourceFiles('src/**/*.ts')) {
 }
 process.exit(violations ? 1 : 0);
 ```
+
 ```yaml
 # prometheus/rules/cardinality.yml — alert when series count balloons
 - alert: PrometheusCardinalityHigh
@@ -999,11 +1052,13 @@ AST lint catches literal label names but not dynamic `[fieldName]` constructions
 Implicit-assumption gap: LLMs cheerfully suggest `metric.inc({ userId: req.user.id })` because the resulting query "errors per user" sounds useful — without considering that this is a non-recoverable Prometheus configuration error at scale. The cardinality-vs-utility trade-off is operator knowledge that only shows up in postmortems and best-practices docs, not in tutorials. The result is a metric that works fine in dev and OOMs the Prometheus pod 6 weeks into production.
 
 **7. Sources (≥2 Tier-1 primary):**
-- Prometheus Documentation: "Naming and labels" — https://prometheus.io/docs/practices/naming/ — Tier 1
-- Prometheus Documentation: "Instrumentation" (cardinality section) — https://prometheus.io/docs/practices/instrumentation/ — Tier 1
+
+- Prometheus Documentation: "Naming and labels" — <https://prometheus.io/docs/practices/naming/> — Tier 1
+- Prometheus Documentation: "Instrumentation" (cardinality section) — <https://prometheus.io/docs/practices/instrumentation/> — Tier 1
 - Site Reliability Engineering Book Ch. 6 ("Monitoring Distributed Systems") — Tier 1
 
 **8. Cross-references:**
+
 - See also: Items 10, 11; Item 9 (PII redaction overlaps with cardinality forbidden list).
 - Required for: long-term Prometheus stability.
 
@@ -1024,6 +1079,7 @@ Per CUJ, emit at least one business-level counter that reflects user-perceived s
 SRE Book Ch. 6 makes the case that technical health metrics can stay green during a business outage: "the database returned 200 to the API, the API returned 200 to the client, and yet no payments processed for an hour because the Stripe webhook handler silently dropped events". Business metrics are the canary for these partial outages. Stripe Engineering's incident write-ups repeatedly cite business-metric anomaly alerts as the first signal in incidents where technical metrics never crossed thresholds. Without them, the first signal is a customer email — minutes-to-hours after impact began.
 
 **3. Minimum implementation:**
+
 ```typescript
 // src/observability/business-metrics.ts
 import client from 'prom-client';
@@ -1055,6 +1111,7 @@ async function captureCharge(orderId: string, currency: string) {
   }
 }
 ```
+
 ```yaml
 # prometheus/rules/business-anomaly.yml — anomaly vs same-hour-last-week
 - record: business:signups:rate_5m
@@ -1085,11 +1142,13 @@ After a deploy, `curl /metrics | grep -E '^(signups_total|payments_)'` must show
 Stack-default mismatch: business metrics are emitted from feature-handler code (e.g., the checkout handler), but observability tutorials focus on framework-level (HTTP middleware) metrics. LLMs writing a checkout endpoint instinctively add `logger.info('payment captured')` rather than `paymentsCapturedTotal.inc()`. The model treats logs as the universal record and metrics as "infrastructure" — a separation of concerns that doesn't reflect operational reality.
 
 **7. Sources (≥2 Tier-1 primary):**
+
 - Site Reliability Engineering Book Ch. 6 ("Monitoring Distributed Systems") — Tier 1
 - Site Reliability Workbook Ch. 9 ("Incident Response") — Tier 1
-- Stripe Engineering: "Designing robust APIs" — https://stripe.com/blog/idempotency — Tier 1
+- Stripe Engineering: "Designing robust APIs" — <https://stripe.com/blog/idempotency> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Items 10, 17, 29; backend.md (handler is where business metrics are emitted).
 - Required for: Item 17 (symptom-based alerts use business metrics as the user-impact signal).
 
@@ -1110,6 +1169,7 @@ Every service initializes the OpenTelemetry Node SDK (`@opentelemetry/sdk-node`)
 OpenTelemetry is the CNCF standard for vendor-neutral observability — without it, switching observability vendors costs full re-instrumentation, and the data produced by Datadog APM, New Relic, and self-hosted Tempo are incompatible at the schema level. The CNCF community (AWS, Google, Microsoft, Honeycomb, Splunk) converged on OTel specifically because vendor-specific agents created irreversible lock-in. SRE Book Ch. 6 stresses tracing as the third pillar after metrics and logs — without distributed tracing, latency tail diagnosis is correlation-by-timestamp guesswork.
 
 **3. Minimum implementation:**
+
 ```typescript
 // src/observability/tracing.ts — MUST be imported first in entry point
 import { NodeSDK } from '@opentelemetry/sdk-node';
@@ -1135,12 +1195,14 @@ const sdk = new NodeSDK({
 sdk.start();
 process.on('SIGTERM', () => sdk.shutdown());
 ```
+
 ```typescript
 // src/server.ts — entry point
 import './observability/tracing.js';   // MUST be the first import
 import express from 'express';
 // ... rest of app
 ```
+
 ```typescript
 // src/checkout/charge.ts — manual span around business op
 import { trace, SpanStatusCode } from '@opentelemetry/api';
@@ -1174,12 +1236,14 @@ Generate one HTTP request to the service; verify in the trace backend (Tempo/Jae
 Training-data underrepresentation: OpenTelemetry's Node SDK API stabilized in 2022-2023, after most LLM training data was collected. LLMs more readily generate Datadog `dd-trace` or vendor-specific Sentry tracing because those have longer documentation history. The result is vendor-locked tracing, often paired with Prometheus-format metrics — a hybrid that costs more (two backend integrations) and breaks the unified trace-id/span-id model from Item 8.
 
 **7. Sources (≥2 Tier-1 primary):**
-- OpenTelemetry Specification — https://opentelemetry.io/docs/specs/otel/ — Tier 1
-- OpenTelemetry JavaScript SDK Documentation — https://opentelemetry.io/docs/languages/js/ — Tier 1
-- CNCF OpenTelemetry Project Page — https://www.cncf.io/projects/opentelemetry/ — Tier 1
-- AWS Builders Library: "Instrumenting distributed systems for operational visibility" — https://aws.amazon.com/builders-library/instrumenting-distributed-systems-for-operational-visibility/ — Tier 1
+
+- OpenTelemetry Specification — <https://opentelemetry.io/docs/specs/otel/> — Tier 1
+- OpenTelemetry JavaScript SDK Documentation — <https://opentelemetry.io/docs/languages/js/> — Tier 1
+- CNCF OpenTelemetry Project Page — <https://www.cncf.io/projects/opentelemetry/> — Tier 1
+- AWS Builders Library: "Instrumenting distributed systems for operational visibility" — <https://aws.amazon.com/builders-library/instrumenting-distributed-systems-for-operational-visibility/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Items 8, 16, 36; backend.md (manual span placement around business operations).
 - Required for: Items 8, 16, 17, 36.
 
@@ -1200,6 +1264,7 @@ Every HTTP client honors and forwards `traceparent` and `tracestate` headers per
 Without queue propagation, every async hop creates a new root trace and the original request's trace is broken — a checkout that fans out to 3 worker jobs becomes 4 disconnected traces, none of which can answer "why did this customer's checkout take 30 seconds?". W3C Trace Context (W3C Recommendation since Feb 2020) is the single cross-language, cross-vendor standard — adherence means a Node API → Python worker → Go scheduler chain produces a single trace without per-pair custom glue. AWS Builders Library "Instrumenting distributed systems" lists request-context propagation as the single highest-leverage observability investment.
 
 **3. Minimum implementation:**
+
 ```typescript
 // src/queue/producer.ts — RabbitMQ via amqplib
 import amqp from 'amqplib';
@@ -1211,6 +1276,7 @@ export async function publish(queue: string, body: object) {
   await channel.sendToQueue(queue, Buffer.from(JSON.stringify(body)), { headers });
 }
 ```
+
 ```typescript
 // src/queue/consumer.ts — extract trace context before handler
 import { context, propagation, trace } from '@opentelemetry/api';
@@ -1236,6 +1302,7 @@ channel.consume(queue, (msg) => {
   });
 }, { noAck: false });
 ```
+
 ```typescript
 // HTTP fetch — global undici instrumentation handles it; for raw fetch:
 import { context, propagation } from '@opentelemetry/api';
@@ -1258,11 +1325,13 @@ End-to-end test: fire one HTTP request that triggers a queue job that triggers a
 Context-loss: queue producer and consumer code is often in different files, often written in different turns. LLMs auto-instrument HTTP because the OTel HTTP middleware is built into auto-instrumentations, but queue propagation requires explicit calls in user code. The user gets a working queue and working tracing, but the two never link unless explicitly directed.
 
 **7. Sources (≥2 Tier-1 primary):**
-- W3C Trace Context Recommendation — https://www.w3.org/TR/trace-context/ — Tier 1
-- OpenTelemetry Semantic Conventions for Messaging — https://opentelemetry.io/docs/specs/semconv/messaging/messaging-spans/ — Tier 1
-- AWS Builders Library: "Instrumenting distributed systems for operational visibility" — https://aws.amazon.com/builders-library/instrumenting-distributed-systems-for-operational-visibility/ — Tier 1
+
+- W3C Trace Context Recommendation — <https://www.w3.org/TR/trace-context/> — Tier 1
+- OpenTelemetry Semantic Conventions for Messaging — <https://opentelemetry.io/docs/specs/semconv/messaging/messaging-spans/> — Tier 1
+- AWS Builders Library: "Instrumenting distributed systems for operational visibility" — <https://aws.amazon.com/builders-library/instrumenting-distributed-systems-for-operational-visibility/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Items 8, 15, 36; backend.md (queue producer/consumer handlers).
 - Required for: Item 8 (logs across services share trace_id only when context propagates).
 
@@ -1283,6 +1352,7 @@ Page-severity alerts fire only on user-impact signals: SLO burn rate (Item 4), b
 SRE Book Ch. 6 ("Monitoring Distributed Systems") makes this the central principle: "Cause-based alerting wakes engineers for non-incidents. Symptom-based catches what users feel." A high-CPU alert that the autoscaler resolves in 90 seconds wakes the on-call to do nothing — the result is suppressed alert hygiene that masks real symptom alerts. The single highest-leverage change a team can make to alert-noise reduction is replacing cause-based with symptom-based.
 
 **3. Minimum implementation:**
+
 ```yaml
 # prometheus/rules/alerts-page.yml — symptom-based, page severity
 - alert: CheckoutAvailabilityFastBurn       # SLO burn from Item 4
@@ -1314,6 +1384,7 @@ SRE Book Ch. 6 ("Monitoring Distributed Systems") makes this the central princip
   annotations:
     runbook_url: "https://runbooks.example.com/cpu-saturation-ticket"
 ```
+
 ```markdown
 # docs/alerting-policy.md
 ## What earns a page (P0/P1)
@@ -1339,11 +1410,13 @@ Audit: list all page-severity alerts, verify each maps to one of the five catego
 Tutorial-era preference: "Alert on CPU > 80%" is in every monitoring tutorial because it's the simplest example. The deeper symptom-vs-cause distinction is in the SRE Book — academic-feeling material that LLMs don't pull from when generating "set up alerts for my service". The result is a default-CPU-alert config that fires constantly, the on-call snoozes it permanently, and the real symptom alerts (when they're added later) get the same snooze treatment by reflex.
 
 **7. Sources (≥2 Tier-1 primary):**
+
 - Site Reliability Engineering Book Ch. 6 ("Monitoring Distributed Systems") — Tier 1
 - Site Reliability Workbook Ch. 5 ("Alerting on SLOs") — Tier 1
-- Google SRE Workbook: "Alerting on SLOs" — https://sre.google/workbook/alerting-on-slos/ — Tier 1
+- Google SRE Workbook: "Alerting on SLOs" — <https://sre.google/workbook/alerting-on-slos/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Items 4, 14, 19, 20, 21, 32.
 - Conflicts with: existing CPU/disk threshold alerts that need demotion.
 - Required for: Items 19, 20, 21.
@@ -1365,6 +1438,7 @@ Every alert definition includes a `runbook_url` annotation pointing to a Markdow
 SRE Book Ch. 11 ("Being On-Call") documents the on-call ergonomics consequence: alerts without runbooks force the responder to invent triage at 3am, with the cognitive penalty of sleep deprivation. A documented runbook saves 5-30 minutes of MTTR per incident — not from telling the responder the answer (the answer is rarely in the runbook), but from getting them past "where do I even start". The runbook URL is also the smallest enforceable bit of "did the author finish their work" that CI can check.
 
 **3. Minimum implementation:**
+
 ```yaml
 # prometheus/rules/alerts-page.yml — runbook_url required on every alert
 - alert: CheckoutHighErrorRate
@@ -1377,6 +1451,7 @@ SRE Book Ch. 11 ("Being On-Call") documents the on-call ergonomics consequence: 
     summary: "Checkout error rate {{ $value | humanizePercentage }}"
     runbook_url: "https://runbooks.example.com/checkout-error-rate"
 ```
+
 ```markdown
 # runbooks/checkout-error-rate.md
 ## Symptom
@@ -1393,6 +1468,7 @@ Users see "something went wrong" or 500 errors when attempting checkout.
 - After 15 min: page secondary on-call.
 - After 30 min: declare P0, IC structure (Item 22), open status-page incident (Item 23).
 ```
+
 ```typescript
 // scripts/lint-runbooks.ts — CI: every alert has a resolvable runbook_url
 import yaml from 'js-yaml'; import fs from 'node:fs'; import path from 'node:path';
@@ -1425,11 +1501,13 @@ A runbook can exist and still be useless ("see logs" — circular). Mitigate via
 Implicit-assumption gap: LLMs writing alert YAML treat the runbook as "documentation, not infrastructure" — a separate task. They generate `summary` and `description` but rarely `runbook_url`. The cross-cutting policy that "every alert needs a runbook" is operator knowledge.
 
 **7. Sources (≥2 Tier-1 primary):**
+
 - Site Reliability Engineering Book Ch. 11 ("Being On-Call") — Tier 1
 - Site Reliability Workbook Ch. 6 ("Eliminating Toil") — Tier 1
-- Google SRE Workbook: "Eliminating Toil" — https://sre.google/workbook/eliminating-toil/ — Tier 1
+- Google SRE Workbook: "Eliminating Toil" — <https://sre.google/workbook/eliminating-toil/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Items 17, 19, 31; devops.md Item 1 (CI gates).
 - Required for: Item 31.
 
@@ -1445,6 +1523,7 @@ Implicit-assumption gap: LLMs writing alert YAML treat the runbook as "documenta
 
 **1. What exactly:**
 Three tiers, documented in `docs/incident-response.md`:
+
 - **P0** — full outage of paid CUJ, data-loss risk, or security incident: ack ≤15 min, mitigate ≤30 min, page on-call + back-up + manager.
 - **P1** — degraded paid CUJ (latency / partial outage), or full outage of free CUJ: ack ≤30 min, mitigate ≤2 h, page on-call.
 - **P2** — limited impact (single tenant, edge feature), or chronic issue worth fixing this quarter: ack within business hours, ticket-only.
@@ -1454,6 +1533,7 @@ Severity is assigned at alert firing via the `severity` label and routed by Aler
 SRE Workbook Ch. 9 ("Incident Response") documents the failure mode of un-tiered alerts: every page is treated as P0, on-call burns out, and real P0s are lost in the noise of P2-shaped pages. Conversely, no-tier means the team has no language for "this is the bigger one" — escalation requires improvising in the moment. The response-time SLAs are also the input to on-call comp policy (Item 45) — without them, "on-call" is unbounded.
 
 **3. Minimum implementation:**
+
 ```yaml
 # alertmanager.yml — route by severity label set on alert rules
 route:
@@ -1475,6 +1555,7 @@ receivers:
     webhook_configs:
       - url: 'https://linear.app/api/...'
 ```
+
 ```yaml
 # prometheus/rules/alerts-page.yml — every page-severity alert sets priority
 - alert: CheckoutAvailabilityFastBurn
@@ -1484,6 +1565,7 @@ receivers:
   # ...
   labels: { severity: page, priority: P1, slo: signup-availability }
 ```
+
 ```markdown
 # docs/incident-response.md (excerpt)
 | Tier | Trigger examples | Ack | Mitigate | Who pages |
@@ -1505,11 +1587,13 @@ Static priority labels age — a P1 today may deserve P0 once revenue tier grows
 Path-of-least-resistance bias: LLMs label all alerts identically (`severity: critical`) because that's what most tutorial YAML examples do. The tier discrimination requires product knowledge ("checkout 5xx is P0; a single-tenant 5xx is P2") that the model has no way to infer from code alone.
 
 **7. Sources (≥2 Tier-1 primary):**
+
 - Site Reliability Workbook Ch. 9 ("Incident Response") — Tier 1
 - Site Reliability Engineering Book Ch. 14 ("Managing Incidents") — Tier 1
-- Google SRE Workbook: "Incident Response" — https://sre.google/workbook/incident-response/ — Tier 1
+- Google SRE Workbook: "Incident Response" — <https://sre.google/workbook/incident-response/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Items 4, 17, 22, 25, 45.
 - Required for: Items 22, 25, 45.
 
@@ -1530,6 +1614,7 @@ Quarterly meeting (1h) reviews every alert that fired in the past 90 days. Per a
 SRE Book Ch. 11 documents the entropy of alert systems: without active pruning, alerts accumulate over years, noise grows, real alerts hide. Most teams discover their pager is 80% noise only when an engineer leaves and the institutional knowledge of "you can ignore that one" leaves with them. The quarterly review is the only mechanism that resists entropy. Without the review, even Items 17-19 degrade within a year as deploy-related alerts accrete.
 
 **3. Minimum implementation:**
+
 ```typescript
 // scripts/alert-review-extract.ts — pulls 90 days from PagerDuty + Alertmanager
 import { fetch } from 'undici';
@@ -1549,6 +1634,7 @@ for (const [a, s] of stats) {
   console.log(`| ${a} | ${s.fired} | ${(100*s.acked_no_action/s.fired).toFixed(0)}% | ${median(s.mitigated_min).toFixed(0)} |`);
 }
 ```
+
 ```markdown
 # docs/alert-review-2026-Q2.md
 ## Decisions
@@ -1572,11 +1658,13 @@ Acked-without-action data depends on responders writing meaningful resolution no
 Implicit-assumption gap: LLMs build alerts but treat ongoing maintenance as out-of-scope. The review process is also data-driven (PagerDuty CSV exports, etc.) and tooling-specific, so generic tutorials don't capture it.
 
 **7. Sources (≥2 Tier-1 primary):**
+
 - Site Reliability Engineering Book Ch. 11 ("Being On-Call") — Tier 1
 - Site Reliability Workbook Ch. 6 ("Eliminating Toil") — Tier 1
-- Google SRE Book: "Being On-Call" — https://sre.google/sre-book/being-on-call/ — Tier 1
+- Google SRE Book: "Being On-Call" — <https://sre.google/sre-book/being-on-call/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Items 17, 18, 19; on-call ergonomics (Item 44).
 
 **9. Estimated time to retrofit (if added later instead of Day 1):**
@@ -1596,6 +1684,7 @@ Test for every alert: "What would the responder do in the next 15 minutes?" If t
 SRE Book Ch. 11: "If an alert doesn't require an action, it shouldn't fire." Informational pages create the illusion of awareness while training the team to ignore the pager. The cost of the noise is real and compounds — every false page degrades the team's response to the next real one (alert fatigue is a documented phenomenon, not a metaphor). The same data on a dashboard preserves visibility without the cost.
 
 **3. Minimum implementation:**
+
 ```yaml
 # Alertmanager inhibition: suppress transient blips
 inhibit_rules:
@@ -1607,6 +1696,7 @@ inhibit_rules:
 # Promote informational signal to dashboard, not alert
 # (no Alertmanager rule; it's a Grafana panel)
 ```
+
 ```yaml
 # Grafana dashboard panel "Background batch job lag" — informational only
 {
@@ -1615,6 +1705,7 @@ inhibit_rules:
   "alert": null   # explicit: never alert from this panel
 }
 ```
+
 ```markdown
 # When evaluating a candidate alert
 1. Imagine being woken at 3am by it. What would you DO in the next 15 min?
@@ -1633,10 +1724,12 @@ For every page-severity alert, write a one-line "what to do" answer. Anything am
 Path-of-least-resistance bias: LLMs treat "more alerts = more visibility" as a positive — the framing that "noise is harmful" requires operational experience the model doesn't have.
 
 **7. Sources (≥2 Tier-1 primary):**
+
 - Site Reliability Engineering Book Ch. 11 ("Being On-Call") — Tier 1
 - Site Reliability Engineering Book Ch. 6 ("Monitoring Distributed Systems") — Tier 1
 
 **8. Cross-references:**
+
 - See also: Items 17, 18, 20, 28.
 
 **9. Estimated time to retrofit (if added later instead of Day 1):**
@@ -1656,6 +1749,7 @@ Per P0/P1 incident: declare three roles within 5 minutes of declaration — **In
 SRE Book Ch. 14 ("Managing Incidents") documents that incidents without ICS reliably degenerate into a single engineer simultaneously fixing the bug, drafting customer email, fielding manager pings, and updating the status page — doing all four poorly. The cost is measurable: unstructured incident response runs 2-3× longer than ICS-led response (Google's own metric, cited in Workbook Ch. 9). The discipline of "the IC doesn't type code" is counter-intuitive and widely violated; the rule exists because the IC must hold the global state and that state evaporates as soon as they context-switch into a terminal.
 
 **3. Minimum implementation:**
+
 ```markdown
 # docs/incident-response.md — ICS structure
 ## Roles (declared within 5 min of incident)
@@ -1677,6 +1771,7 @@ IC + Comms is one person; the checklist above is followed verbatim. The role sep
 is preserved in the timeline ("21:18 IC: deploy rolled back; 21:20 Comms: status page
 updated") so the postmortem (Item 24) can reconstruct the sequence.
 ```
+
 ```typescript
 // scripts/incident-open.ts — Slack bot stub
 async function incidentOpen(summary: string, severity: 'P0'|'P1') {
@@ -1702,12 +1797,14 @@ Tabletop: synthetic incident on a Tuesday at 14:00; declare via `/incident open`
 Implicit-assumption gap: incident response is process, not code, and LLMs treat process as out-of-scope. The Slack bot template above is at the boundary — a useful artifact, but the ICS structure itself is a human discipline that has to be socialized.
 
 **7. Sources (≥2 Tier-1 primary):**
+
 - Site Reliability Engineering Book Ch. 14 ("Managing Incidents") — Tier 1
 - Site Reliability Workbook Ch. 9 ("Incident Response") — Tier 1
-- Google SRE Workbook: "Incident Response" — https://sre.google/workbook/incident-response/ — Tier 1
-- FEMA ICS-100 (basis for tech industry adoption of ICS) — https://training.fema.gov/is/courseoverview.aspx?code=IS-100.c — Tier 1
+- Google SRE Workbook: "Incident Response" — <https://sre.google/workbook/incident-response/> — Tier 1
+- FEMA ICS-100 (basis for tech industry adoption of ICS) — <https://training.fema.gov/is/courseoverview.aspx?code=IS-100.c> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Items 19, 23, 24, 25; security.md (security incidents add CISO role).
 - Required for: Items 23, 24.
 
@@ -1728,6 +1825,7 @@ A public-facing status page (Statuspage.io, Instatus, self-hosted Cachet, GitHub
 Manually-updated status pages are forgotten during high-stress incidents. The 2014 "GitHub status page failed during the GitHub outage" pattern is recurrent across the industry. Users find out via Twitter, the trust delta vs an automated update is enormous, and the postmortem (Item 24) inevitably lists "status page was updated 47 minutes after impact" as an action item — quarter after quarter, until automation lands. SRE Book Ch. 14 emphasizes that customer communication during incidents is one of the highest-leverage levers for trust preservation.
 
 **3. Minimum implementation:**
+
 ```yaml
 # alertmanager.yml — webhook to status page automation
 receivers:
@@ -1742,6 +1840,7 @@ route:
       group_wait: 3m         # don't page on transient blips
       repeat_interval: 15m
 ```
+
 ```typescript
 // services/incident-bridge/index.ts — Stack: Express + Statuspage API
 import express from 'express';
@@ -1791,12 +1890,14 @@ Fire a synthetic page-severity alert in staging targeting a test component; stat
 Implicit-assumption gap: LLMs build alerting AND know that status pages exist, but the bridge between them is custom integration code that doesn't appear in any single tutorial. Without a prompt to wire it, the system has both pieces and they don't communicate.
 
 **7. Sources (≥2 Tier-1 primary):**
+
 - Site Reliability Engineering Book Ch. 14 ("Managing Incidents") — Tier 1
 - Site Reliability Workbook Ch. 9 ("Incident Response") — Tier 1
-- GitHub Engineering: "Maintaining trust through transparency" — https://github.blog/category/engineering/ — Tier 1
-- Atlassian Statuspage API Documentation — https://developer.statuspage.io/ — Tier 1 (vendor primary docs for the tool itself)
+- GitHub Engineering: "Maintaining trust through transparency" — <https://github.blog/category/engineering/> — Tier 1
+- Atlassian Statuspage API Documentation — <https://developer.statuspage.io/> — Tier 1 (vendor primary docs for the tool itself)
 
 **8. Cross-references:**
+
 - See also: Items 19, 22, 24.
 - Required for: Item 22 (Comms uses the status page as the public surface).
 
@@ -1817,6 +1918,7 @@ Every P0 and P1 incident gets a written postmortem within 7 days, using a fixed 
 SRE Book Ch. 15 ("Postmortem Culture") and Etsy's "Blameless PostMortems" essay establish that naming individuals stops people from surfacing problems — the next person in their shoes covers up rather than disclose. The math is direct: a culture that punishes honest disclosure has fewer disclosures, which means less learning, which means more incidents. Action items in free text die ("we'll add monitoring" → no owner → no follow-through); only tracker-issue references survive the inevitable forgetting after the meeting. Many vibe-coded SaaS teams skip postmortems entirely because "it was just a deploy bug" — every incident has a learning, the bar is not "novel" but "happened".
 
 **3. Minimum implementation:**
+
 ```markdown
 # postmortems/2026-04-08-checkout-5xx.md
 ---
@@ -1862,6 +1964,7 @@ Checkout returned 5xx for 39 minutes after a deploy that introduced a misconfigu
 - [LIN-2032] Add a CI smoke test that uses a prod-shaped (sandbox) Stripe key. Owner: @payments.
 - [LIN-2033] Customer-support runbook: subscribe #status-page-feed in #support. Owner: @support-lead.
 ```
+
 ```typescript
 // scripts/postmortem-lint.ts — CI: every postmortem references real tickets
 import fs from 'node:fs';
@@ -1887,11 +1990,13 @@ Action items go on a list and never get done — track them as a separate dashbo
 Implicit-assumption gap: postmortems are a process artifact, not code; LLMs treat them as documentation tasks at most and skip the cultural framing entirely. The template structure is also non-obvious — "what went well" is a section many AI-generated templates omit because failure analysis dominates the popular framing.
 
 **7. Sources (≥2 Tier-1 primary):**
+
 - Site Reliability Engineering Book Ch. 15 ("Postmortem Culture: Learning from Failure") — Tier 1
 - Site Reliability Workbook Ch. 10 ("Postmortem Culture: Learning from Failure") — Tier 1
-- Google SRE Book: "Postmortem Culture" — https://sre.google/sre-book/postmortem-culture/ — Tier 1
+- Google SRE Book: "Postmortem Culture" — <https://sre.google/sre-book/postmortem-culture/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Items 22, 25, 31; devops.md (deploy rollback as a frequent action item).
 - Required for: Item 25 (TTD/TTM/TTR is computed from postmortem timelines).
 
@@ -1912,6 +2017,7 @@ For each P0/P1 incident, derive from the postmortem timeline (Item 24): **TTD** 
 SRE Workbook Ch. 9 names TTD/TTM/TTR as the leading indicators that connect observability investment to outcome. Without them, the case for investing in better alerts, tracing, or runbooks is anecdotal — "the last incident felt slow". With them, the case is "TTD has crept from 3 to 7 minutes over 4 quarters; we need to revisit alert tuning". Lacking these metrics is also why on-call hires can't quantify the on-call burden — the data simply doesn't exist.
 
 **3. Minimum implementation:**
+
 ```yaml
 # postmortems/2026-04-08-checkout-5xx.md frontmatter (extended)
 ---
@@ -1922,6 +2028,7 @@ ttm_minutes: 28    # mitigation (rollback) at 21:46; alert fired 21:18
 ttr_minutes: 39    # closed 21:53; user impact began 21:14
 ---
 ```
+
 ```typescript
 // scripts/incident-trends.ts — quarterly trend report
 import fs from 'node:fs'; import yaml from 'js-yaml';
@@ -1942,6 +2049,7 @@ for (const sev of ['P0','P1']) {
   console.log(`${sev}: TTM median=${median(r.map(x=>x.ttm))} p90=${p90(r.map(x=>x.ttm))}`);
 }
 ```
+
 ```yaml
 # Grafana dashboard: TTD/TTM/TTR over time
 # x-axis: incident date; y-axis: minutes; series: TTD, TTM, TTR; severity facet
@@ -1957,11 +2065,13 @@ Every postmortem file has `ttd_minutes`, `ttm_minutes`, `ttr_minutes` in the fro
 Training-data underrepresentation: TTD/TTM/TTR are SRE-Workbook vocabulary, not popular-tutorial vocabulary. LLMs don't track them by default in postmortem templates because their templates come from an older era of "what happened" rather than "how fast did we respond".
 
 **7. Sources (≥2 Tier-1 primary):**
+
 - Site Reliability Workbook Ch. 9 ("Incident Response") — Tier 1
 - Site Reliability Engineering Book Ch. 14 ("Managing Incidents") — Tier 1
-- Google SRE Workbook: "Incident Response" — https://sre.google/workbook/incident-response/ — Tier 1
+- Google SRE Workbook: "Incident Response" — <https://sre.google/workbook/incident-response/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Items 22, 24; budget for SRE investment.
 
 **9. Estimated time to retrofit (if added later instead of Day 1):**
@@ -1976,6 +2086,7 @@ Training-data underrepresentation: TTD/TTM/TTR are SRE-Workbook vocabulary, not 
 
 **1. What exactly:**
 Two distinct HTTP endpoints:
+
 - **`/livez`** — "is the process alive and not deadlocked". No external dependency checks. Returns 200 if the event loop is running and no obvious deadlock. Failure → orchestrator restarts the pod.
 - **`/readyz`** — "should I receive traffic right now". Checks: DB ping (timeout 1s), critical cache reachable, app finished warm-up. Failure → orchestrator removes pod from load balancer, but does not restart.
 Combining them (a single `/health` that checks DB) creates a restart storm: when the DB blips, every pod fails health-check and gets killed, taking the cluster down faster than the DB blip would have. Probe handler timeout < orchestrator probe timeout (Item 27). Configured per `kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/`.
@@ -1986,6 +2097,7 @@ Combining them (a single `/health` that checks DB) creates a restart storm: when
 AWS Builders Library "Implementing health checks" documents the cascade: a single DB connectivity blip taken as "process is unhealthy" turns into orchestrator-driven mass restart, restarts pile on the recovering DB, and the 30-second DB blip becomes a 30-minute outage. The liveness/readiness separation is the single most-cited preventive measure for this class of failure. Kubernetes documentation explicitly warns against deep health checks in liveness probes — but every default tutorial example uses a single `/health` endpoint.
 
 **3. Minimum implementation:**
+
 ```typescript
 // src/health/index.ts — Stack: Express
 import { Router } from 'express';
@@ -2029,6 +2141,7 @@ router.get('/startupz', (_req, res) => {
 
 export default router;
 ```
+
 ```yaml
 # k8s/deployment.yaml
 spec:
@@ -2060,11 +2173,13 @@ spec:
 Tutorial-era preference: Hello-World tutorials use a single `/health` endpoint that "checks the DB to make sure everything works". This is the wrong pattern, but it's the most-cited pattern in training data. LLMs reproduce it by reflex. The cascade-failure consequence is invisible until the first DB blip in production.
 
 **7. Sources (≥2 Tier-1 primary):**
-- AWS Builders Library: "Implementing health checks" — https://aws.amazon.com/builders-library/implementing-health-checks/ — Tier 1
-- Kubernetes Documentation: "Configure Liveness, Readiness and Startup Probes" — https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/ — Tier 1
+
+- AWS Builders Library: "Implementing health checks" — <https://aws.amazon.com/builders-library/implementing-health-checks/> — Tier 1
+- Kubernetes Documentation: "Configure Liveness, Readiness and Startup Probes" — <https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/> — Tier 1
 - Site Reliability Engineering Book Ch. 22 ("Addressing Cascading Failures") — Tier 1
 
 **8. Cross-references:**
+
 - See also: backend.md (probe handler implementation), devops.md Item 14 (probe configuration in k8s), Item 27 (timeouts).
 - Required for: Item 27.
 
@@ -2085,6 +2200,7 @@ The handler for `/livez` and `/readyz` enforces an internal timeout that is at l
 AWS Builders Library "Implementing health checks" documents the failure: when DB or downstream slows, every health-check request piles up waiting; pods that would have been "ready in 100ms once the blip ends" are killed because their probe never returned anything. With the inner timeout, the probe always returns within bound, the orchestrator's behavior is predictable (200 = healthy, 503 = not healthy, never timeout), and recovery is faster.
 
 **3. Minimum implementation:**
+
 ```typescript
 // src/health/with-timeout.ts
 export function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
@@ -2106,6 +2222,7 @@ async function readyHandler(req, res) {
   }
 }
 ```
+
 ```yaml
 # k8s — confirm orchestrator gives the handler 1s+ headroom
 readinessProbe:
@@ -2124,11 +2241,13 @@ Histogram of `/readyz` response time should top out at `PROBE_TIMEOUT_MS + ε` �
 Implicit-assumption gap: probe handlers are written without timeouts because the orchestrator "has its own timeout". The cascade between handler-without-timeout and orchestrator-with-timeout is a subtle interaction LLMs don't model.
 
 **7. Sources (≥2 Tier-1 primary):**
-- AWS Builders Library: "Implementing health checks" — https://aws.amazon.com/builders-library/implementing-health-checks/ — Tier 1
-- AWS Builders Library: "Timeouts, retries, and backoff with jitter" — https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/ — Tier 1
-- Kubernetes Documentation: "Configure Liveness, Readiness and Startup Probes" — https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/ — Tier 1
+
+- AWS Builders Library: "Implementing health checks" — <https://aws.amazon.com/builders-library/implementing-health-checks/> — Tier 1
+- AWS Builders Library: "Timeouts, retries, and backoff with jitter" — <https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/> — Tier 1
+- Kubernetes Documentation: "Configure Liveness, Readiness and Startup Probes" — <https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Items 26, devops.md Item 14.
 
 **9. Estimated time to retrofit (if added later instead of Day 1):**
@@ -2148,6 +2267,7 @@ For each CUJ (Item 1), one Grafana dashboard organized around the user-perceived
 SRE Book Ch. 6: the first thing the on-call does when a CUJ-related alert fires is open the dashboard for that CUJ — if the dashboard is per-service, the responder must already know which service touches checkout, then open 4-6 dashboards and visually correlate. Per-CUJ dashboards collapse this into one click. Additionally, Google Cloud Architecture Framework's Operational Excellence pillar emphasizes user-journey-aligned observability as the single highest-leverage dashboard organization.
 
 **3. Minimum implementation:**
+
 ```json
 // grafana/dashboards/checkout.json (excerpt)
 {
@@ -2208,11 +2328,13 @@ Tabletop: open the dashboard for the CUJ behind a hypothetical alert; within 60 
 Stack-default mismatch: LLMs generate dashboards organized by service ("api dashboard, db dashboard, cache dashboard") because that mirrors the file structure of the codebase. The user-journey orientation is a cross-cutting concern that doesn't have a single tutorial template.
 
 **7. Sources (≥2 Tier-1 primary):**
+
 - Site Reliability Engineering Book Ch. 6 ("Monitoring Distributed Systems") — Tier 1
-- Google Cloud Architecture Framework: "Operational Excellence" — https://cloud.google.com/architecture/framework/operational-excellence — Tier 1
+- Google Cloud Architecture Framework: "Operational Excellence" — <https://cloud.google.com/architecture/framework/operational-excellence> — Tier 1
 - Site Reliability Workbook Ch. 4 ("SLO Engineering Case Studies") — Tier 1
 
 **8. Cross-references:**
+
 - See also: Items 1, 10, 12, 14; runbooks (Item 18 link to dashboards).
 
 **9. Estimated time to retrofit (if added later instead of Day 1):**
@@ -2232,6 +2354,7 @@ Single dashboard `/d/slo-overview` showing every SLO from the Item 5 catalog: ta
 SRE Workbook Ch. 5 documents the cultural failure of SLOs without continuous visibility: error budget is a number on a config file, fires alerts that get acknowledged, but no one looks at the trend. By the time someone notices, budget is exhausted and the freeze policy (Item 3) lands on a launch week — political fight begins, usually lost. The dashboard is the antidote: budget burn is a constant ambient signal, not a discovered emergency.
 
 **3. Minimum implementation:**
+
 ```yaml
 # Recording rules for budget remaining (28d window)
 - record: slo:checkout:availability:budget_remaining
@@ -2245,6 +2368,7 @@ SRE Workbook Ch. 5 documents the cultural failure of SLOs without continuous vis
 - record: slo:checkout:availability:burn_rate_6h
   expr: (1 - avg_over_time(sli:checkout:availability:ratio_5m[6h])) / (1 - 0.995)
 ```
+
 ```json
 // grafana/dashboards/slo-overview.json — one row per SLO
 {
@@ -2283,11 +2407,13 @@ Open `/d/slo-overview`; every SLO from `docs/slo-catalog.md` (Item 5) has a row.
 Implicit-assumption gap: LLMs build alerts on burn rate (Item 4) and sometimes recording rules, but rarely the dashboard that surfaces the resulting metric continuously.
 
 **7. Sources (≥2 Tier-1 primary):**
+
 - Site Reliability Workbook Ch. 5 ("Alerting on SLOs") — Tier 1
 - Site Reliability Engineering Book Ch. 4 ("Service Level Objectives") — Tier 1
-- Google SRE Workbook: "Implementing SLOs" — https://sre.google/workbook/implementing-slos/ — Tier 1
+- Google SRE Workbook: "Implementing SLOs" — <https://sre.google/workbook/implementing-slos/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Items 1, 2, 3, 4, 5.
 
 **9. Estimated time to retrofit (if added later instead of Day 1):**
@@ -2307,6 +2433,7 @@ Pre-launch (and at major architecture changes), a load test using k6 / Gatling /
 AWS Builders Library "Caution with retries" documents the failure: launching without a load test means the first production traffic IS the load test, and the discovery happens during a customer-visible spike. SRE Book Ch. 30 is more direct: capacity planning is policy, not mechanism — autoscaling fires after the cliff, not before. Without the load-test cliff identified, the symptoms-vs-cause analysis during the first incident has nothing to compare to.
 
 **3. Minimum implementation:**
+
 ```javascript
 // loadtest/checkout.k6.js
 import http from 'k6/http';
@@ -2338,6 +2465,7 @@ export default function () {
   sleep(1);
 }
 ```
+
 ```markdown
 # docs/capacity-baseline-2026-05.md
 ## Stage-by-stage results
@@ -2362,11 +2490,13 @@ Test against staging not matching prod sizing produces a misleading cliff — ke
 Implicit-assumption gap: load testing is "we'll do it before launch" — never gets scheduled. LLMs scaffolding a service skip the load-test step because no other tutorial includes it; they include a load-test only when prompted directly.
 
 **7. Sources (≥2 Tier-1 primary):**
-- AWS Builders Library: "Caution with retries: a 'good' load test should also be a 'bad' one" (load-test framing within "Timeouts, retries, and backoff with jitter") — https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/ — Tier 1
+
+- AWS Builders Library: "Caution with retries: a 'good' load test should also be a 'bad' one" (load-test framing within "Timeouts, retries, and backoff with jitter") — <https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/> — Tier 1
 - Site Reliability Engineering Book Ch. 30 ("Communication and Collaboration in SRE") — Tier 1
-- Google SRE Book: "Reliable Product Launches at Scale" — https://sre.google/sre-book/reliable-product-launches/ — Tier 1
+- Google SRE Book: "Reliable Product Launches at Scale" — <https://sre.google/sre-book/reliable-product-launches/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Items 11, 17, 37; qa.md (test data shape).
 - Required for: SLO target setting (Item 2 baseline).
 
@@ -2387,6 +2517,7 @@ Each runbook from Item 18 is validated by a person other than its author within 
 SRE Book Ch. 11 documents the consistent gap: an author's runbook contains implicit knowledge ("you obviously check the deploy first") that only surfaces when a stranger reads it at 3am. The author can never see their own gaps. Without validation, runbooks cargo-cult the form (4 sections, runbook_url annotation) without delivering the function (a stranger can execute it). The 30-day window prevents endless deferral.
 
 **3. Minimum implementation:**
+
 ```markdown
 # runbooks/checkout-error-rate.md
 ---
@@ -2399,6 +2530,7 @@ validated_at: 2026-04-22
 ## Symptom
 ...
 ```
+
 ```typescript
 // scripts/lint-runbook-validation.ts
 import fs from 'node:fs'; import yaml from 'js-yaml';
@@ -2432,11 +2564,13 @@ Validator says "looks good" without actually running through the scenario — pa
 Path-of-least-resistance bias: the document is "complete" once the four sections are present; verification is process, not artifact. LLMs don't insert validator metadata because they don't model multi-author workflows.
 
 **7. Sources (≥2 Tier-1 primary):**
+
 - Site Reliability Engineering Book Ch. 11 ("Being On-Call") — Tier 1
 - Site Reliability Workbook Ch. 6 ("Eliminating Toil") — Tier 1
-- Google SRE Workbook: "On-Call" — https://sre.google/workbook/on-call/ — Tier 1
+- Google SRE Workbook: "On-Call" — <https://sre.google/workbook/on-call/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Items 18, 43, 44.
 
 **9. Estimated time to retrofit (if added later instead of Day 1):**
@@ -2456,6 +2590,7 @@ Each top CUJ has an external synthetic probe running every 60 seconds from at le
 SRE Book Ch. 6 distinguishes server-side metrics (which see only requests that reached the server) from client-perspective probes (which see DNS resolution, CDN, edge, TLS, the entire path). A DNS misconfiguration or a regional CDN outage looks fine from server-side metrics — every metric green, every alert quiet — while half your users see 5xx. Multi-region probes catch this class of "everything looks fine internally" failure that is otherwise discovered only by customer email.
 
 **3. Minimum implementation:**
+
 ```yaml
 # blackbox_exporter config — HTTP probe with auth + body match
 modules:
@@ -2487,6 +2622,7 @@ scrape_configs:
   - job_name: blackbox-us
     # ... same but blackbox-exporter-us
 ```
+
 ```yaml
 # alert
 - alert: SyntheticProbeFailingMultiRegion
@@ -2508,11 +2644,13 @@ Synthetic probe credentials are long-lived secrets — rotate quarterly and stor
 Implicit-assumption gap: external probing requires a public test endpoint, real credentials, and probe infrastructure that LLMs treat as "you'll set up Pingdom yourself". The Prometheus blackbox_exporter alternative is technical setup that doesn't appear in any single tutorial.
 
 **7. Sources (≥2 Tier-1 primary):**
+
 - Site Reliability Engineering Book Ch. 6 ("Monitoring Distributed Systems") — Tier 1
-- AWS Builders Library: "Instrumenting distributed systems for operational visibility" — https://aws.amazon.com/builders-library/instrumenting-distributed-systems-for-operational-visibility/ — Tier 1
-- Prometheus blackbox_exporter Documentation — https://github.com/prometheus/blackbox_exporter — Tier 1
+- AWS Builders Library: "Instrumenting distributed systems for operational visibility" — <https://aws.amazon.com/builders-library/instrumenting-distributed-systems-for-operational-visibility/> — Tier 1
+- Prometheus blackbox_exporter Documentation — <https://github.com/prometheus/blackbox_exporter> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Items 17, 19, 23.
 - Required for: Item 17 (multi-region symptom signal).
 
@@ -2533,6 +2671,7 @@ Sentry (or Bugsnag / Honeybadger / Rollbar) integrated at process bootstrap and 
 Without a centralized aggregator, errors live in logs — greppable but un-grouped. One bad deploy that throws 1000 times generates 1000 individual log lines that look unrelated; in Sentry, the same situation is one issue with a `count=1000` and a clear regression-since-release annotation. Sentry's documented "issue grouping" reliably identifies "this is the same bug" using stack-trace fingerprints, which manual log analysis can't match. The release-correlation alone saves hours of "is this new or old".
 
 **3. Minimum implementation:**
+
 ```typescript
 // src/observability/sentry.ts — initialize before app code
 import * as Sentry from '@sentry/node';
@@ -2568,6 +2707,7 @@ app.use(sentryContext);
 // ... routes ...
 app.use(Sentry.Handlers.errorHandler());
 ```
+
 ```yaml
 # .github/workflows/release.yml — upload release info on every deploy
 - name: Notify Sentry of release
@@ -2592,11 +2732,13 @@ Throw a deliberate `Error('synthetic-test')` from a feature branch in staging; c
 Implicit-assumption gap: LLMs assume the user "will set up Sentry later" and skip the integration entirely; alternatively they generate the SDK init but skip the release-tracking and trace-id scope binding that make Sentry actually correlated with the rest of observability. The result is a Sentry account full of issues with no link to deploys or traces.
 
 **7. Sources (≥2 Tier-1 primary):**
-- OWASP Application Security Verification Standard 4.0 §V8 (logging and error handling) — https://owasp.org/www-project-application-security-verification-standard/ — Tier 1
+
+- OWASP Application Security Verification Standard 4.0 §V8 (logging and error handling) — <https://owasp.org/www-project-application-security-verification-standard/> — Tier 1
 - Site Reliability Engineering Book Ch. 16 ("Tracking Outages") — Tier 1
-- Sentry Documentation: "Releases & Health" (vendor primary docs for the tool itself) — https://docs.sentry.io/product/releases/ — Tier 1
+- Sentry Documentation: "Releases & Health" (vendor primary docs for the tool itself) — <https://docs.sentry.io/product/releases/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Items 8, 9, 15, 41.
 - Required for: Item 41 (source maps).
 
@@ -2617,6 +2759,7 @@ Tiered log retention codified in `docs/log-retention.md` and enforced by the log
 GDPR Art. 5(1)(e) ("storage limitation") requires that personal data be kept no longer than necessary for the operational purpose. Default-infinite log retention creates a continuous compliance liability — a subject-erasure request (Art. 17) requires deletion across hot, warm, and backup tiers, which is operationally hard if the policy was never designed for it. NIST SP 800-92 §6 specifies tiered retention as the standard pattern. Beyond compliance, undisciplined retention is also expensive (storage cost grows linearly with traffic).
 
 **3. Minimum implementation:**
+
 ```yaml
 # loki/config.yaml — Grafana Loki retention by tenant + label
 limits_config:
@@ -2632,12 +2775,14 @@ compactor:
   retention_enabled: true
   compaction_interval: 10m
 ```
+
 ```typescript
 // src/observability/logger.ts — tag user-correlatable logs
 const userScopedLogger = logger.child({ has_user_id: 'true' });
 // All logs emitted from request-handler middleware go through userScopedLogger;
 // system logs (deploy, scheduled job) go through plain logger and inherit default 14d.
 ```
+
 ```yaml
 # S3 lifecycle for cold/backup tier
 {
@@ -2657,6 +2802,7 @@ const userScopedLogger = logger.child({ has_user_id: 'true' });
   ]
 }
 ```
+
 ```markdown
 # docs/log-retention.md
 | Log type | Hot | Warm | Cold | Legal basis | Owner |
@@ -2677,11 +2823,13 @@ Loki retention applies at compaction; immediate compliance for deletion requests
 Implicit-assumption gap: retention is operations + legal, not application code; LLMs don't generate policy artifacts. The compliance link to Art.5(1)(e) is also absent from typical observability tutorials.
 
 **7. Sources (≥2 Tier-1 primary):**
-- GDPR Article 5(1)(e) ("storage limitation") + Article 17 ("right to erasure") — https://gdpr-info.eu/art-5-gdpr/ — Tier 1
-- NIST SP 800-92 ("Guide to Computer Security Log Management") §5-§6 — https://csrc.nist.gov/pubs/sp/800/92/final — Tier 1
-- AWS Documentation: "Object Lifecycle Management" — https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lifecycle-mgmt.html — Tier 1
+
+- GDPR Article 5(1)(e) ("storage limitation") + Article 17 ("right to erasure") — <https://gdpr-info.eu/art-5-gdpr/> — Tier 1
+- NIST SP 800-92 ("Guide to Computer Security Log Management") §5-§6 — <https://csrc.nist.gov/pubs/sp/800/92/final> — Tier 1
+- AWS Documentation: "Object Lifecycle Management" — <https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lifecycle-mgmt.html> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Items 6, 9, 33; security.md (audit log retention exception); devops.md Item 25 (backup retention).
 
 **9. Estimated time to retrofit (if added later instead of Day 1):**
@@ -2701,6 +2849,7 @@ Below the trigger, log every request at INFO. Above the trigger, sample INFO log
 At >100 req/s on a single endpoint, full INFO logging dominates application CPU (JSON serialization is expensive) and storage cost grows past defensibility. AWS Builders Library "Instrumenting distributed systems" documents the deterministic-by-trace-id pattern as the standard solution: it preserves the cross-service correlation property (sampled-in trace shows up in all services' logs) while reducing volume. Random per-call sampling produces orphaned log lines from a multi-service request that you can't correlate.
 
 **3. Minimum implementation:**
+
 ```typescript
 // src/observability/sampling.ts
 import { trace } from '@opentelemetry/api';
@@ -2735,11 +2884,13 @@ For a known trace, all log lines emitted across services either appear or don't 
 Implicit-assumption gap: sampling is an operational concern raised when bills become painful, not Day-1 design. LLMs implement full logging then suggest "you can sample later" — by which time the production logger usage spreads across hundreds of files and changing the sampling shape is a large refactor.
 
 **7. Sources (≥2 Tier-1 primary):**
-- AWS Builders Library: "Instrumenting distributed systems for operational visibility" — https://aws.amazon.com/builders-library/instrumenting-distributed-systems-for-operational-visibility/ — Tier 1
-- OpenTelemetry Specification: "Sampling" — https://opentelemetry.io/docs/specs/otel/trace/sdk/#sampling — Tier 1
+
+- AWS Builders Library: "Instrumenting distributed systems for operational visibility" — <https://aws.amazon.com/builders-library/instrumenting-distributed-systems-for-operational-visibility/> — Tier 1
+- OpenTelemetry Specification: "Sampling" — <https://opentelemetry.io/docs/specs/otel/trace/sdk/#sampling> — Tier 1
 - Site Reliability Engineering Book Ch. 16 ("Tracking Outages") — Tier 1
 
 **8. Cross-references:**
+
 - See also: Items 6, 8, 36.
 
 **9. Estimated time to retrofit (if added later instead of Day 1):**
@@ -2759,6 +2910,7 @@ OpenTelemetry Collector deployed with the `tail_sampling` processor in front of 
 At trace cost > 10% of observability spend, head-based 1% sampling drops 99% of all spans including the rare slow/error ones — exactly the data needed for incident diagnosis. Tail-based sampling at the collector level keeps the interesting traces and drops the boring ones. The OTel Collector's tail_sampling_processor is the standard implementation.
 
 **3. Minimum implementation:**
+
 ```yaml
 # otel-collector-config.yaml
 receivers:
@@ -2803,11 +2955,13 @@ After deploy, check error-trace retention: every trace with `status_code=ERROR` 
 Training-data underrepresentation: tail-based sampling at OTel Collector is a 2022+ feature; LLMs default to head-based `TraceIdRatioBased` because that's the older, more-cited sampler.
 
 **7. Sources (≥2 Tier-1 primary):**
-- OpenTelemetry Collector Documentation: "Tail Sampling Processor" — https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/main/processor/tailsamplingprocessor — Tier 1
-- OpenTelemetry Specification: "Sampling" — https://opentelemetry.io/docs/specs/otel/trace/sdk/#sampling — Tier 1
-- AWS Builders Library: "Instrumenting distributed systems for operational visibility" — https://aws.amazon.com/builders-library/instrumenting-distributed-systems-for-operational-visibility/ — Tier 1
+
+- OpenTelemetry Collector Documentation: "Tail Sampling Processor" — <https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/main/processor/tailsamplingprocessor> — Tier 1
+- OpenTelemetry Specification: "Sampling" — <https://opentelemetry.io/docs/specs/otel/trace/sdk/#sampling> — Tier 1
+- AWS Builders Library: "Instrumenting distributed systems for operational visibility" — <https://aws.amazon.com/builders-library/instrumenting-distributed-systems-for-operational-visibility/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Items 15, 16, 35.
 
 **9. Estimated time to retrofit (if added later instead of Day 1):**
@@ -2827,6 +2981,7 @@ Constant low-rate synthetic traffic against critical CUJs at 1-5 req/min from a 
 SRE Book Ch. 30: regression introduced at low-traffic hours (overnight deploy) may not be caught by burn-rate alerts because the denominator is too small for statistical significance. Continuous synthetic traffic gives a guaranteed minimum data rate so burn-rate alerts work even at 3am on a Sunday.
 
 **3. Minimum implementation:**
+
 ```yaml
 # k8s/cronjob-synthetic-load.yaml
 apiVersion: batch/v1
@@ -2847,6 +3002,7 @@ spec:
               command: ["k6", "run", "/scripts/synthetic-prod.js", "--vus=2", "--duration=50s"]
           restartPolicy: OnFailure
 ```
+
 ```javascript
 // synthetic-prod.js — every request adds X-Probe header for filtering
 import http from 'k6/http';
@@ -2867,11 +3023,13 @@ At 03:00 local time, dashboard shows non-zero `http_requests_total{tenant_id="pr
 Implicit-assumption gap: continuous synthetic load is operations-side investment with no obvious code surface. LLMs implementing observability stop at metrics + alerts and don't suggest active probing.
 
 **7. Sources (≥2 Tier-1 primary):**
+
 - Site Reliability Engineering Book Ch. 30 ("Communication and Collaboration in SRE", launch readiness) — Tier 1
 - Site Reliability Engineering Book Ch. 6 ("Monitoring Distributed Systems") — Tier 1
-- AWS Builders Library: "Instrumenting distributed systems for operational visibility" — https://aws.amazon.com/builders-library/instrumenting-distributed-systems-for-operational-visibility/ — Tier 1
+- AWS Builders Library: "Instrumenting distributed systems for operational visibility" — <https://aws.amazon.com/builders-library/instrumenting-distributed-systems-for-operational-visibility/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Items 1, 4, 32.
 
 **9. Estimated time to retrofit (if added later instead of Day 1):**
@@ -2891,6 +3049,7 @@ Quarterly disaster-recovery drill: restore the most recent backup (DB + object s
 GitLab's January 2017 incident is the canonical citation: five backup mechanisms ("we have rsync, snapshots, S3, …") were all broken in different ways, discovered only when needed; 6 hours of production data was lost. Untested backup is decoration. The drill is the only way to catch the gap before it costs you. AWS Backup documentation, RDS docs, and SRE Book Ch. 26 all converge on "if you haven't restored it, you don't have a backup."
 
 **3. Minimum implementation:**
+
 ```bash
 # scripts/dr-drill.sh — runs in an isolated AWS account / k8s namespace
 set -euo pipefail
@@ -2916,6 +3075,7 @@ echo "Observed RPO: $(date -d @$(stat -c %Y snapshot) ... )"
 kubectl delete namespace dr-drill
 aws rds delete-db-instance --db-instance-identifier dr-drill-$(date +%Y%m%d) --skip-final-snapshot
 ```
+
 ```markdown
 # docs/dr-drill-2026-Q2.md
 ## Outcome
@@ -2940,11 +3100,13 @@ Drill runs in an isolated environment that may diverge from prod over time — p
 Implicit-assumption gap: backups are infrastructure that "we have" — testing them is operational discipline that LLMs don't model. The GitLab postmortem citation is also rare in tutorial training data.
 
 **7. Sources (≥2 Tier-1 primary):**
-- GitLab Engineering: "Postmortem of database outage of January 31" — https://about.gitlab.com/blog/2017/02/10/postmortem-of-database-outage-of-january-31/ — Tier 1
+
+- GitLab Engineering: "Postmortem of database outage of January 31" — <https://about.gitlab.com/blog/2017/02/10/postmortem-of-database-outage-of-january-31/> — Tier 1
 - Site Reliability Engineering Book Ch. 26 ("Data Integrity: What You Read Is What You Wrote") — Tier 1
-- AWS Documentation: "Restoring from a DB snapshot" — https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_RestoreFromSnapshot.html — Tier 1
+- AWS Documentation: "Restoring from a DB snapshot" — <https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_RestoreFromSnapshot.html> — Tier 1
 
 **8. Cross-references:**
+
 - See also: devops.md Items 25, 26, 43.
 
 **9. Estimated time to retrofit (if added later instead of Day 1):**
@@ -2964,6 +3126,7 @@ AWS Cost Anomaly Detection (or GCP Cost Recommender / Azure equivalent) configur
 A forgotten `t3.xlarge` dev box, a runaway scrape loop ingesting petabytes, or a vendor-API misconfiguration burns months of budget silently before the next finance review surfaces it. Cost anomaly alerts catch the spike at day 1 instead of month 30. AWS Cost Anomaly Detection is purpose-built for this; setting it up takes an afternoon and pays for itself the first time it fires.
 
 **3. Minimum implementation:**
+
 ```hcl
 # terraform/cost-anomaly.tf
 resource "aws_ce_anomaly_monitor" "service" {
@@ -2988,6 +3151,7 @@ resource "aws_ce_anomaly_subscription" "high" {
   }
 }
 ```
+
 ```hcl
 # Tag enforcement at infra level
 resource "aws_organizations_policy" "tag_policy" {
@@ -3012,11 +3176,13 @@ resource "aws_organizations_policy" "tag_policy" {
 Implicit-assumption gap: cost is finance-team-owned in LLM mental models; observability tutorials don't include billing alerts.
 
 **7. Sources (≥2 Tier-1 primary):**
-- AWS Documentation: "AWS Cost Anomaly Detection" — https://docs.aws.amazon.com/cost-management/latest/userguide/manage-ad.html — Tier 1
-- AWS Well-Architected Framework — Cost Optimization Pillar — https://docs.aws.amazon.com/wellarchitected/latest/cost-optimization-pillar/ — Tier 1
-- Google Cloud Architecture Framework — Cost Optimization — https://cloud.google.com/architecture/framework/cost-optimization — Tier 1
+
+- AWS Documentation: "AWS Cost Anomaly Detection" — <https://docs.aws.amazon.com/cost-management/latest/userguide/manage-ad.html> — Tier 1
+- AWS Well-Architected Framework — Cost Optimization Pillar — <https://docs.aws.amazon.com/wellarchitected/latest/cost-optimization-pillar/> — Tier 1
+- Google Cloud Architecture Framework — Cost Optimization — <https://cloud.google.com/architecture/framework/cost-optimization> — Tier 1
 
 **8. Cross-references:**
+
 - See also: devops.md Items 34, 35.
 
 **9. Estimated time to retrofit (if added later instead of Day 1):**
@@ -3036,6 +3202,7 @@ Instrument the frontend with a RUM SDK (Sentry Browser SDK, Datadog RUM, Cloudfl
 Backend SLOs can be 99.99% green while users experience a 5-second LCP because the frontend bundle ballooned, the CDN miss-rate climbed, or a third-party script blocked render. SRE-server-side metrics never see this. Web Vitals are also a Google search ranking signal — degradation has direct business impact beyond UX.
 
 **3. Minimum implementation:**
+
 ```typescript
 // src/web/rum.ts (browser entry — must run before user interaction)
 import * as Sentry from '@sentry/browser';
@@ -3063,6 +3230,7 @@ onLCP(sendVital);
 onINP(sendVital);
 onCLS(sendVital);
 ```
+
 ```yaml
 # Alert on Web Vital regression after release
 - alert: WebVitalLCPRegression
@@ -3084,11 +3252,13 @@ After a deploy, `web_vital_lcp_bucket` populated within 10 minutes. Open the pag
 Stack-default mismatch: backend tutorials end at the server boundary; RUM is a frontend concern that doesn't appear in "set up monitoring for my Express app" prompts. The Web Vitals API specifically is recent-ish (2020+) and underrepresented in older tutorials.
 
 **7. Sources (≥2 Tier-1 primary):**
-- web.dev: "Web Vitals" (Google) — https://web.dev/articles/vitals — Tier 1
-- Google Chrome DevRel: "Optimize Largest Contentful Paint" — https://web.dev/articles/optimize-lcp — Tier 1
-- Sentry Documentation: "Browser SDK" — https://docs.sentry.io/platforms/javascript/ — Tier 1 (vendor primary docs)
+
+- web.dev: "Web Vitals" (Google) — <https://web.dev/articles/vitals> — Tier 1
+- Google Chrome DevRel: "Optimize Largest Contentful Paint" — <https://web.dev/articles/optimize-lcp> — Tier 1
+- Sentry Documentation: "Browser SDK" — <https://docs.sentry.io/platforms/javascript/> — Tier 1 (vendor primary docs)
 
 **8. Cross-references:**
+
 - See also: Items 33, 41.
 
 **9. Estimated time to retrofit (if added later instead of Day 1):**
@@ -3108,6 +3278,7 @@ On each release, source maps are generated by the build tool (Vite/webpack/Rollu
 Without sourcemaps, every browser error is `[anonymous] at app.bundle.js:1:32847` — useless for diagnosis. Public sourcemaps leak proprietary code; unupload sourcemaps make errors un-diagnosable. The middle path — upload-only-internal — is the standard.
 
 **3. Minimum implementation:**
+
 ```typescript
 // vite.config.ts — emit sourcemaps but not served
 export default {
@@ -3116,6 +3287,7 @@ export default {
   },
 };
 ```
+
 ```yaml
 # .github/workflows/release.yml
 - name: Build
@@ -3144,11 +3316,13 @@ Trigger a synthetic client error from a production-built page; the Sentry stack 
 Implicit-assumption gap: build-tool sourcemap config is one switch, but the upload + strip pipeline is project-specific glue that LLMs don't generate without explicit prompting.
 
 **7. Sources (≥2 Tier-1 primary):**
-- Sentry Documentation: "Source Maps" — https://docs.sentry.io/platforms/javascript/sourcemaps/ — Tier 1
-- OWASP Application Security Verification Standard 4.0 §V14 (configuration) — https://owasp.org/www-project-application-security-verification-standard/ — Tier 1
-- Mozilla Developer Network: "Source maps" — https://developer.mozilla.org/en-US/docs/Tools/Debugger/How_to/Use_a_source_map — Tier 1
+
+- Sentry Documentation: "Source Maps" — <https://docs.sentry.io/platforms/javascript/sourcemaps/> — Tier 1
+- OWASP Application Security Verification Standard 4.0 §V14 (configuration) — <https://owasp.org/www-project-application-security-verification-standard/> — Tier 1
+- Mozilla Developer Network: "Source maps" — <https://developer.mozilla.org/en-US/docs/Tools/Debugger/How_to/Use_a_source_map> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Items 33, 40; devops.md Item 11 (release artefacts).
 
 **9. Estimated time to retrofit (if added later instead of Day 1):**
@@ -3168,6 +3342,7 @@ Quarterly capacity-planning review: project demand 2 quarters out using linear e
 SRE Book Ch. 18 ("Software Engineering in SRE") frames capacity planning as policy, not mechanism: autoscalers handle minute-by-minute fluctuation but cannot magic-create RDS instances at the AWS quota limit, cannot order new GPUs during a shortage, and cannot fix a sharding cliff that requires application-side rework. Quarterly planning catches these multi-week-lead-time issues. The cost of one missed Black Friday > years of capacity-planning effort.
 
 **3. Minimum implementation:**
+
 ```markdown
 # docs/capacity-plan-2026-Q3.md
 ## Projected demand (Q3 end)
@@ -3196,11 +3371,13 @@ Linear extrapolation is wrong on inflection-point growth (viral curve, marketing
 Implicit-assumption gap: autoscaling is "the answer" in LLM training data; capacity planning beyond it is not part of typical observability tutorials.
 
 **7. Sources (≥2 Tier-1 primary):**
+
 - Site Reliability Engineering Book Ch. 18 ("Software Engineering in SRE") — Tier 1
 - Site Reliability Workbook Ch. 11 ("Managing Load") — Tier 1
-- AWS Well-Architected Framework — Reliability Pillar — https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/ — Tier 1
+- AWS Well-Architected Framework — Reliability Pillar — <https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Items 11, 17, 30.
 
 **9. Estimated time to retrofit (if added later instead of Day 1):**
@@ -3220,6 +3397,7 @@ A documented chaos-engineering practice: scheduled "game days" where the team in
 Netflix's Chaos Monkey (and the wider Simian Army) demonstrated that until you exercise failure deliberately, "we'll fail over to standby" is hope, not engineering. Most postmortems list a failure mode that was theoretically known but never verified — chaos engineering closes the gap. SRE Book Ch. 24 ("Distributed Periodic Scheduling with Cron") and the Principles of Chaos Engineering codify the discipline. Skipping it is correct early (cost > benefit at <100 users) but skipping it permanently is malpractice once the SLO target requires it.
 
 **3. Minimum implementation:**
+
 ```yaml
 # chaos-toolkit/experiment-checkout-db-failover.yaml
 version: 1.0.0
@@ -3244,6 +3422,7 @@ method:
       arguments: { db_cluster_identifier: staging-aurora }
 rollbacks: []   # failover is itself a recovery action
 ```
+
 ```markdown
 # docs/game-day-2026-Q3.md (pre-flight)
 ## Hypothesis
@@ -3259,6 +3438,7 @@ IC: @yusuf | Comms: @lukas | Ops: @hira (per Item 22 ICS)
 ## Action items
 [filled post-experiment]
 ```
+
 ```markdown
 ## Roadmap deferral note (Day-1 placeholder)
 **Chaos engineering — DEFERRED for V1**
@@ -3277,11 +3457,13 @@ At trigger threshold, evidence of: (a) `chaos-toolkit/` directory with ≥1 expe
 Path-of-least-resistance bias: chaos engineering is exotic; LLMs don't suggest it unless prompted. The deferral discipline (flagging-not-skipping) is also unusual — LLMs either include or exclude, not "include with a documented condition".
 
 **7. Sources (≥2 Tier-1 primary):**
-- Netflix TechBlog: "The Netflix Simian Army" — https://netflixtechblog.com/the-netflix-simian-army-16e57fbab116 — Tier 1
+
+- Netflix TechBlog: "The Netflix Simian Army" — <https://netflixtechblog.com/the-netflix-simian-army-16e57fbab116> — Tier 1
 - Site Reliability Engineering Book Ch. 24 ("Distributed Periodic Scheduling with Cron") + Ch. 17 ("Testing for Reliability") — Tier 1
-- Principles of Chaos Engineering — https://principlesofchaos.org/ — Tier 1
+- Principles of Chaos Engineering — <https://principlesofchaos.org/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Items 22, 24, 31, 38.
 
 **9. Estimated time to retrofit (if added later instead of Day 1):**
@@ -3301,6 +3483,7 @@ PagerDuty / Opsgenie / Grafana OnCall configured with: weekly rotation calendar,
 Without scheduled rotation, "whoever notices first" creates burnout, no engineer can plan personal life, and the alert with no clear owner gets a delayed response. SRE Book Ch. 11 ("Being On-Call") frames the rotation as the foundation of sustainable on-call. The defer is correct for solo founders but becomes urgent the day the second engineer joins — without policy, the new hire is unfairly burned by undefined expectations.
 
 **3. Minimum implementation:**
+
 ```hcl
 # terraform/pagerduty.tf — once trigger fires
 resource "pagerduty_schedule" "primary" {
@@ -3331,6 +3514,7 @@ resource "pagerduty_escalation_policy" "default" {
   }
 }
 ```
+
 ```markdown
 ## Solo-founder fallback (V1, until trigger)
 - Single PagerDuty user with mobile push + SMS.
@@ -3348,11 +3532,13 @@ Below trigger: `docs/oncall-solo.md` exists. At trigger: PagerDuty schedule cove
 Implicit-assumption gap: pager infrastructure is HR/process, not code; LLMs treat as out-of-scope. Solo-founder fallback documentation is also a non-obvious artifact that wouldn't appear in a generic on-call tutorial.
 
 **7. Sources (≥2 Tier-1 primary):**
+
 - Site Reliability Engineering Book Ch. 11 ("Being On-Call") — Tier 1
 - Site Reliability Workbook Ch. 8 ("On-Call") — Tier 1
-- Google SRE Book: "Being On-Call" — https://sre.google/sre-book/being-on-call/ — Tier 1
+- Google SRE Book: "Being On-Call" — <https://sre.google/sre-book/being-on-call/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Items 19, 22, 45.
 
 **9. Estimated time to retrofit (if added later instead of Day 1):**
@@ -3372,6 +3558,7 @@ Written policy in `docs/oncall-comp.md` covering: time-off-in-lieu OR cash stipe
 SRE Book Ch. 11 documents that unpaid on-call breeds resentment and degrades alert hygiene over time — engineers silently suppress alerts they shouldn't because "I'm not getting paid for this anyway". Clear comp policy converts on-call from a hidden cost to a tracked one and signals the company values reliability work. The defer is appropriate while solo (you can't pay yourself extra meaningfully) but becomes urgent the moment the company has employees on rotation.
 
 **3. Minimum implementation:**
+
 ```markdown
 # docs/oncall-comp.md (post-trigger)
 ## Coverage
@@ -3404,11 +3591,13 @@ At trigger: `docs/oncall-comp.md` exists, signed by founder + HR/legal. Until tr
 Implicit-assumption gap: HR policy is far outside LLM-generated SRE artifacts; the link between Item 25 (TTD/TTM tracking) and comp accounting is non-obvious.
 
 **7. Sources (≥2 Tier-1 primary):**
+
 - Site Reliability Engineering Book Ch. 11 ("Being On-Call") — Tier 1
 - Site Reliability Workbook Ch. 8 ("On-Call") — Tier 1
-- Google SRE Workbook: "On-Call" — https://sre.google/workbook/on-call/ — Tier 1
+- Google SRE Workbook: "On-Call" — <https://sre.google/workbook/on-call/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Items 22, 25, 44.
 
 **9. Estimated time to retrofit (if added later instead of Day 1):**
@@ -3423,6 +3612,7 @@ Implicit-assumption gap: HR policy is far outside LLM-generated SRE artifacts; t
 
 **1. What exactly:**
 The observability stack — log aggregation, metrics scraping, trace storage, alerting routes, paging — MUST NOT share a fate-domain with the systems it observes. Concretely forbidden dependencies, each of which has appeared in a published outage:
+
 - Prometheus running inside the same Kubernetes cluster that Prometheus scrapes, with no out-of-cluster fallback for "is the cluster alive".
 - Alertmanager routing pages through the same Consul / etcd / service-discovery cluster that the application services use; one Consul outage takes down both apps and the channel that would have paged on apps.
 - Grafana / log-search UI authenticating through the same identity provider whose outage you are trying to diagnose.
@@ -3436,6 +3626,7 @@ Architecturally the question to answer at design time is: **list every component
 Roblox October 2021 (73-hour outage): the published return-to-service write-up documents that Consul was used both as service discovery for application traffic and as the discovery layer for the telemetry pipeline that would have surfaced the Consul degradation. When Consul went into a streaming-replication pathology, the team simultaneously lost (a) the production cluster and (b) the diagnostics that would have pinpointed Consul as the culprit, extending TTD by hours and forcing physical-console debugging. Roblox's published lesson — that observability must observe the system from outside the system's failure domain — generalizes to every co-tenant pattern: Prometheus on the cluster it scrapes, alerting through the load balancer that's failing, dashboards behind the SSO that's broken. Without this item, the on-call rotation has no signal during the worst incidents — exactly when signal matters most. Google SRE Book Ch. 11 frames this as "the alerting pipeline is itself a service with its own SLO"; SRE Book Ch. 3 ("Embracing Risk") names independent observation as a precondition for any meaningful availability claim.
 
 **3. Minimum implementation:**
+
 ```yaml
 # infra/observability-cluster/k8s-context.yaml — Stack: separate K8s cluster (own AWS account)
 # Production runs in account 1111 region eu-central-1; observability runs in account 2222 region eu-west-1.
@@ -3571,6 +3762,7 @@ process.exit(violations === 0 ? 0 : 1);
 ```
 
 **4. Failure modes of the minimum implementation:**
+
 - The "separate cloud account" pattern shares fate at the cloud-provider level — an AWS-wide control-plane outage takes both. For paranoia at the next tier, the DMS vendor (BetterStack) MUST be on a different cloud than primary observability (Grafana Cloud on AWS → BetterStack on a non-AWS backbone); this gets you cross-provider independence.
 - Heartbeat-cron-from-production catches "production is silent" but not "production is degraded but still emitting heartbeats". Pair with external synthetic probes (Item 32) on actual user journeys, not just `/livez`.
 - Two-vendor cost roughly doubles (~€100-300/month combined for a small product). Below the trigger this is not justified; above the trigger it is cheap insurance against the class of incident where TTD becomes "until a customer tweets".
@@ -3578,6 +3770,7 @@ process.exit(violations === 0 ? 0 : 1);
 - Personal-phone routing creates SPOF on a single human; document a backup-human contact, but accept that DMS routing is "wake the founder", not "wake the rotation" — its job is to detect that the rotation system itself died.
 
 **5. Validation method:**
+
 - **Static:** `npm run audit-fate-domain` (the script above) runs in CI on every change to `infra/dependency-manifest.yaml`; PRs that introduce a paging-path → production-component edge fail.
 - **Dynamic game day:** quarterly drill — block all egress from the production cluster to the primary observability vendor for 10 minutes (e.g., NetworkPolicy egress deny on the namespace). Verify (a) DMS heartbeat-loss alert fires on the secondary phone within ≤6 minutes, (b) the on-call can still log in to the secondary observability surface (DMS dashboard) to confirm "production is alive but obs is blind". Document outcome in the postmortem-template incident DB even though it's a planned exercise.
 - **Architectural review checklist:** at every new-service review, ask "if this service is degraded, will the alert that tells us it's degraded still get through?" — recorded in the architectural-decision record (ADR).
@@ -3586,13 +3779,15 @@ process.exit(violations === 0 ? 0 : 1);
 Implicit-assumption gap. LLM-generated observability stacks are deployed as a Helm chart into the same Kubernetes cluster as the application — that's the canonical README example for kube-prometheus-stack, and it's the path the LLM has the most training data for. The meta-dependency ("the alerting pipeline depends on the cluster it's alerting about") is invisible without an explicit prompt that names the failure mode, because the dependency is structural, not in the code. LLMs also default to single-vendor configurations (one PagerDuty integration, one uptime vendor) because tutorials show one vendor at a time; the dead-man's-switch idiom — second vendor, second phone, second payment method — is a senior-SRE pattern from postmortem-driven engineering, not a tutorial pattern. Finally, LLMs treat "observability" as an additive concern (more dashboards = better) rather than a directional one (independent observation domains > more visibility from inside).
 
 **7. Sources (≥2 Tier-1 primary):**
-- Roblox: "Roblox Return to Service 10/28-10/31 2021" (postmortem) — https://blog.roblox.com/2022/01/roblox-return-to-service-10-28-10-31-2021/ — Tier 1
+
+- Roblox: "Roblox Return to Service 10/28-10/31 2021" (postmortem) — <https://blog.roblox.com/2022/01/roblox-return-to-service-10-28-10-31-2021/> — Tier 1
 - Site Reliability Engineering Book Ch. 6 ("Monitoring Distributed Systems") — Tier 1
 - Site Reliability Engineering Book Ch. 3 ("Embracing Risk") — Tier 1
 - Site Reliability Engineering Book Ch. 11 ("Being On-Call") — Tier 1
-- AWS Builders Library: "Static stability using Availability Zones" — https://aws.amazon.com/builders-library/static-stability-using-availability-zones/ — Tier 1
+- AWS Builders Library: "Static stability using Availability Zones" — <https://aws.amazon.com/builders-library/static-stability-using-availability-zones/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Items 4 (multi-burn-rate alerts — same alerting pipeline whose independence this item enforces), 17 (alert-runbook discipline), 22 (incident command structure — assumes alerts arrived), 26 (liveness/readiness — the `/livez` endpoint that DMS pings), 32 (external synthetic probes — partially overlaps; Item 32 is the within-vendor synthetic probe, this item is the second-vendor independence layer above it), 44 (pager rotation — the rotation depends on the channel this item protects).
 - Cross-file: `architect.md` Item 21 (bulkheads — same blast-radius concept applied to dependencies between application services), `devops.md` Item 38 (anti-affinity / topology spread — physical-layer independence for the application; this item is its observability-layer counterpart).
 
@@ -3610,6 +3805,7 @@ Implicit-assumption gap. LLM-generated observability stacks are deployed as a He
 Any change classified as **control-plane** (config push, agent update, sidecar update, daemonset image bump, feature-flag default flip, IAM/policy change, DNS change, certificate rotation, systemd unit change on every host) MUST roll out region-by-region with bake time between regions. Forbidden: a single CI job that pushes the change to all regions in parallel, even if the change is "trivial" or "config-only". The discipline is policy-enforced in the deploy pipeline, not left to operator judgement.
 
 Concrete parameters:
+
 - **Region order:** smallest-blast-radius region first (e.g., a low-traffic DR region), highest-blast-radius region last; order is fixed and codified, not picked per-deploy.
 - **Bake time per region:** ≥30 minutes OR ≥1 full short-window burn-rate alert window from Item 4 (whichever is longer). For high-risk classes (kernel module, systemd unit, host agent), bake ≥2 hours.
 - **Automated rollback trigger:** during bake, if any SLO burn-rate alert fires (Item 4), if RED metrics (Item 10) regress beyond a defined threshold, or if error-tracker (Item 41) sees a new-issue spike — the deploy halts AND auto-reverts the regions already rolled, then pages on-call. Manual continuation requires explicit ack.
@@ -3623,6 +3819,7 @@ Datadog March 2023 multi-region outage (~26 hours partial impact, multiple AWS r
 The asymmetry of this item is the reason it's Mandatory rather than Conditional: the cost of staggering is **30-90 minutes of additional deploy latency for control-plane changes**; the cost of not staggering is a multi-region outage whose mean impact in the published incidents is in the hours. Google SRE Book Ch. 8 ("Release Engineering") names canary-then-progressive-rollout as the only acceptable default; AWS Builders Library "Going faster with continuous delivery" makes the same case. Single-region products still need this once they have a DR region — the day you fail over to DR after pushing a broken config there in parallel, "we have a DR region" is no longer true.
 
 **3. Minimum implementation:**
+
 ```hcl
 # .github/deploy-policy.yaml — checked into repo, enforced by CI
 # Classes that REQUIRE staggered region rollout:
@@ -3751,6 +3948,7 @@ console.log('ok');
 ```
 
 **4. Failure modes of the minimum implementation:**
+
 - Fixed region order means the first region is **always** the canary — operators may stop watching it once "it always passes". Rotate the order quarterly OR add an explicit "canary region" tag whose definition is rotation-aware (Item 22 incident-command's rotation pattern applied to deploy ordering).
 - Bake time of 30-120 minutes lengthens the deploy cycle materially; under launch pressure teams will be tempted to add an `--emergency` flag that bypasses staggering. If that flag must exist (rare: e.g., active P0 mitigation), require two-person approval AND it pages immediately on use. A bypass with no audit trail erodes the discipline within months.
 - RED-regression detection uses a 1h-pre-deploy baseline; if the deploy itself shifts what "normal" looks like (e.g., a config that changes the latency profile of a hot path by design), the check produces false positives. Tag known-baseline-shift deploys explicitly, which forces a human ack instead of auto-rollback.
@@ -3758,6 +3956,7 @@ console.log('ok');
 - Auto-rollback assumes the rollback path itself is healthy. Rollback that requires the broken control-plane to function fails closed. Test rollback path quarterly as part of the chaos-engineering primitives in Item 43.
 
 **5. Validation method:**
+
 - **Static:** PR check — any deploy job in `.github/workflows/` that touches an artifact in `deploy-policy.yaml`'s `control_plane_artifacts` list MUST invoke the `region-rollout` Terraform module; CI lint enforces this.
 - **Dynamic:** quarterly game day — push a deliberately broken config (e.g., a feature flag that 500s on a non-critical endpoint) through the staggered pipeline; verify (a) the first region's bake-and-watch detects the regression within ≤5 minutes, (b) auto-rollback runs to completion, (c) on-call is paged with the deploy-ID in the message, (d) subsequent regions never receive the bad config.
 - **Audit trail:** every control-plane deploy produces a record `deploys/2026-04-08T14:22Z-<artifact>-<version>.json` containing per-region timestamps and bake-windows; PR-review of postmortems checks this record for any incident attributed to a config push.
@@ -3766,13 +3965,15 @@ console.log('ok');
 Path-of-least-resistance bias. LLM-generated deploy automation favors a single CI job that loops over a `regions:` list and applies in parallel — fewer lines of YAML, simpler dependency graph, looks "DRY". Staggering requires an explicit dependency chain between regions, a wait-step, a watch-step, and a rollback-step — roughly 3x the orchestration code. Without an explicit prompt naming the failure mode, the LLM optimizes for code length and clarity, exactly the inverse of what the production constraint requires. Compounding this: the LLM treats "config push" and "agent update" as low-risk because in tutorials they're usually demonstrated on a single host or single cluster — the multi-region blast-radius dimension is invisible in the training data. Training-data underrepresentation also affects the auto-rollback trigger: tying region progression to burn-rate alerts (Item 4) is multi-burn-rate-alert vocabulary that exists in the SRE Workbook but not in popular CI/CD tutorials, so the LLM's default progressive-delivery code does not include it.
 
 **7. Sources (≥2 Tier-1 primary):**
-- Datadog: "Datadog On March 8, 2023" / public RCA — https://www.datadoghq.com/blog/2023-03-08-multiregion-infrastructure-connectivity-issue/ — Tier 1
+
+- Datadog: "Datadog On March 8, 2023" / public RCA — <https://www.datadoghq.com/blog/2023-03-08-multiregion-infrastructure-connectivity-issue/> — Tier 1
 - Site Reliability Engineering Book Ch. 8 ("Release Engineering") — Tier 1
 - Site Reliability Workbook Ch. 16 ("Canarying Releases") — Tier 1
-- AWS Builders Library: "Going faster with continuous delivery" — https://aws.amazon.com/builders-library/going-faster-with-continuous-delivery/ — Tier 1
-- AWS Builders Library: "Automating safe, hands-off deployments" — https://aws.amazon.com/builders-library/automating-safe-hands-off-deployments/ — Tier 1
+- AWS Builders Library: "Going faster with continuous delivery" — <https://aws.amazon.com/builders-library/going-faster-with-continuous-delivery/> — Tier 1
+- AWS Builders Library: "Automating safe, hands-off deployments" — <https://aws.amazon.com/builders-library/automating-safe-hands-off-deployments/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Items 4 (multi-burn-rate alerts — supplies the auto-rollback trigger signal), 10 (RED metrics — supplies the regression-detection signal), 22 (incident command — auto-rollback pages on-call who then takes IC), 25 (TTD/TTM — measures whether bake-and-watch is fast enough), 32 (synthetic probes — independent confirmation that the post-rollout region is serving traffic), 41 (error tracker — supplies new-issue-spike signal), 43 (chaos / game day — quarterly rollback drill validates this item), 46 (observability stack independence — the metrics this item queries must themselves arrive even when the rollout is broken).
 - Cross-file: `devops.md` Item 38 (canary deploy — application-code analogue; this item closes the gap for *config / agent / control-plane* changes that bypass app-code canary), `devops.md` Item 39 (progressive delivery / feature-flag rollout — overlaps for the feature-flag class; this item is more general), `architect.md` Item 32 (multi-region active-active — the topology this item makes safe to operate).
 - Conflicts with: none. Compatible with `devops.md` canary policy; this item is the superset that includes non-application-code artifacts.

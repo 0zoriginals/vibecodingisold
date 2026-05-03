@@ -25,11 +25,13 @@ cp -r ./integrations/claude-code-skill <your-project-root>/.claude/skills/vibeco
 You also need the canonical knowledge files. Either:
 
 - **Option A (recommended for solo founders):** clone vibecodingisold once and symlink:
+
   ```powershell
   New-Item -ItemType SymbolicLink `
     -Path "<your-project>\.claude\skills\vibecodingisold\core" `
     -Target "C:\path\to\vibecodingisold\core"
   ```
+
 - **Option B (vendoring):** copy the `core/` directory into the skill folder. Updates require re-copying.
 
 ### Global install (recommended for power users running multiple projects)
@@ -174,4 +176,3 @@ MIT.
 This skill is part of the vibecodingisold project (V1, May 2026). Issues at the upstream repo.
 
 <!-- CC-SKILL README.md COMPLETE -->
-

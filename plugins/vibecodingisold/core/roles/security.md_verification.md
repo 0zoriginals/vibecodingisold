@@ -16,6 +16,7 @@ Mandatory IDs: 1-34. Conditional IDs: 35-41. Flag-and-Defer IDs: 42-45.
 ## Field completeness
 
 For every item, the 9 fields are present and non-empty:
+
 1. What exactly — concrete pattern or config (no slogans)
 2. Why mandatory — real-world citation included where named (Snowflake/Mandiant 2024, Capital One 2019, MOVEit/CISA 2023, Microsoft Storm-0558 2023, Codecov 2021, Equifax/Apache Struts 2017, LinkedIn 2012, Adobe 2013, RockYou 2009, Toyota 2022, Uber 2016/2022, npm event-stream 2018, ImageTragick 2016, BA Magecart 2018, GitHub 2012 mass-assign demo, CNIL/Meta 2022 fines, GitLab/CVE-2022-2884, TeamCity/CVE-2023-42793, ECDSA "psychic signatures" CVE-2022-21449, T-Mobile 2023, Optus 2022, USPS Informed Visibility 2018, Confluence/CVE-2022-26134)
 3. Minimum implementation — TypeScript/Node + Postgres, imports present, syntactically valid
@@ -55,6 +56,7 @@ Every item meets the ≥2 Tier-1 requirement. No Tier-2 source stands alone as p
 ## Anti-hallucination protocol
 
 URL patterns used follow source-tier-index conventions:
+
 - OWASP Top 10: `https://owasp.org/Top10/A0X_2021-<Slug>/`
 - OWASP API Top 10: `https://owasp.org/API-Security/editions/2023/en/0xa<X>-<slug>/`
 - OWASP ASVS index page used (no fabricated section URLs).

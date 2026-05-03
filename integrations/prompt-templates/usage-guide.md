@@ -42,6 +42,7 @@ Use `quick-check.md`. Twenty most-critical items, YES/NO/PARTIAL response, three
 ### "I have a huge context window, want maximum coverage"
 
 Use `init-requirements-full.md`. All 314 items, full anti-pattern catalog, full numerical contracts, full profile descriptions. Only fits in:
+
 - Claude (Sonnet 4.6, Opus 4.7, any 200k+ context window)
 - GPT-5 reasoning / GPT-4.1 long context
 - Gemini 1.5 Pro / Gemini 2.0+

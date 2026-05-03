@@ -111,15 +111,15 @@ The pattern would not work as well for tightly-coupled tasks (e.g., refactoring 
 The full methodology document is the canonical artifact:
 
 - [methodology/brain-worker-orchestration.md](https://github.com/0zoriginals/vibecodingisold/blob/main/methodology/brain-worker-orchestration.md) — 962 lines, includes:
-    - The full Brain vs Worker role definitions
-    - 3 architecture variants (Pure Subagent, Hybrid, Pure Terminal) with trade-off analysis
-    - The Worker-briefing template (with hard minimum requirements)
-    - Quality-gate enforcement patterns
-    - Resume-marker convention for crash recovery
-    - Adversarial-review pattern
-    - Synthesis pattern
-    - Distribution pattern
-    - Lessons learned from V1.0 (6 named pitfalls and how to avoid them)
+  - The full Brain vs Worker role definitions
+  - 3 architecture variants (Pure Subagent, Hybrid, Pure Terminal) with trade-off analysis
+  - The Worker-briefing template (with hard minimum requirements)
+  - Quality-gate enforcement patterns
+  - Resume-marker convention for crash recovery
+  - Adversarial-review pattern
+  - Synthesis pattern
+  - Distribution pattern
+  - Lessons learned from V1.0 (6 named pitfalls and how to avoid them)
 
 If you want to apply this pattern to your own content build, the methodology doc has the full pattern in standalone form. The `vibecodingisold` build is the worked example; the methodology is the transferable artifact.
 

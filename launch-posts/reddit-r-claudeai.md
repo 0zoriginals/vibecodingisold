@@ -7,11 +7,13 @@ about the skill format, integration mechanics, and orchestration patterns.
 ---
 
 **Title (/r/ClaudeAI):**
+
 ```
 Released vibecodingisold — a Claude Code skill that injects 314 senior-engineering items into your project context before any /plan invocation
 ```
 
 **Title (/r/cursor variant):**
+
 ```
 Released vibecodingisold — Cursor rules pack with 314 senior-engineering items. Drop into .cursor/rules/ and Cursor enforces them during plan + code mode.
 ```
@@ -92,6 +94,7 @@ commands would you want that aren't there yet?
 **Closing CTA.** "Skill-format feedback specifically — what commands would you want that aren't there yet?" is the differentiated ask. Generic "what do you think" gets generic responses. Asking for command-design input from a power-user audience tends to surface 2–3 genuinely good V1.1 candidates.
 
 **What NOT to include:**
+
 - Cross-references to the Hacker News or LinkedIn launches. Cross-platform amplification language reads as performative.
 - Sycophancy toward Anthropic ("Claude is amazing for this"). The audience knows; flattery degrades signal.
 - Comparisons to other skills by name (don't say "unlike skill X..."). Naming peers in a launch post is hostile.

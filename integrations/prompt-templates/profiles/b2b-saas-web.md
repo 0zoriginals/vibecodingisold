@@ -36,6 +36,7 @@ plan_status: ___                           # idea-only | rough-notes | drafted-p
 ## PROFILE-SPECIFIC EMPHASIS
 
 For B2B SaaS, the keystone items are:
+
 1. **Multi-tenancy is the most important Day-1 decision.** Architect Item 3 + Database Item 9+10 + Security Item 8 form the chain. RLS canonical, scoped helper as defense in depth. Tenant-scoped cache keys (Backend Item 39) prevent silent cross-tenant cache leaks. Region-aware data model (Architect Item 19) carries region_id Day 1 even single-region — GDPR residency conversation comes 18 months later, you cannot add the column cleanly.
 2. **Compliance triggers cascade.** GDPR almost always applies → Items 26 (DB hard-delete), 32 (data classification), 40 (export/delete endpoints), 41 (cookie consent), 50 (DMARC), 52+40 (test-data PII hygiene) all fire. SOC 2 → Item 42 (pen test), 27 (audit log), C7 (DB break-glass), DR drill (sre 38), DAST (qa 33) flip from optional to evidence-required. Retrofit cost is 5-10x.
 3. **Rolling-deploy + rollback discipline matters more than feature velocity.** devops 17+18+19 + architect 39 + devops 49 + qa 39 + sre 38 form the safety net.
@@ -43,6 +44,7 @@ For B2B SaaS, the keystone items are:
 ## REQUIREMENTS — Mandatory items for B2B SaaS profile
 
 ### Architecture
+
 - Stateless service tier (Item 1).
 - UUID v7 primary keys (Item 2) — auto-increment leaks tenant volume across shared schema.
 - Multi-tenant model decided Day 1: shared schema + tenant_id + RLS (Item 3) — keystone.
@@ -75,6 +77,7 @@ For B2B SaaS, the keystone items are:
 - Kill-switch / feature-flag commitment (Item 39) — Knight Capital lesson.
 
 ### Backend
+
 - Idempotency-Key middleware (Item 1).
 - Schema validation at boundary, reject unknown fields (Item 2) — mass-assignment defense.
 - Per-call timeout on every outbound call (Item 3).
@@ -105,6 +108,7 @@ For B2B SaaS, the keystone items are:
 - Tenant-scoped cache keys (Item 39) — cache leakage between tenants is P0 confidentiality bug.
 
 ### Database — full Mandatory set 1-33 + Item 20 (read replicas) for mid-scale
+
 - Time-Ordered UUID v7 PKs (Item 1).
 - TIMESTAMPTZ everywhere, UTC at rest (Item 2).
 - Audit columns + updated_at trigger (Item 3) — SOC 2 evidence.
@@ -140,6 +144,7 @@ For B2B SaaS, the keystone items are:
 - Backup encryption-key custody separation cross-account/cross-KMS (Item 33) — Code Spaces 2014 lesson.
 
 ### Security — full Mandatory set + GDPR/SOC2 conditionals
+
 - Argon2id password hashing (Item 1).
 - OAuth 2.1 with PKCE (Item 2) — customer SSO Google/Microsoft/Okta.
 - Session cookie attributes (Item 3).
@@ -185,12 +190,15 @@ For B2B SaaS, the keystone items are:
 - WebAuthn / passkeys for high-value accounts (Item 38) — Conditional fires once admin/owner roles exist.
 
 ### DevOps — full set
+
 All Mandatory devops items 1-37, 49-53 apply. Trigger-fires for B2B mid-scale: Item 38 (anti-affinity), 39 (canary releases), 41 (drift detection), 42 (anonymized staging refresh), 43 (off-cloud backup if SOC 2), 44 (preview envs), 40 (multi-region failover if 99.95% SLA contract).
 
 ### SRE — full Mandatory set 1-34, 47
+
 Trigger-fires for B2B mid-scale: 35 (log sampling), 36 (tail trace sampling), 38 (DR drill), 39 (cost anomaly), 40 (RUM), 41 (source maps), 42 (capacity planning), 46 (observability independence). 37 (synthetic load) for low-traffic critical paths.
 
 ### QA — full Mandatory set 1-28, 40
+
 Trigger-fires immediately for B2B SaaS: 29 (anonymization pipeline), 30 (backward-compat test for public-API), 32 (load testing), 33 (DAST baseline if SOC 2), 35 (synthetic monitors). 31 (visual regression) for design-led B2B. 34 (consumer-driven contracts) when frontend deploys separately. 36 (a11y audit) when WCAG contracted. 39 (rollback drill) flips Mandatory immediately when SOC 2 / enterprise SLA signed.
 
 ## NUMERICAL CONTRACTS — must match
@@ -223,21 +231,27 @@ Trigger-fires immediately for B2B SaaS: 29 (anonymization pipeline), 30 (backwar
 ## OUTPUT FORMAT
 
 ### Section 1 — Items addressed
+
 - `[domain.item N] [name]: [how, 10-25 words]`
 
 ### Section 2 — Items missing
+
 - `[domain.item N] [name]: [minimum addition, 15-30 words]`
 
 ### Section 3 — Conditional / triggered items I should include
+
 B2B-specific Conditionals likely to fire for my plan: GDPR endpoints, CSRF, WebAuthn step-up, anti-affinity, canary, drift detection, anonymized staging, off-cloud backup, RUM, DAST, anonymization, load test, synthetic monitors, rollback drill.
 
 ### Section 4 — Top 5 highest-leverage items for B2B SaaS
+
 Profile baseline ranking: 1. tenant-isolation decision (architect 3) → 2. RLS (database 10) → 3. webhook receivers (backend 12) → 4. login rate limiting (security 4) → 5. secret manager runtime delivery (devops 24). Adjust if my CONTEXT changes the ranking and explain.
 
 ### Section 5 — Cascade risk
+
 B2B-specific: cascade B (Stripe webhook), cascade C (migration that took DB down), cascade A (Express tutorial scaffold) — which of these is my plan at risk of?
 
 ### Section 6 — Verdict
+
 SHIP-AS-IS | REWORK-FOR-MVP | RESTART-PLAN — one sentence why.
 
 END PROMPT

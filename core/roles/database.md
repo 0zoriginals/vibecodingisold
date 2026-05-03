@@ -43,6 +43,7 @@ Use UUID v7 (RFC 9562, time-ordered with millisecond Unix prefix) as the primary
 Random UUID v4 keys insert into random B-tree pages, cause page splits and ~2-4× index bloat versus time-ordered keys, inflate WAL, and crater write throughput on tables larger than RAM. Auto-increment integers leak row counts (BOLA-style enumeration attacks), prevent merging two databases without a renumbering migration, and force a rewrite when sharding because they are not globally unique. RFC 9562 (May 2024) was specifically standardized to fix the v4 locality problem; PostgreSQL 18 release notes call out `uuidv7()` for "improved locality of reference in indexes."
 
 **3. Minimum implementation:**
+
 ```typescript
 // app-side generation works on every Postgres version
 import { uuidv7 } from 'uuidv7';
@@ -72,11 +73,13 @@ Insert 1M rows in two tables (one v4, one v7), compare index size: `SELECT pg_si
 Training-data underrepresentation. RFC 9562 was published May 2024; most training corpora predate it. LLMs default to `gen_random_uuid()` or `SERIAL` because those are the dominant patterns in PostgreSQL tutorials, Stack Overflow answers, and ORM quickstarts.
 
 **7. Sources (≥2 Tier-1 primary):**
-- RFC 9562 "Universally Unique IDentifiers (UUIDs)" — https://datatracker.ietf.org/doc/html/rfc9562 — Tier 1
-- PostgreSQL Documentation: UUID Type — https://www.postgresql.org/docs/current/datatype-uuid.html — Tier 1
-- Discord Engineering: "How Discord Stores Trillions of Messages" — https://discord.com/blog/how-discord-stores-trillions-of-messages — Tier 1
+
+- RFC 9562 "Universally Unique IDentifiers (UUIDs)" — <https://datatracker.ietf.org/doc/html/rfc9562> — Tier 1
+- PostgreSQL Documentation: UUID Type — <https://www.postgresql.org/docs/current/datatype-uuid.html> — Tier 1
+- Discord Engineering: "How Discord Stores Trillions of Messages" — <https://discord.com/blog/how-discord-stores-trillions-of-messages> — Tier 1
 
 **8. Cross-references:**
+
 - See also: architect.md (Identifier strategy)
 - See also: security.md (Token generation must NOT use the PK)
 - Required for: Item 19 (Sharding readiness)
@@ -98,6 +101,7 @@ Every timestamp column is `TIMESTAMPTZ` (a.k.a. `timestamp with time zone`), nev
 `TIMESTAMP WITHOUT TIME ZONE` stores the wall-clock string and silently misinterprets it under any session-timezone change — replicas, read-replicas, or a single `SET timezone = 'America/New_York'` re-interprets every existing row. The 2007 US DST shift and every subsequent zone-data update have caused production data corruption in apps that stored naive timestamps. Postgres docs explicitly warn that `TIMESTAMP` "does not store any time zone information" and operations with `now()` produce different values depending on session zone.
 
 **3. Minimum implementation:**
+
 ```sql
 -- One-time cluster setup
 ALTER DATABASE app SET timezone = 'UTC';
@@ -113,6 +117,7 @@ CREATE TABLE events (
 ALTER TABLE users ADD COLUMN timezone text NOT NULL DEFAULT 'UTC'
   CHECK (timezone IN (SELECT name FROM pg_timezone_names));
 ```
+
 ```typescript
 // Application: NEVER format with offset; always pass IANA zone in presentation
 import { formatInTimeZone } from 'date-fns-tz';
@@ -123,6 +128,7 @@ const local = formatInTimeZone(row.occurredAt, user.timezone, 'yyyy-MM-dd HH:mm'
 `TIMESTAMPTZ` does not store the originating zone — it normalizes to UTC at insert. If you need the original zone for display ("the user submitted this from Tokyo"), add a separate `submitted_in_zone text` column. `now()` in long transactions returns the transaction-start time, not statement time — use `clock_timestamp()` for sub-statement granularity.
 
 **5. Validation method:**
+
 ```sql
 -- Find any naive columns:
 SELECT table_schema, table_name, column_name, data_type
@@ -131,17 +137,20 @@ WHERE data_type = 'timestamp without time zone'
   AND table_schema NOT IN ('pg_catalog','information_schema');
 -- Must return zero rows.
 ```
+
 Then `SHOW timezone;` on prod — must be `UTC`.
 
 **6. Why AI tools systematically miss this:**
 Stack-default mismatch. MySQL `DATETIME` and naive Python `datetime.datetime.now()` patterns dominate tutorial corpora. LLMs translate those patterns to Postgres as `TIMESTAMP`, not `TIMESTAMPTZ`. Many ORM quickstarts (older Sequelize, plain Knex examples) also default to naive types.
 
 **7. Sources (≥2 Tier-1 primary):**
-- PostgreSQL Documentation: Date/Time Types — https://www.postgresql.org/docs/current/datatype-datetime.html — Tier 1
-- PostgreSQL Documentation: Functions and Operators — Date/Time — https://www.postgresql.org/docs/current/functions-datetime.html — Tier 1
+
+- PostgreSQL Documentation: Date/Time Types — <https://www.postgresql.org/docs/current/datatype-datetime.html> — Tier 1
+- PostgreSQL Documentation: Functions and Operators — Date/Time — <https://www.postgresql.org/docs/current/functions-datetime.html> — Tier 1
 - DDIA Ch. 8 (The Trouble with Distributed Systems), section on Unreliable Clocks — Tier 1
 
 **8. Cross-references:**
+
 - See also: backend.md (request-time handling, never trust client-supplied times)
 - Required for: Item 27 (Time-series partitioning)
 
@@ -162,6 +171,7 @@ Every business table has four audit columns: `created_at timestamptz NOT NULL DE
 Without `updated_at`, you cannot answer "what changed in the last 5 minutes?" — a question every incident response, sync engine, cache invalidator, and audit log requires. Without `created_by`/`updated_by`, you cannot answer "who broke this row?" — SOC 2 controls CC7.2 and CC7.3 require it. Application-maintained `updated_at` drifts whenever a developer forgets to set it (and they always forget); a trigger guarantees correctness.
 
 **3. Minimum implementation:**
+
 ```sql
 -- Reusable trigger function
 CREATE OR REPLACE FUNCTION set_updated_at() RETURNS trigger AS $$
@@ -190,6 +200,7 @@ CREATE TRIGGER projects_set_updated_at
 Triggers fire on every UPDATE, including no-op updates that change no business columns; if you need to track only meaningful changes, add a `WHEN (OLD.* IS DISTINCT FROM NEW.*)` clause. Audit columns capture last-writer-wins; for full history (who changed what, when, to what value) you need a separate `*_history` table or temporal extension — that is a Conditional item, not Mandatory. Trigger does not capture who; the app must `UPDATE ... SET updated_by = $current_user` in every write.
 
 **5. Validation method:**
+
 ```sql
 -- Every table must carry the audit shape:
 SELECT t.table_name
@@ -202,17 +213,20 @@ WHERE t.table_schema = 'public' AND t.table_type='BASE TABLE'
   );
 -- Must return only join/lookup tables you've explicitly exempted.
 ```
+
 Run an UPDATE then `SELECT updated_at` — must equal current time, not original.
 
 **6. Why AI tools systematically miss this:**
 Implicit-assumption gap. LLMs assume "the user will add audit columns when they need them." Drizzle/Prisma quickstarts show two-column tables (`id`, `name`) and the LLM mirrors that. The `BEFORE UPDATE` trigger pattern is also underrepresented because most tutorials maintain `updated_at` in app code.
 
 **7. Sources (≥2 Tier-1 primary):**
-- PostgreSQL Documentation: Trigger Procedures — https://www.postgresql.org/docs/current/plpgsql-trigger.html — Tier 1
-- AWS Builders Library: "Implementing health checks" (mentions the broader audit-trail pattern under change tracking) — https://aws.amazon.com/builders-library/implementing-health-checks/ — Tier 1
+
+- PostgreSQL Documentation: Trigger Procedures — <https://www.postgresql.org/docs/current/plpgsql-trigger.html> — Tier 1
+- AWS Builders Library: "Implementing health checks" (mentions the broader audit-trail pattern under change tracking) — <https://aws.amazon.com/builders-library/implementing-health-checks/> — Tier 1
 - DDIA Ch. 11 (Stream Processing) — change-data-capture patterns require reliable `updated_at` — Tier 1
 
 **8. Cross-references:**
+
 - See also: security.md (Audit logging for SOC 2 controls)
 - Required for: Item 30 (Schema evolution rules)
 
@@ -233,6 +247,7 @@ For tables that represent user-owned business entities, soft-delete via a nullab
 Hard-delete on the request path is irrecoverable from application bugs and bypasses any "Recently Deleted" recovery UX. But naive soft delete (no partial indexes) doubles index size and slows every active-row query because the index must scan over deleted entries. GitLab's January 2017 incident (db1 wiped) was a hard-delete catastrophe; Postgres docs explicitly recommend partial indexes for "the common situation where you have a column that has only a few values of interest."
 
 **3. Minimum implementation:**
+
 ```sql
 ALTER TABLE projects ADD COLUMN deleted_at timestamptz;
 
@@ -245,6 +260,7 @@ CREATE INDEX projects_name_active_idx
   ON projects (lower(name))
   WHERE deleted_at IS NULL;
 ```
+
 ```typescript
 // Drizzle: enforce filter via a base query helper, not ad-hoc per call site
 import { eq, isNull, and } from 'drizzle-orm';
@@ -256,6 +272,7 @@ export const activeProjects = () =>
 Forgetting `WHERE deleted_at IS NULL` in any query exposes deleted rows. Mitigate by (a) wrapping every query through a repository helper, (b) using Postgres views (`CREATE VIEW projects_active AS SELECT * FROM projects WHERE deleted_at IS NULL`), or (c) RLS policy `USING (deleted_at IS NULL)`. Unique constraints on soft-deleted tables need to be partial too: `CREATE UNIQUE INDEX users_email_uq ON users (lower(email)) WHERE deleted_at IS NULL`, otherwise a re-registration after delete fails.
 
 **5. Validation method:**
+
 ```sql
 -- Every secondary index on a soft-deletable table is partial:
 SELECT indexname, indexdef
@@ -264,17 +281,20 @@ WHERE schemaname='public' AND tablename='projects' AND indexdef NOT LIKE '%delet
   AND indexname NOT LIKE '%_pkey';
 -- Should return only the PK.
 ```
+
 Insert a row, soft-delete it, run `SELECT * FROM projects WHERE owner_id=$1` through the app — must not return the deleted row.
 
 **6. Why AI tools systematically miss this:**
 Path-of-least-resistance. LLMs add `deleted_at` but build full indexes (`CREATE INDEX ... ON projects(owner_id)`) because the partial-index syntax is one extra clause they consistently omit. Tutorials rarely show partial indexes — Postgres docs Section 11.8 is the canonical reference and is not in tutorial-style content.
 
 **7. Sources (≥2 Tier-1 primary):**
-- PostgreSQL Documentation: Partial Indexes — https://www.postgresql.org/docs/current/indexes-partial.html — Tier 1
-- GitLab Postmortem of Database Outage of January 31 — https://about.gitlab.com/blog/2017/02/10/postmortem-of-database-outage-of-january-31/ — Tier 1
+
+- PostgreSQL Documentation: Partial Indexes — <https://www.postgresql.org/docs/current/indexes-partial.html> — Tier 1
+- GitLab Postmortem of Database Outage of January 31 — <https://about.gitlab.com/blog/2017/02/10/postmortem-of-database-outage-of-january-31/> — Tier 1
 - DDIA Ch. 3 (Storage and Retrieval), B-tree section — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 26 (GDPR hard-delete pipeline)
 - See also: Item 11 (RLS policies can enforce the filter)
 - Conflicts with: nothing if event-log tables are exempted
@@ -297,6 +317,7 @@ Reversible migrations create a fantasy: in real incidents you almost never run `
 
 **3. Minimum implementation:**
 Renaming `email` → `email_address`:
+
 ```sql
 -- Migration 1 (expand):
 ALTER TABLE users ADD COLUMN email_address text;
@@ -310,6 +331,7 @@ CREATE UNIQUE INDEX CONCURRENTLY users_email_address_uq ON users(lower(email_add
 ALTER TABLE users ALTER COLUMN email_address SET NOT NULL;
 ALTER TABLE users DROP COLUMN email;
 ```
+
 ```typescript
 // drizzle.config.ts — forward-only enforced by convention, not tooling:
 export default { dialect: 'postgresql', schema: './schema.ts',
@@ -326,11 +348,13 @@ For any deployed migration, the deploy should be reversible by `git revert` of t
 Tutorial-era preference. ORMs (Rails, Django, Sequelize, Prisma) all generate `up`/`down` migration scaffolds, training LLMs that "every migration has a `down`." LLMs also generate single-step `ALTER` migrations because tutorials rarely show the three-phase decomposition.
 
 **7. Sources (≥2 Tier-1 primary):**
-- Stripe Engineering: "Online migrations at scale" — https://stripe.com/blog/online-migrations — Tier 1
-- GitHub Engineering: "gh-ost: GitHub's online migration tool for MySQL" — https://github.blog/2016-08-01-gh-ost-github-s-online-migration-tool-for-mysql/ — Tier 1
-- PostgreSQL Documentation: ALTER TABLE locking notes — https://www.postgresql.org/docs/current/sql-altertable.html — Tier 1
+
+- Stripe Engineering: "Online migrations at scale" — <https://stripe.com/blog/online-migrations> — Tier 1
+- GitHub Engineering: "gh-ost: GitHub's online migration tool for MySQL" — <https://github.blog/2016-08-01-gh-ost-github-s-online-migration-tool-for-mysql/> — Tier 1
+- PostgreSQL Documentation: ALTER TABLE locking notes — <https://www.postgresql.org/docs/current/sql-altertable.html> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 6 (Zero-downtime ALTER patterns)
 - See also: Item 7 (Lock-free index creation)
 - Required for: Item 30 (Schema evolution rules)
@@ -347,6 +371,7 @@ Weeks of cultural change once a team is used to single-step migrations. Each "we
 
 **1. What exactly:**
 Refuse the following single-statement migrations on tables larger than ~10k rows:
+
 - `ADD COLUMN ... NOT NULL DEFAULT <non-volatile>` on Postgres < 11 (rewrites the whole table).
 - `ADD COLUMN ... NOT NULL DEFAULT <volatile expression like uuid_generate_v4()>` on any version (rewrites the whole table).
 - `ALTER COLUMN ... TYPE <new>` on a non-trivial cast (rewrites the table).
@@ -360,6 +385,7 @@ Replace each with a multi-step pattern: add nullable column → batched backfill
 
 **3. Minimum implementation:**
 Adding a NOT NULL column on a big table:
+
 ```sql
 -- 1: nullable add (instant in PG 11+, fast in earlier versions for nullable)
 ALTER TABLE orders ADD COLUMN status text;
@@ -390,21 +416,25 @@ Batched backfill must respect replication lag: batch size that fits master may o
 
 **5. Validation method:**
 Before deploying any migration, run on a clone with production-sized data and watch `pg_locks`:
+
 ```sql
 SELECT pid, mode, locktype, relation::regclass, granted
 FROM pg_locks WHERE NOT granted;
 ```
+
 No blocked queries > 1 second on a hot table. Use `pgbench` to simulate load during migration; throughput must not drop more than 10%.
 
 **6. Why AI tools systematically miss this:**
 Path-of-least-resistance. The single-statement form is the textbook syntax (`ALTER TABLE x ADD COLUMN y type NOT NULL DEFAULT z`) and matches the Drizzle/Prisma generator output. The locking implications are version-dependent and subtle, and the multi-step replacement is 4× longer code, so LLMs default to the dangerous one-liner.
 
 **7. Sources (≥2 Tier-1 primary):**
-- PostgreSQL Documentation: ALTER TABLE — locking and rewrite behavior — https://www.postgresql.org/docs/current/sql-altertable.html — Tier 1
-- GitHub Engineering: "gh-ost: GitHub's online migration tool for MySQL" — https://github.blog/2016-08-01-gh-ost-github-s-online-migration-tool-for-mysql/ — Tier 1
-- Stripe Engineering: "Online migrations at scale" — https://stripe.com/blog/online-migrations — Tier 1
+
+- PostgreSQL Documentation: ALTER TABLE — locking and rewrite behavior — <https://www.postgresql.org/docs/current/sql-altertable.html> — Tier 1
+- GitHub Engineering: "gh-ost: GitHub's online migration tool for MySQL" — <https://github.blog/2016-08-01-gh-ost-github-s-online-migration-tool-for-mysql/> — Tier 1
+- Stripe Engineering: "Online migrations at scale" — <https://stripe.com/blog/online-migrations> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 5 (Expand/contract pattern)
 - See also: Item 7 (CREATE INDEX CONCURRENTLY)
 - See also: sre.md (Replication-lag monitoring during backfills)
@@ -426,6 +456,7 @@ Every `CREATE INDEX` on a production table uses `CONCURRENTLY`. Same for `DROP I
 Plain `CREATE INDEX` takes a `SHARE` lock that blocks all writes on the table for the duration of the build — minutes to hours on big tables. Postgres docs explicitly state CONCURRENTLY exists "to avoid blocking concurrent operations." Production outages from non-concurrent index builds are common — the lock waits cascade through the connection pool, causing apparent total outages on tables that were merely getting a new index.
 
 **3. Minimum implementation:**
+
 ```sql
 -- Manually written (the right way):
 CREATE INDEX CONCURRENTLY orders_user_created_idx
@@ -437,7 +468,9 @@ SELECT indexrelid::regclass, indisvalid FROM pg_index
 WHERE indexrelid = 'orders_user_created_idx'::regclass;
 -- indisvalid must be true. If false: DROP and recreate.
 ```
+
 With Drizzle Kit, configure migrations to run individually:
+
 ```typescript
 // drizzle.config.ts
 export default {
@@ -451,22 +484,26 @@ export default {
 `CONCURRENTLY` cannot run inside an open transaction. If the migration tool wraps each migration file in a transaction (Knex, default), you must split the concurrent index into its own file with explicit `--no-transaction` or equivalent. Concurrent index builds take longer (often 2-3×) and can leave invalid indexes if interrupted — always check `pg_index.indisvalid` after deploy. CONCURRENTLY does not work inside expressions on `pg_repack` move targets.
 
 **5. Validation method:**
+
 ```sql
 -- Catch invalid indexes:
 SELECT i.indexrelid::regclass, i.indrelid::regclass FROM pg_index i WHERE NOT i.indisvalid;
 -- Must be empty in production.
 ```
+
 Watch `pg_locks` during migration deploy: no `AccessExclusiveLock` on the table being indexed.
 
 **6. Why AI tools systematically miss this:**
 Path-of-least-resistance. The default `CREATE INDEX` syntax is shorter and works fine in dev with empty tables. The CONCURRENTLY behavior (cannot be transactional, can fail mid-build) is a Postgres-specific gotcha that doesn't appear in generic SQL training data. ORM migration generators emit plain `CREATE INDEX` by default.
 
 **7. Sources (≥2 Tier-1 primary):**
-- PostgreSQL Documentation: Building Indexes Concurrently — https://www.postgresql.org/docs/current/sql-createindex.html#SQL-CREATEINDEX-CONCURRENTLY — Tier 1
-- PostgreSQL Documentation: Routine Reindexing — https://www.postgresql.org/docs/current/routine-reindex.html — Tier 1
-- AWS Builders Library: "Avoiding fallback in distributed systems" — applicable principle of "non-blocking changes" — https://aws.amazon.com/builders-library/avoiding-fallback-in-distributed-systems/ — Tier 1
+
+- PostgreSQL Documentation: Building Indexes Concurrently — <https://www.postgresql.org/docs/current/sql-createindex.html#SQL-CREATEINDEX-CONCURRENTLY> — Tier 1
+- PostgreSQL Documentation: Routine Reindexing — <https://www.postgresql.org/docs/current/routine-reindex.html> — Tier 1
+- AWS Builders Library: "Avoiding fallback in distributed systems" — applicable principle of "non-blocking changes" — <https://aws.amazon.com/builders-library/avoiding-fallback-in-distributed-systems/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 6 (Zero-downtime ALTER patterns)
 - See also: Item 29 (Index hygiene and bloat)
 
@@ -487,6 +524,7 @@ Every cross-table reference has a foreign key. Every foreign key declares `ON DE
 "Foreign keys are slow, drop them" is a perennial bad advice. The cost of an FK check is microseconds; the cost of orphaned rows is data corruption that takes weeks to clean up. GitLab's January 2017 incident root cause involved replication state the team was unsure about partly because referential integrity assumptions were violated by manual cleanup. Without an index on the child FK column, `DELETE FROM parent WHERE id=$1` scans the entire child table on every parent delete — a common P95 latency cliff in growing apps.
 
 **3. Minimum implementation:**
+
 ```sql
 CREATE TABLE projects (
   id uuid PRIMARY KEY,
@@ -507,6 +545,7 @@ CREATE INDEX project_members_user_idx ON project_members(user_id);
 `ON DELETE CASCADE` makes deletes invisible — a single `DELETE FROM tenants WHERE id=$1` can cascade to millions of rows in 30+ tables and lock everything. For high-fanout cascades, replace cascade with an application-level batched delete job. FK validation on adding a constraint to a populated table is a long lock; always use `ADD CONSTRAINT ... NOT VALID` then `VALIDATE CONSTRAINT`. Some patterns (event sourcing, append-only logs) deliberately omit FKs because the parent might be deleted while the historical event must survive — those are documented exceptions.
 
 **5. Validation method:**
+
 ```sql
 -- Find FK columns without an index:
 SELECT c.conrelid::regclass AS table, a.attname AS column
@@ -524,11 +563,13 @@ WHERE c.contype='f'
 Implicit-assumption gap. LLMs add `REFERENCES other_table(id)` but omit `ON DELETE` (so the column gets the default `NO ACTION`), and they almost never add the supporting index. The "FKs are slow" myth is also widely repeated in older Stack Overflow answers, training LLMs to drop them in performance contexts.
 
 **7. Sources (≥2 Tier-1 primary):**
-- PostgreSQL Documentation: Foreign Keys — https://www.postgresql.org/docs/current/tutorial-fk.html — Tier 1
-- PostgreSQL Documentation: CREATE TABLE — referential actions — https://www.postgresql.org/docs/current/sql-createtable.html — Tier 1
-- GitLab Postmortem of Database Outage of January 31 — https://about.gitlab.com/blog/2017/02/10/postmortem-of-database-outage-of-january-31/ — Tier 1
+
+- PostgreSQL Documentation: Foreign Keys — <https://www.postgresql.org/docs/current/tutorial-fk.html> — Tier 1
+- PostgreSQL Documentation: CREATE TABLE — referential actions — <https://www.postgresql.org/docs/current/sql-createtable.html> — Tier 1
+- GitLab Postmortem of Database Outage of January 31 — <https://about.gitlab.com/blog/2017/02/10/postmortem-of-database-outage-of-january-31/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 23 (DB constraints over app checks)
 - See also: Item 26 (Hard-delete pipelines)
 
@@ -549,6 +590,7 @@ Every business table that holds tenant-scoped data carries `tenant_id uuid NOT N
 "We'll add tenancy later" is the most common architectural rewrite trigger. Once tables hold mixed-tenant data with no `tenant_id` column, retrofitting requires a backfill against application logs (often impossible) or a one-tenant-per-customer fork. AWS multi-tenant SaaS guidance (Builders Library / SaaS Lens) is unambiguous: design for multi-tenant from Day 1 even at single-tenant launch. Notion's sharding-Postgres post hinges on `workspace_id` (their tenant_id) being everywhere from inception.
 
 **3. Minimum implementation:**
+
 ```sql
 CREATE TABLE tenants (
   id uuid PRIMARY KEY,
@@ -572,6 +614,7 @@ CREATE INDEX projects_tenant_name_idx ON projects (tenant_id, lower(name));
 Application code must include `tenant_id` in every `WHERE` clause; forgetting once leaks data across tenants. Mitigate via RLS (Item 11). Cross-tenant queries (admin dashboards) need a separate path that bypasses RLS via `SECURITY DEFINER` functions or a `superuser` connection. Composite PK `(tenant_id, id)` requires every FK reference to include both columns, which is verbose.
 
 **5. Validation method:**
+
 ```sql
 -- Every business table has tenant_id:
 SELECT t.table_name FROM information_schema.tables t
@@ -588,11 +631,13 @@ WHERE t.table_schema='public' AND t.table_type='BASE TABLE'
 Implicit-assumption gap + tutorial-era preference. SaaS scaffolds in the wild are predominantly single-tenant; LLMs reproduce the single-tenant shape (`users`, `projects` with no `tenant_id`) because that's the dominant pattern in training data. The retrofit cost is invisible at scaffold time, so the LLM doesn't flag it.
 
 **7. Sources (≥2 Tier-1 primary):**
-- AWS Builders Library / SaaS Lens — Multi-tenant data partitioning patterns — https://docs.aws.amazon.com/wellarchitected/latest/saas-lens/data-partitioning.html — Tier 1
-- Notion Engineering: "The Great Re-shard" — https://www.notion.so/blog/the-great-re-shard — Tier 1
+
+- AWS Builders Library / SaaS Lens — Multi-tenant data partitioning patterns — <https://docs.aws.amazon.com/wellarchitected/latest/saas-lens/data-partitioning.html> — Tier 1
+- Notion Engineering: "The Great Re-shard" — <https://www.notion.so/blog/the-great-re-shard> — Tier 1
 - DDIA Ch. 6 (Partitioning) — Tier 1
 
 **8. Cross-references:**
+
 - See also: architect.md (Multi-tenancy model decision)
 - See also: Item 11 (RLS enforcement)
 - See also: Item 19 (Sharding readiness)
@@ -615,6 +660,7 @@ Enable RLS on every tenant-scoped table: `ALTER TABLE x ENABLE ROW LEVEL SECURIT
 App-level `WHERE tenant_id=?` is one missed query away from a cross-tenant data breach. RLS is belt-and-braces: even if app code forgets the filter, Postgres enforces it. Multiple SaaS breaches (Optus 2022 BOLA-class issues; many smaller incidents documented in OWASP API Security Top 10) trace to broken object-level authorization that RLS would have stopped. PostgreSQL docs are explicit: RLS is "to control which rows can be returned by normal queries or inserted, updated, or deleted."
 
 **3. Minimum implementation:**
+
 ```sql
 ALTER TABLE projects ENABLE ROW LEVEL SECURITY;
 ALTER TABLE projects FORCE ROW LEVEL SECURITY;
@@ -628,6 +674,7 @@ CREATE ROLE app_user LOGIN PASSWORD 'xxx';
 GRANT SELECT, INSERT, UPDATE, DELETE ON projects TO app_user;
 -- Note: app_user does NOT have BYPASSRLS.
 ```
+
 ```typescript
 // Per-request tenant binding (e.g., in a Hono/Express middleware):
 import { sql } from 'drizzle-orm';
@@ -639,22 +686,26 @@ await db.execute(sql`SELECT set_config('app.tenant_id', ${ctx.tenantId}, true)`)
 Transaction-mode pooling (PgBouncer) does not preserve session state across statements — must use `SET LOCAL` inside an explicit transaction wrapper, OR set the variable on every statement, OR use the `current_setting('app.tenant_id', true)` form (the second arg returns NULL instead of error if missing). RLS is bypassed by superuser, table owner, and any role with `BYPASSRLS`; ensure your migration role is separate from your app role. Joins to non-RLS tables can leak data — apply RLS to every tenant-scoped table.
 
 **5. Validation method:**
+
 ```sql
 -- Run as app_user without setting tenant:
 SET ROLE app_user; SELECT count(*) FROM projects;
 -- Must error or return 0; never return rows from another tenant.
 ```
+
 Integration test: connect as app role with tenant A bound, attempt a SELECT/UPDATE referencing tenant B's row by hardcoded UUID — must return zero rows / zero rows affected.
 
 **6. Why AI tools systematically miss this:**
 Path-of-least-resistance. Application-level `WHERE tenant_id=?` is shorter and works in dev; RLS is Postgres-specific, requires three artifacts (table flag, policy, session variable), and the session-variable plumbing (`SET LOCAL` vs pool mode) is subtle. LLMs default to in-app filtering because that's what 90% of multi-tenant tutorials demonstrate.
 
 **7. Sources (≥2 Tier-1 primary):**
-- PostgreSQL Documentation: Row Security Policies — https://www.postgresql.org/docs/current/ddl-rowsecurity.html — Tier 1
-- OWASP API Security Top 10 (API1: Broken Object Level Authorization) — https://owasp.org/API-Security/editions/2023/en/0xa1-broken-object-level-authorization/ — Tier 1
-- AWS Builders Library / SaaS Lens — tenant-isolation patterns — https://docs.aws.amazon.com/wellarchitected/latest/saas-lens/tenant-isolation.html — Tier 1
+
+- PostgreSQL Documentation: Row Security Policies — <https://www.postgresql.org/docs/current/ddl-rowsecurity.html> — Tier 1
+- OWASP API Security Top 10 (API1: Broken Object Level Authorization) — <https://owasp.org/API-Security/editions/2023/en/0xa1-broken-object-level-authorization/> — Tier 1
+- AWS Builders Library / SaaS Lens — tenant-isolation patterns — <https://docs.aws.amazon.com/wellarchitected/latest/saas-lens/tenant-isolation.html> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 9 (tenant_id column)
 - See also: security.md (Authorization patterns)
 - See also: Item 12 (Pool mode interaction with SET LOCAL)
@@ -676,6 +727,7 @@ Place PgBouncer (or pgcat) in front of Postgres. Use **transaction-mode** poolin
 Direct Postgres connections from a serverless or autoscaling tier exhaust `max_connections` (default 100) within a few hundred concurrent requests; further connections fail with `FATAL: sorry, too many clients already`. AWS RDS / Aurora documentation explicitly recommends a connection pooler. Each idle Postgres backend costs ~10 MB of RAM. PgBouncer's transaction mode multiplexes thousands of clients over a small backend pool — the textbook pattern for any SaaS with > a few app instances.
 
 **3. Minimum implementation:**
+
 ```ini
 ; pgbouncer.ini
 [databases]
@@ -691,6 +743,7 @@ reserve_pool_size = 5
 max_client_conn = 1000
 server_idle_timeout = 600
 ```
+
 ```typescript
 // Application uses a small client-side pool, since pgbouncer multiplexes
 import { Pool } from 'pg';
@@ -705,23 +758,27 @@ export const pool = new Pool({
 Transaction-mode pooling **breaks** session-scoped features: `SET` (without `LOCAL`), `LISTEN`/`NOTIFY`, advisory locks held outside transactions, server-side prepared statements (libpq's automatic preparation). For migrations, schema introspection, or `pg_dump`, connect directly to Postgres on its native port, bypassing the pooler. Connection pool sizing is an art — too small and you queue, too big and you starve the DB; benchmark with realistic concurrency.
 
 **5. Validation method:**
+
 ```bash
 # From inside the cluster:
 psql 'host=pgbouncer port=6432 dbname=app user=app' -c 'SHOW POOLS;' \
   | column -t
 # Verify cl_active + cl_waiting < default_pool_size during peak.
 ```
+
 Stress test: ramp to 500 concurrent clients; Postgres `pg_stat_activity` should show ≤ pool_size active backends.
 
 **6. Why AI tools systematically miss this:**
 Implicit-assumption gap. Local-dev tutorials connect directly to Postgres; LLMs reproduce that without flagging that it doesn't survive autoscale. Pool-mode trade-offs (transaction vs session) are subtle and PgBouncer-specific, so LLMs default to a single configuration and don't warn about feature breakage.
 
 **7. Sources (≥2 Tier-1 primary):**
-- PgBouncer Documentation (PostgreSQL.org-listed) — https://www.pgbouncer.org/config.html — Tier 1
-- AWS Builders Library: "Caching challenges and strategies" — applicable principle of finite-resource pooling — https://aws.amazon.com/builders-library/caching-challenges-and-strategies/ — Tier 1
-- PostgreSQL Documentation: Server Configuration — Connections — https://www.postgresql.org/docs/current/runtime-config-connection.html — Tier 1
+
+- PgBouncer Documentation (PostgreSQL.org-listed) — <https://www.pgbouncer.org/config.html> — Tier 1
+- AWS Builders Library: "Caching challenges and strategies" — applicable principle of finite-resource pooling — <https://aws.amazon.com/builders-library/caching-challenges-and-strategies/> — Tier 1
+- PostgreSQL Documentation: Server Configuration — Connections — <https://www.postgresql.org/docs/current/runtime-config-connection.html> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 10 (RLS + transaction-mode pooling interaction)
 - See also: Item 13 (Timeouts that interact with pool reclamation)
 - See also: devops.md (Deployment topology, replicas)
@@ -743,6 +800,7 @@ Default isolation is `READ COMMITTED` (Postgres default). For business invariant
 Lost-update and write-skew anomalies are real and silent. A check-then-write under `READ COMMITTED` ("does this user already have 5 sessions?" then `INSERT`) loses data integrity under concurrent requests because `READ COMMITTED` does not protect against phantoms. Postgres docs explicitly call out that "applications using `READ COMMITTED` mode must be prepared to retry transactions" — and that's even less true for `READ COMMITTED`; for SERIALIZABLE, retry is mandatory because the SSI machinery aborts conflicting transactions. Without the retry loop, `40001` errors surface as user-visible 500s.
 
 **3. Minimum implementation:**
+
 ```typescript
 import { Pool, PoolClient } from 'pg';
 
@@ -776,23 +834,27 @@ export async function withSerializable<T>(
 SERIALIZABLE has overhead (predicate locks); using it everywhere as a hammer slows the DB and inflates retry rates. Apply only to transactions that enforce invariants. Retry must be **idempotent**: if the transaction calls external services (Stripe, S3) before commit, retries cause duplicate side effects — move external calls outside the transaction or use the outbox pattern. Long-running serializable transactions (> 100 ms) are bad citizens; keep them small.
 
 **5. Validation method:**
+
 ```sql
 -- Watch for serialization failures:
 SELECT now(), state, xact_start, query FROM pg_stat_activity
 WHERE state = 'idle in transaction' AND xact_start < now() - interval '1 minute';
 -- Should be empty.
 ```
+
 Run a load test that simulates the invariant scenario (e.g., 100 concurrent "claim the last seat") — must yield exactly one success and N-1 controlled failures, not multiple successes.
 
 **6. Why AI tools systematically miss this:**
 Implicit-assumption gap. The Postgres default works for SELECTs and basic CRUD, so LLMs never explicitly set isolation. The invariant-protection use case is application-specific and requires the LLM to reason "this would race"; LLMs typically don't, and they emit naïve `SELECT then INSERT` blocks without `FOR UPDATE` or SERIALIZABLE.
 
 **7. Sources (≥2 Tier-1 primary):**
-- PostgreSQL Documentation: Transaction Isolation — https://www.postgresql.org/docs/current/transaction-iso.html — Tier 1
+
+- PostgreSQL Documentation: Transaction Isolation — <https://www.postgresql.org/docs/current/transaction-iso.html> — Tier 1
 - DDIA Ch. 7 (Transactions), Serializable Snapshot Isolation section — Tier 1
-- Stripe Engineering: "Online migrations at scale" (mentions transaction-isolation considerations during migrations) — https://stripe.com/blog/online-migrations — Tier 1
+- Stripe Engineering: "Online migrations at scale" (mentions transaction-isolation considerations during migrations) — <https://stripe.com/blog/online-migrations> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 13 (statement_timeout protects long retries)
 - See also: backend.md (Idempotency keys for external side-effect retries)
 - See also: Item 24 (Idempotent INSERTs as alternative to SERIALIZABLE for some cases)
@@ -809,6 +871,7 @@ Days to add the retry helper; weeks to audit every multi-statement transaction f
 
 **1. What exactly:**
 Set per-role timeouts at cluster bootstrap:
+
 - `statement_timeout = '30s'` for app role (cap on any single query).
 - `idle_in_transaction_session_timeout = '10s'` for app role (kill connections that hold a transaction open without progress).
 - `lock_timeout = '5s'` for app role (don't wait forever on a lock).
@@ -819,6 +882,7 @@ For maintenance/migration roles, these may be raised explicitly. Set timeouts vi
 Idle-in-transaction connections are the canonical cause of unbounded table bloat: Postgres autovacuum cannot remove dead tuples newer than the oldest open transaction's xmin. A single forgotten transaction (deployed bug, debugger pause, network partition) blocks vacuum on every table it touched, ballooning storage and slowing every query. Statement timeouts cap the blast radius of a runaway query; without them, a missing index or bad join can take down the cluster. Postgres docs explicitly recommend `statement_timeout` for "preventing runaway queries from monopolizing resources." GitLab's January 2017 outage involved replication state confusion partly aggravated by long-running operations — bounded timeouts are basic hygiene.
 
 **3. Minimum implementation:**
+
 ```sql
 -- One-time, as superuser:
 ALTER ROLE app_user SET statement_timeout = '30s';
@@ -829,6 +893,7 @@ ALTER ROLE app_user SET lock_timeout = '5s';
 ALTER ROLE migration_user SET statement_timeout = '0';
 ALTER ROLE migration_user SET idle_in_transaction_session_timeout = '60s';
 ```
+
 ```typescript
 // Per-request override for known-long endpoints (report exports, etc.):
 await client.query(`SET LOCAL statement_timeout = '120s'`);
@@ -838,6 +903,7 @@ await client.query(`SET LOCAL statement_timeout = '120s'`);
 Aggressive timeouts surface as user-visible failures during legitimate long operations (admin reports, exports, migrations). Solve by either (a) running those through a different role with relaxed timeouts, (b) offloading to a job queue (architect.md async-boundary), or (c) per-statement `SET LOCAL`. PgBouncer transaction mode releases the server connection to the pool only at COMMIT/ROLLBACK; a stuck transaction in app code holds a backend until `idle_in_transaction_session_timeout` fires.
 
 **5. Validation method:**
+
 ```sql
 SHOW statement_timeout; SHOW idle_in_transaction_session_timeout; SHOW lock_timeout;
 -- Connected as app_user, must show 30s / 10s / 5s.
@@ -845,17 +911,20 @@ SHOW statement_timeout; SHOW idle_in_transaction_session_timeout; SHOW lock_time
 -- Probe runaway protection:
 SELECT pg_sleep(60); -- must error after 30s.
 ```
+
 Monitor `pg_stat_activity` for `state='idle in transaction'` rows older than the timeout — should be effectively zero.
 
 **6. Why AI tools systematically miss this:**
 Implicit-assumption gap. Local-dev Postgres has `statement_timeout = 0` (no limit), and tutorials never set it. LLMs do not surface "you should set timeouts" because the symptom (cluster-wide bloat / runaway queries) only appears in production with concurrent load.
 
 **7. Sources (≥2 Tier-1 primary):**
-- PostgreSQL Documentation: Client Connection Defaults — Statement Behavior — https://www.postgresql.org/docs/current/runtime-config-client.html — Tier 1
-- PostgreSQL Documentation: Routine Vacuuming — https://www.postgresql.org/docs/current/routine-vacuuming.html — Tier 1
-- AWS Builders Library: "Timeouts, retries, and backoff with jitter" — applicable principle — https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/ — Tier 1
+
+- PostgreSQL Documentation: Client Connection Defaults — Statement Behavior — <https://www.postgresql.org/docs/current/runtime-config-client.html> — Tier 1
+- PostgreSQL Documentation: Routine Vacuuming — <https://www.postgresql.org/docs/current/routine-vacuuming.html> — Tier 1
+- AWS Builders Library: "Timeouts, retries, and backoff with jitter" — applicable principle — <https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 11 (Pool reclamation depends on these timeouts firing)
 - See also: Item 12 (Retry logic must respect statement_timeout)
 - See also: sre.md (Alerting on idle-in-transaction)
@@ -877,6 +946,7 @@ Use `JSONB` (never `JSON` — it stores text and re-parses on every read) for: (
 "JSONB everywhere" looks clean at scaffold time and becomes the recurring rewrite trigger by user 10k. Queries like `WHERE col->>'status' = 'active'` cannot use B-tree indexes on the column itself, must scan, and degrade superlinearly. Postgres docs explicitly distinguish `jsonb_ops` (full GIN, indexes every key+value) from `jsonb_path_ops` (smaller, only `@>` queries) — choosing wrong wastes 2-3× index size. Schemaless storage also defeats validation: bad data lands and is hard to retroactively fix.
 
 **3. Minimum implementation:**
+
 ```sql
 CREATE TABLE webhook_events (
   id uuid PRIMARY KEY,
@@ -909,11 +979,13 @@ For each JSONB column, enumerate the queries that hit it: `EXPLAIN (ANALYZE, BUF
 Path-of-least-resistance. JSONB is the easy answer to "I'm not sure what fields this needs." LLMs default to JSONB for any attribute bag without analyzing query patterns. GIN-vs-expression-index tuning is Postgres-specific and underrepresented in training data; LLMs emit `CREATE INDEX ON x USING gin (col)` (default `jsonb_ops`) and miss the size/perf trade-off.
 
 **7. Sources (≥2 Tier-1 primary):**
-- PostgreSQL Documentation: JSON Types — https://www.postgresql.org/docs/current/datatype-json.html — Tier 1
-- PostgreSQL Documentation: GIN Indexes (jsonb_ops vs jsonb_path_ops) — https://www.postgresql.org/docs/current/datatype-json.html#JSON-INDEXING — Tier 1
+
+- PostgreSQL Documentation: JSON Types — <https://www.postgresql.org/docs/current/datatype-json.html> — Tier 1
+- PostgreSQL Documentation: GIN Indexes (jsonb_ops vs jsonb_path_ops) — <https://www.postgresql.org/docs/current/datatype-json.html#JSON-INDEXING> — Tier 1
 - DDIA Ch. 2 (Data Models and Query Languages) — relational vs document trade-offs — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 23 (DB-level constraints)
 - See also: Item 17 (EXPLAIN ANALYZE habit)
 - Conflicts with: nothing if normalized data lives elsewhere
@@ -935,6 +1007,7 @@ For values strictly derived from other columns of the same row — `total = pric
 Recomputing derived values in app code drifts: one code path normalizes `email = email.trim().toLowerCase()`, another forgets to. Suddenly users with the same email cannot collide on the unique constraint because the constraint is on a non-canonical form. Generated columns enforce the canonicalization at the DB layer; the constraint cannot be circumvented. Postgres docs introduce them precisely for this guarantee in v12+.
 
 **3. Minimum implementation:**
+
 ```sql
 CREATE TABLE users (
   id uuid PRIMARY KEY,
@@ -948,6 +1021,7 @@ CREATE TABLE users (
 CREATE UNIQUE INDEX users_email_normalized_uq ON users(email_normalized);
 CREATE INDEX users_full_name_trgm_idx ON users USING gin (full_name gin_trgm_ops);
 ```
+
 ```typescript
 // Drizzle 0.30+ supports generated columns:
 import { pgTable, uuid, text } from 'drizzle-orm/pg-core';
@@ -965,6 +1039,7 @@ export const users = pgTable('users', {
 Stored generated columns occupy disk space (versus virtual columns, which Postgres does not yet support except as views). Recomputing on every UPDATE is non-trivial cost. Expression must be IMMUTABLE — `now()` and `current_user` are excluded; for those use a trigger. Cannot reference other tables, so cross-row derivations don't fit (use materialized views — Item 28). Backfill on `ALTER TABLE ... ADD COLUMN ... GENERATED ALWAYS` rewrites the table.
 
 **5. Validation method:**
+
 ```sql
 INSERT INTO users (id, email, first_name, last_name)
   VALUES (gen_random_uuid(), '  Foo@Bar.com  ', 'F', 'L');
@@ -979,11 +1054,13 @@ INSERT INTO users (id, email_normalized, first_name, last_name) ...
 Training-data underrepresentation. Generated columns landed in Postgres 12 (2019); pre-12 patterns (triggers + computed columns) dominate older training data, and LLMs default to "compute it in app code" which is the most-tutorial-friendly path.
 
 **7. Sources (≥2 Tier-1 primary):**
-- PostgreSQL Documentation: Generated Columns — https://www.postgresql.org/docs/current/ddl-generated-columns.html — Tier 1
-- PostgreSQL Documentation: ALTER TABLE — generated column rules — https://www.postgresql.org/docs/current/sql-altertable.html — Tier 1
+
+- PostgreSQL Documentation: Generated Columns — <https://www.postgresql.org/docs/current/ddl-generated-columns.html> — Tier 1
+- PostgreSQL Documentation: ALTER TABLE — generated column rules — <https://www.postgresql.org/docs/current/sql-altertable.html> — Tier 1
 - DDIA Ch. 3 (Storage and Retrieval), section on materialized derivations — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 23 (DB-level constraints)
 - See also: Item 28 (Materialized views for cross-row derivations)
 
@@ -1004,11 +1081,13 @@ List endpoints paginate via **keyset (cursor) pagination**: ORDER BY a stable, i
 `OFFSET 100000` causes Postgres to read and discard 100,000 rows on every request, so latency grows linearly with the offset. Concurrent inserts shift rows, so a user paging forward sees duplicates and skips. Discord, Stripe, Linear, and Shopify all use cursor pagination at scale; Brandur Leclair's "Pagination" guide (Tier-2 supplement) and AWS Builders Library "Avoiding insurmountable queue backlogs" both treat OFFSET-based reads as a known anti-pattern.
 
 **3. Minimum implementation:**
+
 ```sql
 CREATE INDEX projects_owner_recent_idx
   ON projects (owner_id, created_at DESC, id DESC)
   WHERE deleted_at IS NULL;
 ```
+
 ```typescript
 // Page request: ?cursor=<opaque>
 type Cursor = { createdAt: string; id: string };
@@ -1037,6 +1116,7 @@ const nextCursor = hasMore
 Cursor pagination cannot answer "page 47 of 200" or "jump to last page" — those need a count + windowing strategy that's expensive and rarely necessary. For UI that requires page numbers, use a separately maintained count (cached) or change the UX. Cursors break if the sort key changes after issue (e.g., user's name changes); for those cases, sort by an immutable column.
 
 **5. Validation method:**
+
 ```sql
 EXPLAIN (ANALYZE, BUFFERS) SELECT id, name FROM projects
   WHERE owner_id=$1 AND deleted_at IS NULL
@@ -1044,17 +1124,20 @@ EXPLAIN (ANALYZE, BUFFERS) SELECT id, name FROM projects
   ORDER BY created_at DESC, id DESC LIMIT 50;
 -- Must show Index Scan with Rows Removed by Filter ≈ 0; cost should be O(log n + page_size).
 ```
+
 Bench: at 10M rows, P99 latency for page-1 vs page-1000 must be the same.
 
 **6. Why AI tools systematically miss this:**
 Tutorial-era preference. `OFFSET / LIMIT` is the default in every "How to paginate in Postgres" tutorial; cursor pagination requires custom cursor encoding + composite index design. LLMs reproduce the simpler form unless explicitly asked for cursors.
 
 **7. Sources (≥2 Tier-1 primary):**
-- PostgreSQL Documentation: SELECT — LIMIT and OFFSET — https://www.postgresql.org/docs/current/queries-limit.html — Tier 1
-- AWS Builders Library: "Avoiding insurmountable queue backlogs" (applicable principle: O(1) per-page work) — https://aws.amazon.com/builders-library/avoiding-insurmountable-queue-backlogs/ — Tier 1
-- Shopify Engineering: "Pagination at scale" patterns documented across their engineering blog (Black Friday scaling) — https://shopify.engineering/ — Tier 1
+
+- PostgreSQL Documentation: SELECT — LIMIT and OFFSET — <https://www.postgresql.org/docs/current/queries-limit.html> — Tier 1
+- AWS Builders Library: "Avoiding insurmountable queue backlogs" (applicable principle: O(1) per-page work) — <https://aws.amazon.com/builders-library/avoiding-insurmountable-queue-backlogs/> — Tier 1
+- Shopify Engineering: "Pagination at scale" patterns documented across their engineering blog (Black Friday scaling) — <https://shopify.engineering/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: backend.md (HTTP cursor encoding contract)
 - See also: Item 17 (EXPLAIN ANALYZE habit)
 
@@ -1075,6 +1158,7 @@ Enable `pg_stat_statements` extension at cluster init (`shared_preload_libraries
 "It works on my machine" hides O(n²) joins, missing indexes, and seq scans on large tables. Without `pg_stat_statements`, you have no observability into which queries dominate the cluster's CPU/IO. Postgres docs identify it as the canonical query-performance extension. Notion's sharding decision was driven by exact `pg_stat_statements` measurements; without that signal they wouldn't have known when to act.
 
 **3. Minimum implementation:**
+
 ```sql
 -- postgresql.conf:
 -- shared_preload_libraries = 'pg_stat_statements'
@@ -1092,7 +1176,9 @@ FROM pg_stat_statements
 ORDER BY total_exec_time DESC
 LIMIT 10;
 ```
+
 CI guard:
+
 ```bash
 # pseudo: capture the proposed query, run EXPLAIN against staging dump
 psql staging -c "EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) $QUERY" | \
@@ -1103,6 +1189,7 @@ psql staging -c "EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) $QUERY" | \
 `pg_stat_statements` aggregates parameterized queries by query template — dynamically generated SQL with literal values fragments the stats. Use parameterized queries in app code so stats roll up. ANALYZE is harmless for SELECT but **executes** UPDATE/DELETE — wrap those in a transaction with ROLLBACK. The `BUFFERS` field is misleading after a warm cache; clear cache or use a fresh staging restore for honest benchmarks.
 
 **5. Validation method:**
+
 ```sql
 SELECT * FROM pg_extension WHERE extname='pg_stat_statements';
 -- Must return 1 row.
@@ -1111,17 +1198,20 @@ SELECT * FROM pg_extension WHERE extname='pg_stat_statements';
 SELECT count(*) FROM pg_stat_statements;
 -- Must be > 0; if 0, the preload didn't work.
 ```
+
 Audit: run the top-10 query weekly and verify the top entries have justifiable plans.
 
 **6. Why AI tools systematically miss this:**
 Implicit-assumption gap. Local dev has no pg_stat_statements pressure, and LLMs do not emit instrumentation absent an explicit "set up observability" prompt. EXPLAIN ANALYZE is mentioned in tutorials but never made part of the workflow loop.
 
 **7. Sources (≥2 Tier-1 primary):**
-- PostgreSQL Documentation: pg_stat_statements — https://www.postgresql.org/docs/current/pgstatstatements.html — Tier 1
-- PostgreSQL Documentation: EXPLAIN — https://www.postgresql.org/docs/current/sql-explain.html — Tier 1
-- Notion Engineering: "Sharding Postgres at Notion" — https://www.notion.so/blog/sharding-postgres-at-notion — Tier 1
+
+- PostgreSQL Documentation: pg_stat_statements — <https://www.postgresql.org/docs/current/pgstatstatements.html> — Tier 1
+- PostgreSQL Documentation: EXPLAIN — <https://www.postgresql.org/docs/current/sql-explain.html> — Tier 1
+- Notion Engineering: "Sharding Postgres at Notion" — <https://www.notion.so/blog/sharding-postgres-at-notion> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 14 (JSONB index validation via EXPLAIN)
 - See also: Item 16 (Keyset pagination plan validation)
 - See also: sre.md (Slow-query alerting)
@@ -1138,6 +1228,7 @@ Hours to enable; weeks of cultural change to make EXPLAIN-before-merge a habit.
 
 **1. What exactly:**
 Forbid the per-row query loop pattern. The data layer exposes only batch-friendly primitives:
+
 - Multi-row fetches accept `WHERE id = ANY($1::uuid[])` and return a Map<id, row>.
 - Object loaders in app code (e.g., DataLoader pattern) batch within a request tick.
 - Joins where the relationship cardinality is bounded; explicit `JOIN LATERAL` for "for each parent fetch top N children."
@@ -1147,6 +1238,7 @@ Code review rejects `for (const x of xs) { await db.select(...) }`. ORM lazy-loa
 N+1 is the single most common cause of latency cliffs in growing apps. A 200ms endpoint at 10 children becomes a 2s endpoint at 100 children, with the DB doing 99% of the work in connection round-trips. AWS Builders Library "Caching challenges and strategies" calls out per-request fan-out as the dominant amplification factor. Stripe's API design conventions enforce list-with-include semantics precisely to avoid client-side N+1.
 
 **3. Minimum implementation:**
+
 ```typescript
 // Bad: N+1
 for (const project of projects) {
@@ -1173,22 +1265,26 @@ const userLoader = new DataLoader(async (ids: readonly string[]) => {
 `WHERE id = ANY($1)` with arrays > 10k loses the index sweet spot — chunk into batches of 1k. DataLoader caches per-request only; for cross-request caching, layer Redis but invalidate carefully (cache stampedes are a related class of bug). LATERAL joins return Cartesian-shaped result sets; for "top 5 children per parent" they're correct, but watch the row count.
 
 **5. Validation method:**
+
 ```sql
 -- During CI / load test, capture and assert query count per request:
 -- Set application_name per test, then:
 SELECT count(*), application_name FROM pg_stat_activity GROUP BY application_name;
 ```
+
 Endpoint-level test: `expect(queryCounter.count).toBeLessThanOrEqual(5)` on a 100-item list endpoint. Use `pg_stat_statements` to find any query whose `calls` is suspiciously proportional to user / row count growth.
 
 **6. Why AI tools systematically miss this:**
 Path-of-least-resistance + tutorial-era preference. The `for ... await db.query` shape reads as readable and works on dev fixtures. Eager-loading APIs are ORM-specific; LLMs default to whichever quickstart shape was in training data, which is often the lazy-loading version.
 
 **7. Sources (≥2 Tier-1 primary):**
-- AWS Builders Library: "Caching challenges and strategies" — https://aws.amazon.com/builders-library/caching-challenges-and-strategies/ — Tier 1
+
+- AWS Builders Library: "Caching challenges and strategies" — <https://aws.amazon.com/builders-library/caching-challenges-and-strategies/> — Tier 1
 - DDIA Ch. 2 (Data Models and Query Languages), section on object-relational mismatch — Tier 1
-- PostgreSQL Documentation: SELECT — LATERAL — https://www.postgresql.org/docs/current/queries-table-expressions.html — Tier 1
+- PostgreSQL Documentation: SELECT — LATERAL — <https://www.postgresql.org/docs/current/queries-table-expressions.html> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 17 (EXPLAIN catches plan-level fan-out)
 - See also: backend.md (Endpoint contract for batched fetches)
 
@@ -1209,6 +1305,7 @@ On Day 1, designate the shard key for every business table. For a multi-tenant S
 Notion ("Sharding Postgres at Notion"), Shopify (their multi-shard architecture across PODs), and Discord (Cassandra/ScyllaDB sharding by `channel_id`) all document the same lesson: choose the shard key Day 1 because retrofitting it is a rewrite. Shopify's blog and their published Black Friday architecture posts make this explicit: shard-key choice is the single hardest-to-change decision in the data tier.
 
 **3. Minimum implementation:**
+
 ```sql
 -- Even on a single shard:
 CREATE TABLE projects (
@@ -1231,6 +1328,7 @@ COMMENT ON TABLE projects IS 'shard_key=tenant_id';
 Some entities have no natural tenant (admin-owned global data). Use a dedicated "system" tenant_id or treat them as a separate "global" schema. The shard key is hostile to cross-tenant features (B2B sharing, multi-tenant access). For those, build a separate junction service rather than crossing shards in queries. Compound PK `(tenant_id, id)` makes every FK 16 bytes heavier and complicates ORM relations.
 
 **5. Validation method:**
+
 ```sql
 -- Every business table must have shard_key as leading column of its PK or a composite UNIQUE:
 SELECT t.relname, ix.indisunique, ix.indisprimary,
@@ -1241,17 +1339,20 @@ WHERE t.relkind='r' AND ix.indisprimary
 GROUP BY t.relname, ix.indisunique, ix.indisprimary;
 -- Confirm tenant_id is the leading column on every tenant-scoped table.
 ```
+
 Static analysis: every JOIN in the codebase touches at most one shard_key value.
 
 **6. Why AI tools systematically miss this:**
 Implicit-assumption gap. "We're on one DB, why think about sharding?" — LLMs reproduce single-DB scaffolds without flagging that the PK shape locks the future. Shard-key-aware schema design is a senior architect concern that's not reflected in tutorial corpora.
 
 **7. Sources (≥2 Tier-1 primary):**
-- Notion Engineering: "Sharding Postgres at Notion" — https://www.notion.so/blog/sharding-postgres-at-notion — Tier 1
-- Notion Engineering: "The Great Re-shard" — https://www.notion.so/blog/the-great-re-shard — Tier 1
+
+- Notion Engineering: "Sharding Postgres at Notion" — <https://www.notion.so/blog/sharding-postgres-at-notion> — Tier 1
+- Notion Engineering: "The Great Re-shard" — <https://www.notion.so/blog/the-great-re-shard> — Tier 1
 - DDIA Ch. 6 (Partitioning) — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 9 (tenant_id everywhere)
 - See also: Item 1 (UUID v7 is shard-friendly)
 - Conditional with: Item C2 (When to actually shard)
@@ -1273,6 +1374,7 @@ Provision ≥1 streaming read replica from Day 1, even if all traffic goes to th
 "Add a replica when we need it" results in a wave of refactor when the primary tips over: every "read after my own write" call site has to learn the new pattern. DDIA Ch. 5 enumerates the consistency gotchas. AWS Builders Library "Avoiding fallback in distributed systems" addresses the related routing fragility. GitLab's January 2017 incident involved replication lag confusion as a contributor. Designing the dual-client API on Day 1 lets you opt into replica reads on hot endpoints incrementally.
 
 **3. Minimum implementation:**
+
 ```typescript
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
@@ -1306,6 +1408,7 @@ export async function readConsistent<T>(fn: (db: typeof dbReader) => Promise<T>)
 `pg_current_wal_lsn()` returns a `pg_lsn`; comparing across replicas requires the same epoch (no failover happened in between). After replica promotion, LSN math from the old primary is meaningless. Long-running write transactions on the primary cause replay lag on replicas. Synchronous replication (`synchronous_commit = remote_apply`) eliminates lag but throttles primary writes; use it only for critical replicas.
 
 **5. Validation method:**
+
 ```sql
 -- On primary:
 SELECT client_addr, state, write_lag, flush_lag, replay_lag FROM pg_stat_replication;
@@ -1314,17 +1417,20 @@ SELECT client_addr, state, write_lag, flush_lag, replay_lag FROM pg_stat_replica
 -- App-level:
 -- Issue write on session A; immediately read on session A; must see the write.
 ```
+
 Chaos test: pause the replica (`SELECT pg_wal_replay_pause()`), watch lag grow, ensure the routing layer either retries on primary or returns a clear error.
 
 **6. Why AI tools systematically miss this:**
 Implicit-assumption gap + training-data underrepresentation. "Just connect to the database" is the universal scaffold; replica routing logic is system-design content rarely shown in code tutorials. LSN-based read-your-writes is a Postgres-specific advanced feature LLMs do not propose unprompted.
 
 **7. Sources (≥2 Tier-1 primary):**
-- PostgreSQL Documentation: Hot Standby and Streaming Replication — https://www.postgresql.org/docs/current/hot-standby.html — Tier 1
+
+- PostgreSQL Documentation: Hot Standby and Streaming Replication — <https://www.postgresql.org/docs/current/hot-standby.html> — Tier 1
 - DDIA Ch. 5 (Replication), Read-your-writes consistency — Tier 1
-- AWS Builders Library: "Avoiding fallback in distributed systems" — https://aws.amazon.com/builders-library/avoiding-fallback-in-distributed-systems/ — Tier 1
+- AWS Builders Library: "Avoiding fallback in distributed systems" — <https://aws.amazon.com/builders-library/avoiding-fallback-in-distributed-systems/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 6 (Replication lag during backfills)
 - See also: sre.md (Replication-lag SLOs)
 - Conditional with: C3 (multi-region routing)
@@ -1346,6 +1452,7 @@ Define an explicit RPO (e.g., "≤ 5 minutes of data loss") and RTO (e.g., "≤ 
 GitLab's January 2017 incident: five backup mechanisms in place, four were broken, the only working one was 6 hours stale. The team only discovered this when they needed it. Without restore drills, you discover the same about your own backups during your worst day. Postgres docs explicitly distinguish file-system snapshots, `pg_dump`, and continuous archiving — each has different recovery semantics.
 
 **3. Minimum implementation:**
+
 ```bash
 # Nightly logical dump (portable; long retention):
 pg_dump --format=custom --no-owner --no-acl \
@@ -1368,23 +1475,27 @@ psql drill_target -f /smoke-test/queries.sql
 `pg_dump` takes a snapshot at start; for tables that change during the dump, you get a consistent point-in-time copy but at the cost of holding a long transaction (use `pg_dump --jobs=N` for parallelism on large DBs). Logical dumps don't preserve replication slot state or installed extensions perfectly — full disaster recovery needs PITR + base backup. Encryption keys must be stored outside the DB account; a single compromised cloud account that holds both DB and key is no encryption.
 
 **5. Validation method:**
+
 ```bash
 # Restore-drill cadence is itself a tracked metric:
 last_drill=$(curl -s 'https://your-monitoring/last_restore_drill_unix')
 days_since=$(( ($(date +%s) - last_drill) / 86400 ))
 test "$days_since" -le 90 || exit 1
 ```
+
 Compare the row count of a sentinel table on prod vs the restored copy — within RPO window.
 
 **6. Why AI tools systematically miss this:**
 Implicit-assumption gap. "We use RDS, it does backups for us" is the LLM's default reassurance. Managed services do snapshots but not RPO/RTO targets, not cross-account isolation, not restore drills. The drill cadence is a process, not a code change, so LLMs almost never propose it.
 
 **7. Sources (≥2 Tier-1 primary):**
-- PostgreSQL Documentation: Backup and Restore — https://www.postgresql.org/docs/current/backup.html — Tier 1
-- GitLab Postmortem of Database Outage of January 31 — https://about.gitlab.com/blog/2017/02/10/postmortem-of-database-outage-of-january-31/ — Tier 1
-- AWS Builders Library: "Implementing health checks" — applicable principle of verifying the unobserved — https://aws.amazon.com/builders-library/implementing-health-checks/ — Tier 1
+
+- PostgreSQL Documentation: Backup and Restore — <https://www.postgresql.org/docs/current/backup.html> — Tier 1
+- GitLab Postmortem of Database Outage of January 31 — <https://about.gitlab.com/blog/2017/02/10/postmortem-of-database-outage-of-january-31/> — Tier 1
+- AWS Builders Library: "Implementing health checks" — applicable principle of verifying the unobserved — <https://aws.amazon.com/builders-library/implementing-health-checks/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 22 (PITR via WAL archiving)
 - See also: devops.md (Backup automation infrastructure)
 - See also: security.md (Encryption-at-rest key management)
@@ -1406,6 +1517,7 @@ Configure continuous WAL archiving (`archive_mode = on`, `archive_command` writi
 Daily snapshots have a 24-hour RPO. For a SaaS that's 24 hours of customer data lost on any catastrophic event. PITR closes the window to seconds because every committed WAL segment is shipped off-host. Knight Capital (2012) and many other incidents have shown that "recover to just before the bad deploy" is the only realistic playbook. Postgres docs lay out the exact mechanics; pgBackRest is the de-facto Postgres tool for managing this.
 
 **3. Minimum implementation:**
+
 ```ini
 # postgresql.conf
 wal_level = replica
@@ -1414,6 +1526,7 @@ archive_command = 'pgbackrest --stanza=app archive-push %p'
 archive_timeout = 60   # force segment switch every 60s
 max_wal_size = 4GB
 ```
+
 ```ini
 # /etc/pgbackrest/pgbackrest.conf
 [global]
@@ -1424,6 +1537,7 @@ repo1-retention-full=2
 [app]
 pg1-path=/var/lib/postgresql/16/main
 ```
+
 ```bash
 # Weekly full + continuous archive:
 pgbackrest --stanza=app --type=full backup
@@ -1436,6 +1550,7 @@ pgbackrest --stanza=app --delta --type=time \
 WAL archive can fall behind silently if the archive_command keeps returning success without actually shipping; monitor `pg_stat_archiver.last_archived_time` and `archived_count` vs `failed_count`. After failover, the new primary's timeline ID changes; PITR across timeline boundaries needs `recovery_target_timeline = 'latest'`. Logical (`pg_dump`) backups are not interchangeable with PITR; you need both for different scenarios.
 
 **5. Validation method:**
+
 ```sql
 SELECT last_archived_wal, last_archived_time, last_failed_time
 FROM pg_stat_archiver;
@@ -1443,17 +1558,20 @@ FROM pg_stat_archiver;
 
 SHOW archive_mode; SHOW wal_level; SHOW archive_command;
 ```
+
 Quarterly: pick a timestamp 1 hour ago, restore to it on a fresh cluster, verify a recently-changed sentinel row's value matches what production showed at that moment.
 
 **6. Why AI tools systematically miss this:**
 Stack-default mismatch + training-data underrepresentation. PITR is operationally specific (pgBackRest, WAL-G, managed service mode), not a code construct. LLMs can describe it but rarely propose it as Day-1 setup; "RDS automated backups" is the typical fallback recommendation, but RDS automated backups have their own RPO trade-offs that LLMs don't enumerate.
 
 **7. Sources (≥2 Tier-1 primary):**
-- PostgreSQL Documentation: Continuous Archiving and Point-in-Time Recovery — https://www.postgresql.org/docs/current/continuous-archiving.html — Tier 1
-- pgBackRest Documentation (project on PostgreSQL.org's "External Projects") — https://pgbackrest.org/ — Tier 1
-- AWS Builders Library: "Beyond five 9s: Lessons from our highest available data planes" — https://aws.amazon.com/builders-library/beyond-five-9s-lessons-from-our-highest-available-data-planes/ — Tier 1
+
+- PostgreSQL Documentation: Continuous Archiving and Point-in-Time Recovery — <https://www.postgresql.org/docs/current/continuous-archiving.html> — Tier 1
+- pgBackRest Documentation (project on PostgreSQL.org's "External Projects") — <https://pgbackrest.org/> — Tier 1
+- AWS Builders Library: "Beyond five 9s: Lessons from our highest available data planes" — <https://aws.amazon.com/builders-library/beyond-five-9s-lessons-from-our-highest-available-data-planes/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 21 (Logical dumps complement PITR)
 - See also: devops.md (Backup infra/IaC)
 - See also: sre.md (Archive-lag alerting)
@@ -1470,6 +1588,7 @@ Days-to-weeks. The harder cost is establishing trust — quarterly drill cadence
 
 **1. What exactly:**
 Every business invariant that can be expressed as a column- or row-level rule lives as a Postgres constraint:
+
 - `NOT NULL` for every column you don't intend to store NULL in (default to `NOT NULL`).
 - `CHECK (expr)` for value-domain rules (`status IN (...)`, `quantity > 0`, `email ~ '...'`). Prefer enums or lookup tables over raw `IN` for evolvability.
 - `UNIQUE` (often partial, see Item 4) for natural-key invariants.
@@ -1482,6 +1601,7 @@ Application validation (Zod, etc.) sits **on top** of DB constraints, not instea
 App-only validation is bypassed by every script, manual fix, or alternate code path that hits the DB directly. Half-validated data is permanent and hard to clean. PostgreSQL docs are explicit: "Constraints give you as much control over the data in your tables as you wish." EXCLUDE constraints solve the entire class of "two reservations for the same time" race conditions that otherwise require SERIALIZABLE.
 
 **3. Minimum implementation:**
+
 ```sql
 CREATE TYPE order_status AS ENUM ('pending','paid','shipped','cancelled');
 
@@ -1509,6 +1629,7 @@ CREATE TABLE bookings (
 ENUM types are awkward to alter (`ALTER TYPE ... ADD VALUE` is OK, but removing a value requires a careful migration); for high-volatility value sets, use a lookup table with FK. CHECK constraints with complex expressions slow inserts; benchmark before adding regex-heavy checks. EXCLUDE constraints require the `btree_gist` extension and can be expensive on hot tables. CHECK is not enforced on existing rows when added without VALIDATE; always `ADD CONSTRAINT ... NOT VALID` then `VALIDATE CONSTRAINT`.
 
 **5. Validation method:**
+
 ```sql
 -- Try to insert violating data; constraint must reject:
 INSERT INTO orders (id, tenant_id, status, amount_cents, currency)
@@ -1526,11 +1647,13 @@ WHERE table_schema='public' AND is_nullable='YES'
 Implicit-assumption gap + path-of-least-resistance. LLMs validate in app code (Zod, manual checks) because that's the JS/TS-native pattern. CHECK constraints, EXCLUDE constraints, and even "default to NOT NULL" are Postgres-specific and rarely emitted unprompted. ORM column definitions default to nullable in many libraries.
 
 **7. Sources (≥2 Tier-1 primary):**
-- PostgreSQL Documentation: Constraints — https://www.postgresql.org/docs/current/ddl-constraints.html — Tier 1
-- PostgreSQL Documentation: Range Types and Exclusion Constraints — https://www.postgresql.org/docs/current/rangetypes.html — Tier 1
+
+- PostgreSQL Documentation: Constraints — <https://www.postgresql.org/docs/current/ddl-constraints.html> — Tier 1
+- PostgreSQL Documentation: Range Types and Exclusion Constraints — <https://www.postgresql.org/docs/current/rangetypes.html> — Tier 1
 - DDIA Ch. 7 (Transactions), section on integrity constraints — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 8 (FK as a constraint)
 - See also: Item 15 (Generated columns enforce derivation rules)
 - See also: backend.md (App validation on top, not instead)
@@ -1552,6 +1675,7 @@ Every "create if absent" operation uses `INSERT ... ON CONFLICT (cols) DO NOTHIN
 Without ON CONFLICT, retries on writes (network blip, queue redelivery, webhook retries) cause duplicates. Stripe Engineering's "Designing robust APIs for idempotency" (their definitive idempotency post) makes this the canonical pattern: a unique key + ON CONFLICT semantics, with the API surfacing the same response for repeated requests. PostgreSQL docs document the ON CONFLICT mechanics. Without it, every retry is a potential double-charge / double-grant.
 
 **3. Minimum implementation:**
+
 ```sql
 CREATE TABLE webhook_receipts (
   id uuid PRIMARY KEY DEFAULT uuidv7(),
@@ -1562,6 +1686,7 @@ CREATE TABLE webhook_receipts (
   UNIQUE (source, external_id)
 );
 ```
+
 ```typescript
 import { sql } from 'drizzle-orm';
 async function recordReceipt(source: string, externalId: string, payload: object) {
@@ -1574,12 +1699,14 @@ async function recordReceipt(source: string, externalId: string, payload: object
   return { id: rows[0].id, fresh: rows[0].inserted as boolean };
 }
 ```
+
 The `(xmax = 0) AS inserted` trick reports whether the row was actually inserted (true) or merely matched on conflict (false).
 
 **4. Failure modes of the minimum implementation:**
 `ON CONFLICT DO NOTHING` swallows all conflicts, including unintended ones if the conflict target is wrong; use a named constraint (`ON CONFLICT ON CONSTRAINT receipts_source_external_uq`) to be explicit. `ON CONFLICT DO UPDATE` with `EXCLUDED` can clobber data the existing row had; combine with a "newer wins" timestamp check. Concurrent inserts both seeing "no row" and racing — Postgres serializes them at the unique constraint level, but only one wins; the loser must check the existing row.
 
 **5. Validation method:**
+
 ```sql
 INSERT INTO webhook_receipts (source, external_id, payload) VALUES ('stripe','evt_1','{}'::jsonb);
 INSERT INTO webhook_receipts (source, external_id, payload) VALUES ('stripe','evt_1','{}'::jsonb)
@@ -1592,11 +1719,13 @@ SELECT count(*) FROM webhook_receipts WHERE external_id='evt_1';
 Tutorial-era preference. "Check then insert" (`SELECT count(*) ... if 0 then INSERT`) is the dominant pattern in older tutorials and StackOverflow. ON CONFLICT is Postgres 9.5+ but the tutorial corpus is older. LLMs often emit the racy check-then-insert form unprompted.
 
 **7. Sources (≥2 Tier-1 primary):**
-- PostgreSQL Documentation: INSERT — ON CONFLICT — https://www.postgresql.org/docs/current/sql-insert.html — Tier 1
-- Stripe Engineering: "Designing robust APIs" / idempotency posts — https://stripe.com/blog/idempotency — Tier 1
-- AWS Builders Library: "Making retries safe with idempotent APIs" — https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/ — Tier 1
+
+- PostgreSQL Documentation: INSERT — ON CONFLICT — <https://www.postgresql.org/docs/current/sql-insert.html> — Tier 1
+- Stripe Engineering: "Designing robust APIs" / idempotency posts — <https://stripe.com/blog/idempotency> — Tier 1
+- AWS Builders Library: "Making retries safe with idempotent APIs" — <https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 12 (SERIALIZABLE alternative for some cases)
 - See also: backend.md (Idempotency-key endpoint contract)
 
@@ -1612,6 +1741,7 @@ Days per write site. Cleaning duplicate rows already inserted is the expensive p
 
 **1. What exactly:**
 For any high-frequency counter (page views, likes, queue length, balances under fan-in), do NOT increment a single row from many writers. Instead:
+
 - **Bucketed counter:** N bucket rows per logical counter, each writer hashes to one bucket; reads sum across buckets. `INSERT ... ON CONFLICT DO UPDATE SET n = n + EXCLUDED.n` against the bucket row.
 - **Append-only events + materialized rollup:** writers append to a journal table; a periodic job rolls forward into the counter; reads use the rollup + recent journal tail.
 For monetary balances (where exactness matters), use append-only ledger entries and sum them; never an in-place mutable balance row.
@@ -1620,6 +1750,7 @@ For monetary balances (where exactness matters), use append-only ledger entries 
 A single hot row under write contention serializes all writers behind row-level locks. At ~1k writes/sec to one row, latency cliffs and lock waits explode. Discord's blog explains why their architecture avoids hot keys; AWS Builders Library "Avoiding insurmountable queue backlogs" enumerates the related backpressure failure mode. The accumulator (ledger) pattern is the standard fix in financial systems and is well-documented in DDIA Ch. 11 (event-sourced state).
 
 **3. Minimum implementation:**
+
 ```sql
 -- Bucketed page-view counter:
 CREATE TABLE page_view_counters (
@@ -1637,6 +1768,7 @@ ON CONFLICT (page_id, bucket) DO UPDATE SET n = page_view_counters.n + 1;
 SELECT page_id, sum(n) AS total
 FROM page_view_counters WHERE page_id=$1 GROUP BY page_id;
 ```
+
 ```sql
 -- Append-only ledger for balances:
 CREATE TABLE wallet_entries (
@@ -1656,6 +1788,7 @@ SELECT coalesce(sum(delta_cents),0) FROM wallet_entries WHERE wallet_id=$1;
 Bucket count must exceed peak writer concurrency, or contention re-emerges; 16-64 buckets is typical. Reads sum across buckets — for very fan-out reads, periodically materialize the total. Append-only ledger grows without bound; pair with a rollup snapshot and archive old entries. For exact-balance use cases (financial), audit the ledger sum against bookkeeping invariants periodically.
 
 **5. Validation method:**
+
 ```sql
 -- Stress test:
 -- Run pgbench with 100 concurrent writers incrementing one logical counter,
@@ -1669,11 +1802,13 @@ EXPLAIN (ANALYZE) UPDATE counters SET n=n+1 WHERE id=$1;
 Path-of-least-resistance + tutorial-era preference. `UPDATE x SET n = n+1 WHERE id=$1` is the textbook counter; the bucketing/ledger pattern is system-design-tier knowledge that LLMs do not propose for "track page views" prompts. AWS DynamoDB users learn this lesson hard; Postgres users often discover it later because Postgres tolerates a higher contention ceiling before failing.
 
 **7. Sources (≥2 Tier-1 primary):**
-- AWS Builders Library: "Avoiding insurmountable queue backlogs" — https://aws.amazon.com/builders-library/avoiding-insurmountable-queue-backlogs/ — Tier 1
+
+- AWS Builders Library: "Avoiding insurmountable queue backlogs" — <https://aws.amazon.com/builders-library/avoiding-insurmountable-queue-backlogs/> — Tier 1
 - DDIA Ch. 11 (Stream Processing), event-sourced state — Tier 1
-- Discord Engineering: "How Discord Stores Trillions of Messages" (covers hot-key avoidance) — https://discord.com/blog/how-discord-stores-trillions-of-messages — Tier 1
+- Discord Engineering: "How Discord Stores Trillions of Messages" (covers hot-key avoidance) — <https://discord.com/blog/how-discord-stores-trillions-of-messages> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 24 (ON CONFLICT in writers)
 - See also: Item 28 (Materialized rollups)
 
@@ -1694,6 +1829,7 @@ Soft delete (Item 4) is reversible UX state, not legal compliance. Build a separ
 GDPR Art. 17 ("right to erasure"), CCPA, and equivalent regimes are enforceable; non-compliance fines reach 4% of global revenue. Soft-deleted rows are not erased — they're hidden. Without a hard-delete or anonymize path, a user erasure request is a manual SQL session, every time, prone to forgetting tables. Public regulator guidance from EDPB consistently treats the failure to operationalize erasure as a violation.
 
 **3. Minimum implementation:**
+
 ```sql
 -- Tag every PII-bearing column once (used by the erasure script):
 COMMENT ON COLUMN users.email IS 'pii=email,erase=anonymize';
@@ -1703,6 +1839,7 @@ COMMENT ON COLUMN users.full_name IS 'pii=name,erase=anonymize';
 ALTER TABLE users ADD COLUMN erasure_requested_at timestamptz;
 ALTER TABLE users ADD COLUMN erased_at timestamptz;
 ```
+
 ```typescript
 // Scheduled job (deno/node):
 async function eraseUser(userId: string) {
@@ -1732,6 +1869,7 @@ async function eraseUser(userId: string) {
 "Anonymize" is reversible if the hash function is reversible (e.g., user_id input → SHA-256 maps back to user_id). Use a one-way salted hash, or simply blank fields. Backups still contain pre-erasure PII; document the retention policy and respect it (most regulators accept "data ages out of backups within X days"). Cross-region replicas need erasure too — the job must run against every replica or use logical replication. Free-text columns (notes, comments) may contain PII that can't be selectively scrubbed.
 
 **5. Validation method:**
+
 ```sql
 -- Pick a previously-erased user:
 SELECT email, full_name, erased_at FROM users WHERE id = $1;
@@ -1740,17 +1878,20 @@ SELECT email, full_name, erased_at FROM users WHERE id = $1;
 -- Audit log present:
 SELECT * FROM erasure_log WHERE user_id = $1;
 ```
+
 Drill: erase a test user end-to-end, verify nothing in any tenant-scoped table reveals their identity beyond the audit trail.
 
 **6. Why AI tools systematically miss this:**
 Implicit-assumption gap. Soft delete `deleted_at = now()` is the LLM default; the LLM does not distinguish soft-delete UX from legal erasure. Cross-table PII enumeration is project-specific, so LLMs avoid it.
 
 **7. Sources (≥2 Tier-1 primary):**
-- GDPR Art. 17 (right to erasure) — https://gdpr-info.eu/art-17-gdpr/ — Tier 1
-- EDPB Guidelines 04/2019 on Article 25 (Data Protection by Design and by Default) — https://edpb.europa.eu/our-work-tools/our-documents/guidelines/guidelines-042019-article-25-data-protection-design-and_en — Tier 1
-- OWASP Application Security Verification Standard (ASVS) v4.0.3, V8 (Data Protection) — https://owasp.org/www-project-application-security-verification-standard/ — Tier 1
+
+- GDPR Art. 17 (right to erasure) — <https://gdpr-info.eu/art-17-gdpr/> — Tier 1
+- EDPB Guidelines 04/2019 on Article 25 (Data Protection by Design and by Default) — <https://edpb.europa.eu/our-work-tools/our-documents/guidelines/guidelines-042019-article-25-data-protection-design-and_en> — Tier 1
+- OWASP Application Security Verification Standard (ASVS) v4.0.3, V8 (Data Protection) — <https://owasp.org/www-project-application-security-verification-standard/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 4 (Soft delete is not erasure)
 - See also: security.md (PII classification, encryption-at-rest)
 - See also: backend.md (Erasure-request endpoint)
@@ -1772,6 +1913,7 @@ Use Postgres declarative partitioning (`PARTITION BY RANGE (created_at)`) for an
 A flat 500M-row events table is unmanageable: vacuum runs forever, indexes are huge, and retention is a `DELETE` that bloats the table further. Partitioning isolates each month into its own physical relation: vacuum is per-partition, drops are O(1), queries with `WHERE created_at >= $1` use partition pruning to scan only relevant partitions. Postgres docs make this the canonical pattern for append-only data. BRIN indexes are documented as ideal for "very large tables in which certain columns have some natural correlation with their physical location."
 
 **3. Minimum implementation:**
+
 ```sql
 CREATE TABLE events (
   id uuid NOT NULL DEFAULT uuidv7(),
@@ -1803,6 +1945,7 @@ DROP TABLE events_2026_02;
 The partition key MUST be part of every UNIQUE constraint and PRIMARY KEY. UPDATEs that change the partition key move the row across partitions (Postgres 11+ supports it but at higher cost). Indexes on the parent table propagate to children; renaming/dropping needs care. Forgetting to create future partitions before they're needed = INSERT fails with `no partition of relation found`. BRIN works only when data is physically clustered by the indexed column — randomly-inserted rows defeat BRIN; for time-ordered append it's near-perfect.
 
 **5. Validation method:**
+
 ```sql
 EXPLAIN (ANALYZE) SELECT count(*) FROM events
   WHERE created_at >= now() - interval '7 days';
@@ -1819,11 +1962,13 @@ SELECT pg_size_pretty(pg_relation_size('events_created_brin'));
 Training-data underrepresentation. Native declarative partitioning (Postgres 10+) and BRIN (Postgres 9.5+) are still underrepresented in tutorial corpora vs flat-table patterns. LLMs default to a single events table with B-tree on `created_at`, which works at 100k rows and dies at 100M.
 
 **7. Sources (≥2 Tier-1 primary):**
-- PostgreSQL Documentation: Table Partitioning — https://www.postgresql.org/docs/current/ddl-partitioning.html — Tier 1
-- PostgreSQL Documentation: BRIN Indexes — https://www.postgresql.org/docs/current/brin.html — Tier 1
-- Discord Engineering: "How Discord Stores Trillions of Messages" — partition / shard discipline — https://discord.com/blog/how-discord-stores-trillions-of-messages — Tier 1
+
+- PostgreSQL Documentation: Table Partitioning — <https://www.postgresql.org/docs/current/ddl-partitioning.html> — Tier 1
+- PostgreSQL Documentation: BRIN Indexes — <https://www.postgresql.org/docs/current/brin.html> — Tier 1
+- Discord Engineering: "How Discord Stores Trillions of Messages" — partition / shard discipline — <https://discord.com/blog/how-discord-stores-trillions-of-messages> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 25 (Append-only ledger as a partitioned table)
 - Conditional with: C6 (pg_partman automation)
 - See also: sre.md (Per-partition vacuum monitoring)
@@ -1845,6 +1990,7 @@ For aggregates that are read-heavy and computed-once-per-N-period (dashboards, l
 Recomputing a top-N or count-distinct on every page view does not scale. Without an explicit staleness contract, "real-time" expectations spread, and any change later breaks UX assumptions. Postgres docs document `REFRESH MATERIALIZED VIEW CONCURRENTLY` precisely for the use case of read-heavy aggregates. DDIA Ch. 3 lays out the materialization-vs-recomputation trade-off canonically.
 
 **3. Minimum implementation:**
+
 ```sql
 CREATE MATERIALIZED VIEW project_member_counts AS
 SELECT project_id, count(*) AS member_count
@@ -1856,6 +2002,7 @@ CREATE UNIQUE INDEX project_member_counts_pk ON project_member_counts(project_id
 -- Refresh every 5 minutes (cron / scheduled job, not a trigger):
 REFRESH MATERIALIZED VIEW CONCURRENTLY project_member_counts;
 ```
+
 ```typescript
 // Read with staleness disclosure:
 const counts = await db.select().from(projectMemberCounts);
@@ -1866,6 +2013,7 @@ return { data: counts, staleness: { maxLagSeconds: 300 } };
 `REFRESH ... CONCURRENTLY` requires a unique index; without it Postgres takes an `AccessExclusiveLock` (blocks reads). Refresh time grows with view size; for large views, refresh dominates. Materialized views have no cascading invalidation — if you forget to refresh after a relevant write, the data is silently stale. Concurrent refreshes serialize at the view level. For sub-minute freshness needs, this pattern is wrong; use a trigger-maintained rollup or a streaming aggregation.
 
 **5. Validation method:**
+
 ```sql
 SELECT relname, last_refresh
 FROM pg_stat_all_tables
@@ -1881,11 +2029,13 @@ SELECT mode, granted FROM pg_locks WHERE relation='project_member_counts'::regcl
 Path-of-least-resistance. LLMs emit ad-hoc aggregate queries (`SELECT count(*) FROM ...`) for dashboards; materialized views require infra (refresh job) the LLM doesn't propose unprompted. The CONCURRENTLY+unique-index requirement is a Postgres-specific gotcha that is often missed.
 
 **7. Sources (≥2 Tier-1 primary):**
-- PostgreSQL Documentation: Materialized Views — https://www.postgresql.org/docs/current/rules-materializedviews.html — Tier 1
-- PostgreSQL Documentation: REFRESH MATERIALIZED VIEW — https://www.postgresql.org/docs/current/sql-refreshmaterializedview.html — Tier 1
+
+- PostgreSQL Documentation: Materialized Views — <https://www.postgresql.org/docs/current/rules-materializedviews.html> — Tier 1
+- PostgreSQL Documentation: REFRESH MATERIALIZED VIEW — <https://www.postgresql.org/docs/current/sql-refreshmaterializedview.html> — Tier 1
 - DDIA Ch. 3 (Storage and Retrieval), section on materialization — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 25 (Hot-row alternatives)
 - See also: Item 17 (EXPLAIN to identify candidates)
 - See also: sre.md (Refresh job monitoring)
@@ -1902,6 +2052,7 @@ Days per view. The hard part is the cultural shift to "this number is X minutes 
 
 **1. What exactly:**
 Run a quarterly index audit:
+
 - **Unused indexes:** drop any index with `idx_scan = 0` over a meaningful window (a month of production traffic). Each unused index costs disk, write amplification, and vacuum time.
 - **Duplicate / redundant indexes:** detect indexes whose key prefix is fully covered by another index.
 - **Bloat:** monitor `pg_stat_user_tables.n_dead_tup` / `n_live_tup`; bloat > 30% triggers VACUUM tuning or a manual repack. For indexes specifically, use `pg_stat_user_indexes` and `pgstattuple` (or `pg_repack` / `REINDEX CONCURRENTLY`) to repack.
@@ -1911,6 +2062,7 @@ Run a quarterly index audit:
 Unused indexes are pure cost: every INSERT/UPDATE/DELETE rewrites every index, even unused ones. Dead-tuple bloat is the silent killer of long-running Postgres clusters — autovacuum can fall behind, indexes lose locality, and queries that used to be fast aren't. Postgres docs cover the audit primitives (`pg_stat_user_indexes`, `pgstatindex`); senior operators (Brandur Leclair on Postgres performance) emphasize quarterly hygiene. Reindex-without-CONCURRENTLY locks the index against writes.
 
 **3. Minimum implementation:**
+
 ```sql
 -- Unused indexes:
 SELECT s.indexrelname, s.idx_scan, pg_size_pretty(pg_relation_size(s.indexrelid))
@@ -1938,6 +2090,7 @@ REINDEX INDEX CONCURRENTLY orders_user_created_idx;
 `idx_scan = 0` is misleading right after a stats reset (deploys, replicas, pg_stat_statements_reset). Query over a window of weeks. Indexes that support FK constraints look unused but are critical for parent-delete performance — verify before dropping. `REINDEX CONCURRENTLY` on a heavily-updated index can take longer than the write rate; monitor and abort if needed (`pg_cancel_backend`).
 
 **5. Validation method:**
+
 ```sql
 -- After a fresh quarter of traffic, audit must pass:
 SELECT count(*) FROM pg_stat_user_indexes WHERE idx_scan = 0;
@@ -1951,11 +2104,13 @@ SELECT count(*) FROM pg_stat_user_indexes WHERE idx_scan = 0;
 Implicit-assumption gap. Indexes are added but never audited; the LLM treats them as create-once, never propose dropping. Bloat is invisible without `pg_stat_user_tables` queries; LLMs don't propose monitoring queries unless asked.
 
 **7. Sources (≥2 Tier-1 primary):**
-- PostgreSQL Documentation: Monitoring Database Activity (pg_stat_user_indexes, pg_stat_user_tables) — https://www.postgresql.org/docs/current/monitoring-stats.html — Tier 1
-- PostgreSQL Documentation: REINDEX — https://www.postgresql.org/docs/current/sql-reindex.html — Tier 1
-- PostgreSQL Documentation: Routine Vacuuming — https://www.postgresql.org/docs/current/routine-vacuuming.html — Tier 1
+
+- PostgreSQL Documentation: Monitoring Database Activity (pg_stat_user_indexes, pg_stat_user_tables) — <https://www.postgresql.org/docs/current/monitoring-stats.html> — Tier 1
+- PostgreSQL Documentation: REINDEX — <https://www.postgresql.org/docs/current/sql-reindex.html> — Tier 1
+- PostgreSQL Documentation: Routine Vacuuming — <https://www.postgresql.org/docs/current/routine-vacuuming.html> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 7 (CREATE/DROP INDEX CONCURRENTLY)
 - See also: Item 17 (pg_stat_statements identifies needed indexes)
 - See also: sre.md (Long-term bloat trend monitoring)
@@ -1972,6 +2127,7 @@ Hours per audit cycle; ongoing process. Cost of skipping compounds — bloat fro
 
 **1. What exactly:**
 Schema changes follow a written policy:
+
 - **Add-then-Use-then-Remove**: introduce a new column/table behind a feature flag; ramp readers; after all readers migrated, ramp writers; only then remove the old shape (Items 5+6).
 - **Dual-write window**: when migrating data shape, the application writes both old and new fields; both are kept in sync until a backfill completes; readers progressively switch to new. Document the dual-write window's expiry as an explicit cleanup ticket.
 - **Deprecation window**: any column/table marked deprecated must remain readable for ≥ 1 release cycle (typically 2-4 weeks for SaaS) so rollbacks can succeed.
@@ -1981,6 +2137,7 @@ Schema changes follow a written policy:
 Schema changes coupled to deploys (drop column same-deploy as code stops using it) make rollback impossible: rolling back the app to a version that still reads the column fails. Stripe's "Online migrations at scale" enumerates the dual-write pattern as the only safe approach across deploys. Without an explicit deprecation window, every schema change is a Russian roulette on rollback.
 
 **3. Minimum implementation:**
+
 ```sql
 -- Schema version tracking (Drizzle/Prisma already maintain this; verify it exists):
 SELECT * FROM __drizzle_migrations ORDER BY id DESC LIMIT 5;
@@ -1988,6 +2145,7 @@ SELECT * FROM __drizzle_migrations ORDER BY id DESC LIMIT 5;
 -- Deprecation marker (convention: COMMENT carries metadata):
 COMMENT ON COLUMN users.email IS 'deprecated=2026-06-01;use=email_address';
 ```
+
 ```typescript
 // Dual-write helper:
 async function writeUserEmail(userId: string, value: string) {
@@ -2005,22 +2163,26 @@ async function writeUserEmail(userId: string, value: string) {
 Dual-write doubles write volume during the window — under heavy write load, account for the extra cost. Reading from old vs new fields requires every read site to know which is authoritative; centralize through a repository. The deprecation window doesn't help if a long-running consumer (cron, replica) doesn't get the deploy.
 
 **5. Validation method:**
+
 ```bash
 # CI guard: app expects schema version V; refuse deploy if applied < V.
 applied=$(psql -tA -c "SELECT max(id) FROM __drizzle_migrations;")
 test "$applied" -ge "$EXPECTED_VERSION" || { echo "DB lags app"; exit 1; }
 ```
+
 Roll-forward + roll-back drill: deploy migration + new app code, then redeploy old app code; old code must continue working until contract phase removes the legacy shape.
 
 **6. Why AI tools systematically miss this:**
 Process / culture rather than code; LLMs do not surface deprecation windows, dual-write windows, or schema-version gating unless prompted. They generate the "single migration changes column name" pattern that breaks rollback.
 
 **7. Sources (≥2 Tier-1 primary):**
-- Stripe Engineering: "Online migrations at scale" — https://stripe.com/blog/online-migrations — Tier 1
-- GitHub Engineering: "gh-ost: GitHub's online migration tool for MySQL" — https://github.blog/2016-08-01-gh-ost-github-s-online-migration-tool-for-mysql/ — Tier 1
+
+- Stripe Engineering: "Online migrations at scale" — <https://stripe.com/blog/online-migrations> — Tier 1
+- GitHub Engineering: "gh-ost: GitHub's online migration tool for MySQL" — <https://github.blog/2016-08-01-gh-ost-github-s-online-migration-tool-for-mysql/> — Tier 1
 - DDIA Ch. 4 (Encoding and Evolution) — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 5 (Forward-only migrations)
 - See also: Item 6 (Zero-downtime ALTER patterns)
 - See also: backend.md (API versioning aligned with schema versions)
@@ -2039,11 +2201,13 @@ Weeks of cultural change. The cost of NOT adopting it is paid every time a deplo
 Item 13 sets baseline session timeouts; this item enforces the **migration-specific** discipline that Item 13 cannot encode. Two layers:
 
 (a) **Connection-pool URL** carries `statement_timeout` as defense-in-depth so a forgotten `ALTER ROLE` doesn't silently leave the cluster wide-open. Postgres accepts startup options via the URL's `options` parameter:
+
 ```
 postgres://app:***@host:5432/app?options=-c%20statement_timeout%3D30000%20-c%20lock_timeout%3D5000%20-c%20idle_in_transaction_session_timeout%3D60000
 ```
 
 (b) **Migration role** uses an aggressive `lock_timeout` (2s) so a schema change either acquires its lock immediately or aborts cleanly without parking behind a long-running query and queuing every subsequent writer behind itself. The Postgres lock queue is FIFO: once a DDL statement is waiting on `ACCESS EXCLUSIVE`, every later transaction that touches the same table (including SELECTs) queues behind it. A 30s `statement_timeout` does not save you — the wait happens before the statement starts executing. Set `lock_timeout = '2s'` on the migration role, and write migrations as retry loops:
+
 ```sql
 SET lock_timeout = '2s';
 DO $$
@@ -2068,6 +2232,7 @@ The canonical postmortem pattern: a `ALTER TABLE ... ADD COLUMN ... NOT NULL` (o
 The defense-in-depth `options=` URL parameter exists because a managed-Postgres failover, a `pg_dumpall && pg_restore`, or a dev who creates a new role for a side-project can quietly produce a role *without* the `ALTER ROLE` defaults — the connection-pool URL is the only place every connecting process sees the timeout regardless of role state.
 
 **3. Minimum implementation:**
+
 ```typescript
 // db/pool.ts — defense-in-depth, applies to every connection regardless of role state
 import { Pool } from 'pg';
@@ -2101,6 +2266,7 @@ ALTER ROLE migration_user SET idle_in_transaction_session_timeout = '0';
 PgBouncer **transaction mode** drops startup parameters (`options=...`) — the URL-level guard then quietly does nothing. Fix: keep the `pool.on('connect', ...)` `SET` (PgBouncer transaction mode preserves session-state changes only within a transaction; for `SET`, use `SET LOCAL` inside each transaction, or run PgBouncer in **session mode** for the writer pool). Some managed services (e.g., Supabase pooler) override these — verify with the validation method below. The migration-loop pattern with `pg_sleep(random())` is per-statement; for migrations spanning many tables, wrap the whole migration in the same retry envelope or move to gh-ost / pg-osc style external rewrites for very large tables.
 
 **5. Validation method:**
+
 ```sql
 -- From an app connection (not migration role):
 SHOW statement_timeout;     -- 30s
@@ -2110,18 +2276,21 @@ SHOW idle_in_transaction_session_timeout;  -- 60s
 -- From the migration role:
 SHOW lock_timeout;          -- 2s
 ```
+
 Probe lock-queue protection: open transaction A holding a `SELECT ... FOR UPDATE` on `orders`; in transaction B (migration role) run `ALTER TABLE orders ...`; B must error with `ERROR: canceling statement due to lock timeout` within ~2s, not block indefinitely. Watch `pg_locks` during a real deploy: no DDL waits longer than `lock_timeout` should be observable.
 
 **6. Why AI tools systematically miss this:**
 Implicit-assumption gap. LLM-generated migration files (every Drizzle / Prisma / Knex / Alembic example in tutorials) are bare `ALTER TABLE` statements with no timeout policy, no retry loop, no acknowledgment of the lock queue. Default Postgres lock-wait is unbounded, so the migration "works" in dev (single connection, no contention) and detonates in production. The defense-in-depth URL `options=` parameter is a Postgres-specific feature most LLMs only surface when explicitly asked about connection-string options.
 
 **7. Sources (≥2 Tier-1 primary):**
-- PostgreSQL Documentation: Client Connection Defaults — Statement Behavior (`statement_timeout`, `lock_timeout`, `idle_in_transaction_session_timeout`) — https://www.postgresql.org/docs/current/runtime-config-client.html — Tier 1
-- PostgreSQL Documentation: Explicit Locking (`ACCESS EXCLUSIVE`, lock queue semantics) — https://www.postgresql.org/docs/current/explicit-locking.html — Tier 1
-- Stripe Engineering: "Online migrations at scale" — https://stripe.com/blog/online-migrations — Tier 1
-- AWS Builders Library: "Avoiding insurmountable queue backlogs" — https://aws.amazon.com/builders-library/avoiding-insurmountable-queue-backlogs/ — Tier 1
+
+- PostgreSQL Documentation: Client Connection Defaults — Statement Behavior (`statement_timeout`, `lock_timeout`, `idle_in_transaction_session_timeout`) — <https://www.postgresql.org/docs/current/runtime-config-client.html> — Tier 1
+- PostgreSQL Documentation: Explicit Locking (`ACCESS EXCLUSIVE`, lock queue semantics) — <https://www.postgresql.org/docs/current/explicit-locking.html> — Tier 1
+- Stripe Engineering: "Online migrations at scale" — <https://stripe.com/blog/online-migrations> — Tier 1
+- AWS Builders Library: "Avoiding insurmountable queue backlogs" — <https://aws.amazon.com/builders-library/avoiding-insurmountable-queue-backlogs/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 5 (Forward-only migrations — the same migrations referenced here)
 - See also: Item 6 (Zero-downtime ALTER replacements)
 - See also: Item 13 (Session-level timeout policy this builds on)
@@ -2152,6 +2321,7 @@ Sentry's well-documented 2015 wraparound near-miss is the canonical case: a mult
 This is exotic enough that no popular Postgres tutorial covers it, yet inevitable on any high-write cluster running for 12+ months. The alert is the difference between a Tuesday-afternoon scheduled maintenance and a 3am all-hands incident.
 
 **3. Minimum implementation:**
+
 ```sql
 -- Cluster-level wraparound query (export to Prometheus via postgres_exporter):
 SELECT
@@ -2196,6 +2366,7 @@ VACUUM (FREEZE, VERBOSE, PARALLEL 4) high_write_table;
 ```
 
 For high-write tables, also tune autovacuum freeze parameters per-table (cross-ref Item C5):
+
 ```sql
 ALTER TABLE events SET (
   autovacuum_freeze_max_age = 100000000,        -- freeze earlier than default 200M
@@ -2216,12 +2387,14 @@ On a staging cluster you control, advance XIDs aggressively (`SELECT txid_curren
 Training-data underrepresentation. Wraparound is exotic enough that mainstream Postgres tutorials skip it; postmortems (Sentry, Mailchimp, smaller orgs) live on engineering blogs and Hacker News threads, not in the doc paths LLMs frequent. LLMs will describe `VACUUM FREEZE` if directly asked but will *never* propose a Prometheus alert with the specific 2B ceiling unprompted. The runbook (xmin holders, replication slot age, multixact age) is operational knowledge that lives in DBA experience, not code patterns.
 
 **7. Sources (≥2 Tier-1 primary):**
-- PostgreSQL Documentation: Routine Vacuuming — "Preventing Transaction ID Wraparound Failures" — https://www.postgresql.org/docs/current/routine-vacuuming.html — Tier 1
-- PostgreSQL Documentation: Multixacts and Wraparound — https://www.postgresql.org/docs/current/routine-vacuuming.html#VACUUM-FOR-MULTIXACT-WRAPAROUND — Tier 1
+
+- PostgreSQL Documentation: Routine Vacuuming — "Preventing Transaction ID Wraparound Failures" — <https://www.postgresql.org/docs/current/routine-vacuuming.html> — Tier 1
+- PostgreSQL Documentation: Multixacts and Wraparound — <https://www.postgresql.org/docs/current/routine-vacuuming.html#VACUUM-FOR-MULTIXACT-WRAPAROUND> — Tier 1
 - Site Reliability Engineering Book, Ch. 4 (Service Level Objectives — slow degradation classes) — Tier 1
-- AWS Builders Library: "Implementing health checks" (the principle: monitor what only fails after long latency) — https://aws.amazon.com/builders-library/implementing-health-checks/ — Tier 1
+- AWS Builders Library: "Implementing health checks" (the principle: monitor what only fails after long latency) — <https://aws.amazon.com/builders-library/implementing-health-checks/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 13 (Long-running transactions hold back xmin and are the most common cause)
 - See also: Item C5 (Per-table autovacuum tuning, including freeze parameters)
 - See also: sre.md (Alert delivery and on-call rotation for the wraparound page)
@@ -2252,6 +2425,7 @@ A compromise of `acme-prod` (stolen credential, supply-chain attack on the app, 
 NIST SP 800-209 ("Security Guidelines for Storage Infrastructure") explicitly recommends that backup encryption keys be managed in a different administrative domain from the production storage. AWS Builders Library "Reliability and constant work" frames this as defense-in-depth; the AWS docs on cross-account KMS access are the operational primitive.
 
 **3. Minimum implementation:**
+
 ```hcl
 # Terraform sketch — three accounts, cross-account KMS + S3 with Object Lock
 
@@ -2334,6 +2508,7 @@ A common mistake: putting the cross-account role's STS credentials *into* the pr
 
 **5. Validation method:**
 **Negative test (most important):**
+
 ```bash
 # From a fully-privileged role IN the prod account, attempt to decrypt:
 aws kms decrypt --ciphertext-blob fileb://test.enc \
@@ -2344,25 +2519,30 @@ aws kms decrypt --ciphertext-blob fileb://test.enc \
 aws s3 rm s3://acme-db-backups/2026/05/02/test.dump --profile prod-admin
 # Must fail: AccessDenied (Object Lock + bucket policy)
 ```
+
 **Positive test:**
+
 ```bash
 # From restore account, decrypt and restore:
 aws s3 cp s3://acme-db-backups/2026/05/02/latest.dump /tmp/ --profile restore-account
 gpg --decrypt /tmp/latest.dump > /tmp/latest.sql   # must succeed
 pg_restore -d drill_target /tmp/latest.sql
 ```
+
 Run the negative test quarterly; treat any success as a SEV-1 (the separation is broken).
 
 **6. Why AI tools systematically miss this:**
 Stack-default mismatch. Every "set up RDS backups" / "back up Postgres to S3" tutorial scaffolds the bucket and the KMS key in the same account as the database, because that is the simplest example to get working. The cross-account model is documented in AWS Well-Architected and NIST guidance, but is multi-resource Terraform, requires understanding of trust policies, and looks like over-engineering to an LLM optimizing for "smallest working snippet." Path-of-least-resistance bias: the LLM produces a plausible single-account backup pipeline, the user accepts it, and the architecture has a single-account ransomware kill-switch baked in from Day 1.
 
 **7. Sources (≥2 Tier-1 primary):**
-- AWS Builders Library: "Reliability, and constant work" — https://aws.amazon.com/builders-library/reliability-and-constant-work/ — Tier 1
-- AWS Documentation: Cross-account access in AWS KMS (canonical operational primitive) — https://docs.aws.amazon.com/kms/latest/developerguide/key-policy-modifying-external-accounts.html — Tier 1
-- NIST SP 800-209 "Security Guidelines for Storage Infrastructure" — https://csrc.nist.gov/publications/detail/sp/800-209/final — Tier 1
-- GitLab Postmortem of Database Outage of January 31 — https://about.gitlab.com/blog/2017/02/10/postmortem-of-database-outage-of-january-31/ — Tier 1
+
+- AWS Builders Library: "Reliability, and constant work" — <https://aws.amazon.com/builders-library/reliability-and-constant-work/> — Tier 1
+- AWS Documentation: Cross-account access in AWS KMS (canonical operational primitive) — <https://docs.aws.amazon.com/kms/latest/developerguide/key-policy-modifying-external-accounts.html> — Tier 1
+- NIST SP 800-209 "Security Guidelines for Storage Infrastructure" — <https://csrc.nist.gov/publications/detail/sp/800-209/final> — Tier 1
+- GitLab Postmortem of Database Outage of January 31 — <https://about.gitlab.com/blog/2017/02/10/postmortem-of-database-outage-of-january-31/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 21 (Backup strategy — this is the key-custody half)
 - See also: Item 22 (PITR — same custody model applies to WAL archive)
 - See also: security.md (KMS key rotation policy)
@@ -2386,6 +2566,7 @@ Switch that tenant from row-level (Item 9) to **schema-per-tenant** (each tenant
 A regulator audit finds that tenant A's queries can theoretically read tenant B's blocks; even with RLS, the shared buffer cache and shared WAL stream is one bug away from cross-contamination. Some compliance regimes (specific HIPAA BAAs, US public sector, certain EU data sovereignty contracts) explicitly require physical separation. AWS SaaS Lens documents the choice as a function of isolation needs vs operational cost. Notion's hybrid approach (sharded Postgres) shows the middle ground.
 
 **3. Minimum implementation:**
+
 ```sql
 -- Schema-per-tenant:
 CREATE SCHEMA tenant_acme;
@@ -2396,6 +2577,7 @@ CREATE TABLE projects (...); -- same DDL as public schema
 -- Connection-time pin:
 SET search_path TO tenant_acme, public;
 ```
+
 ```typescript
 // Per-tenant connection pool:
 const pools = new Map<string, Pool>();
@@ -2417,11 +2599,13 @@ A query connected to tenant A's schema/db must error or return no rows when refe
 Implicit-assumption gap. LLMs treat multi-tenancy as a single design choice (row-level) and don't surface isolation-tier trade-offs. The trigger conditions (compliance) require domain knowledge LLMs don't have unprompted.
 
 **7. Sources (≥2 Tier-1 primary):**
-- AWS SaaS Lens: Tenant Isolation Strategies — https://docs.aws.amazon.com/wellarchitected/latest/saas-lens/tenant-isolation.html — Tier 1
-- PostgreSQL Documentation: Schemas — https://www.postgresql.org/docs/current/ddl-schemas.html — Tier 1
+
+- AWS SaaS Lens: Tenant Isolation Strategies — <https://docs.aws.amazon.com/wellarchitected/latest/saas-lens/tenant-isolation.html> — Tier 1
+- PostgreSQL Documentation: Schemas — <https://www.postgresql.org/docs/current/ddl-schemas.html> — Tier 1
 - DDIA Ch. 6 (Partitioning) — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 9 (Row-level Day 1)
 - See also: Item C2 (Sharding is the more common reason to leave row-level)
 
@@ -2442,6 +2626,7 @@ Split a single Postgres into N physical shards keyed on the shard key chosen Day
 Vertical scaling has a ceiling (~96 vCPU on most clouds). Beyond that, write throughput is bounded by single-WAL serialization. Notion's sharding post documents the exact decision points: vacuum runs longer than the gap between writes; replica lag grows; backup windows exceed RPO. AWS Builders Library "Avoiding insurmountable queue backlogs" applies — once the DB falls behind, recovery is hard.
 
 **3. Minimum implementation:**
+
 ```typescript
 // Shard router (consistent hashing):
 import crypto from 'node:crypto';
@@ -2470,11 +2655,13 @@ Per-shard `pg_stat_database` shows balanced load: no shard > 1.5× median commit
 Sharding is a senior systems-design topic; LLMs can describe it but rarely propose it as the right solution. Single-DB scaffolds are the dominant tutorial pattern.
 
 **7. Sources (≥2 Tier-1 primary):**
-- Notion Engineering: "Sharding Postgres at Notion" — https://www.notion.so/blog/sharding-postgres-at-notion — Tier 1
-- Notion Engineering: "The Great Re-shard" — https://www.notion.so/blog/the-great-re-shard — Tier 1
+
+- Notion Engineering: "Sharding Postgres at Notion" — <https://www.notion.so/blog/sharding-postgres-at-notion> — Tier 1
+- Notion Engineering: "The Great Re-shard" — <https://www.notion.so/blog/the-great-re-shard> — Tier 1
 - DDIA Ch. 6 (Partitioning) — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 19 (Day-1 shard key choice)
 - See also: F3 (Vitess/Citus as routing layer)
 
@@ -2495,6 +2682,7 @@ Provision Postgres logical or streaming replicas in additional regions. Reads in
 Without per-region replicas, P95 read latency for users in distant regions is dominated by round-trip; SaaS UX falls below 200 ms total budget. Cloudflare's blog and AWS Builders Library "Beyond five 9s" both document the latency budgets. Replication lag is the failure mode of the naïve solution: a user posts a comment in Sydney, a read from the Sydney replica returns the pre-comment view because the WAL hasn't caught up.
 
 **3. Minimum implementation:**
+
 ```sql
 -- On primary (Frankfurt):
 CREATE PUBLICATION app_pub FOR ALL TABLES;
@@ -2506,6 +2694,7 @@ CREATE SUBSCRIPTION app_sub
   CONNECTION 'host=primary.fra dbname=app user=replicator password=...'
   PUBLICATION app_pub;
 ```
+
 ```typescript
 // Per-region routing with LSN waiting:
 async function readAfterWrite(lsn: bigint, regionPool: Pool, timeoutMs = 2000) {
@@ -2532,11 +2721,13 @@ Per-region read latency P50 < 50 ms. Replication lag (`pg_stat_replication.repla
 Stack-default mismatch + training-data underrepresentation. Multi-region routing logic is system-design content; LLMs default to single-region scaffolds. LSN-based read-after-write is rarely seen.
 
 **7. Sources (≥2 Tier-1 primary):**
-- PostgreSQL Documentation: Logical Replication — https://www.postgresql.org/docs/current/logical-replication.html — Tier 1
-- AWS Builders Library: "Beyond five 9s: Lessons from our highest available data planes" — https://aws.amazon.com/builders-library/beyond-five-9s-lessons-from-our-highest-available-data-planes/ — Tier 1
+
+- PostgreSQL Documentation: Logical Replication — <https://www.postgresql.org/docs/current/logical-replication.html> — Tier 1
+- AWS Builders Library: "Beyond five 9s: Lessons from our highest available data planes" — <https://aws.amazon.com/builders-library/beyond-five-9s-lessons-from-our-highest-available-data-planes/> — Tier 1
 - DDIA Ch. 5 (Replication), multi-leader and multi-region — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 20 (Single-region replica setup as foundation)
 - Conflicts with: F1 (multi-master is the next step beyond this)
 
@@ -2557,6 +2748,7 @@ Stand up the destination cluster, create a `PUBLICATION` on the source for the r
 Naïve major-version upgrades take a maintenance window; for 100M+ row clusters that's hours. `pg_upgrade` is faster but in-place, not blue-green. Logical replication enables blue-green: new cluster runs alongside, gets up to date, traffic switches at one moment. The 2017+ availability of native logical replication makes this the standard approach.
 
 **3. Minimum implementation:**
+
 ```sql
 -- Source (Postgres 13):
 ALTER SYSTEM SET wal_level = 'logical';
@@ -2587,11 +2779,13 @@ Pre-cutover: row counts on source vs destination match for sample tables. Post-c
 Operational, not coding; LLMs don't propose blue-green migration plans unprompted. Postgres-specific logical-replication mechanics are sparse in training data.
 
 **7. Sources (≥2 Tier-1 primary):**
-- PostgreSQL Documentation: Logical Replication — https://www.postgresql.org/docs/current/logical-replication.html — Tier 1
-- PostgreSQL Documentation: Logical Replication Restrictions — https://www.postgresql.org/docs/current/logical-replication-restrictions.html — Tier 1
-- AWS Builders Library: "Implementing health checks" (cutover validation principle) — https://aws.amazon.com/builders-library/implementing-health-checks/ — Tier 1
+
+- PostgreSQL Documentation: Logical Replication — <https://www.postgresql.org/docs/current/logical-replication.html> — Tier 1
+- PostgreSQL Documentation: Logical Replication Restrictions — <https://www.postgresql.org/docs/current/logical-replication-restrictions.html> — Tier 1
+- AWS Builders Library: "Implementing health checks" (cutover validation principle) — <https://aws.amazon.com/builders-library/implementing-health-checks/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 20 (Replication topology)
 - See also: Item 5 (Schema migration during upgrade)
 
@@ -2608,6 +2802,7 @@ Days for the procedure; weeks for confidence. Major-version upgrade with pg_upgr
 
 **1. What exactly:**
 Tune autovacuum **per-table** for the specific hot tables, not globally:
+
 ```sql
 ALTER TABLE events SET (
   autovacuum_vacuum_scale_factor = 0.02,    -- vacuum at 2% bloat instead of 20% default
@@ -2616,12 +2811,14 @@ ALTER TABLE events SET (
   fillfactor = 90                           -- leave room for HOT updates
 );
 ```
+
 For tables that are insert-only or fully-rewritten periodically, consider `VACUUM FREEZE` cadence to avoid wraparound vacuum surprises. For partitioned tables (Item 27), each partition has its own vacuum cycle.
 
 **2. Why (failure mode):**
 Default autovacuum thresholds (`vacuum_scale_factor = 0.2`) mean a 100M-row table waits to bloat to 20M dead rows before vacuum runs — by then the vacuum is huge and slow. Once dead-tup count exceeds the default `autovacuum_freeze_max_age` (200M XIDs), Postgres triggers an emergency anti-wraparound vacuum that takes priority over user queries — a known production-incident pattern (multiple Postgres operations posts document this; AWS RDS publishes guidance).
 
 **3. Minimum implementation:**
+
 ```sql
 -- Identify hot tables needing per-table tuning:
 SELECT relname, n_live_tup, n_dead_tup, n_mod_since_analyze, last_autovacuum
@@ -2649,10 +2846,12 @@ After tuning, watch over 1-2 weeks: `n_dead_tup` should plateau at low single-di
 Operational tuning; LLMs don't propose tweaking `autovacuum_*` parameters unprompted. The wraparound failure mode is a Postgres-specific gotcha most-documented in postmortems, not tutorials.
 
 **7. Sources (≥2 Tier-1 primary):**
-- PostgreSQL Documentation: Routine Vacuuming — https://www.postgresql.org/docs/current/routine-vacuuming.html — Tier 1
-- PostgreSQL Documentation: Storage Parameters — autovacuum_* — https://www.postgresql.org/docs/current/sql-createtable.html#SQL-CREATETABLE-STORAGE-PARAMETERS — Tier 1
+
+- PostgreSQL Documentation: Routine Vacuuming — <https://www.postgresql.org/docs/current/routine-vacuuming.html> — Tier 1
+- PostgreSQL Documentation: Storage Parameters — autovacuum_* — <https://www.postgresql.org/docs/current/sql-createtable.html#SQL-CREATETABLE-STORAGE-PARAMETERS> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 13 (idle_in_transaction blocks vacuum)
 - See also: Item 29 (Bloat detection)
 - See also: sre.md (Wraparound alerting)
@@ -2674,6 +2873,7 @@ Use `pg_partman` (an established Postgres extension on PostgreSQL.org's "Externa
 Hand-rolled partition cron is fragile: someone misses a partition creation, INSERTs fail with `no partition of relation found`. Retention by manual `DETACH + DROP` script is error-prone. pg_partman is the de-facto solution and is maintained by Crunchy Data; PostgreSQL.org lists it among recommended tools.
 
 **3. Minimum implementation:**
+
 ```sql
 CREATE EXTENSION pg_partman;
 
@@ -2698,6 +2898,7 @@ SELECT partman.run_maintenance(p_parent_table => 'public.events');
 pg_partman maintenance must be scheduled (pg_cron, external cron, or a managed-service equivalent). `retention_keep_table = false` actually drops the partition table; `true` only detaches (still consumes disk). Schema changes on the parent must be propagated — recent pg_partman versions propagate automatically, older versions don't.
 
 **5. Validation method:**
+
 ```sql
 -- Should always have premake-many future partitions:
 SELECT inhrelid::regclass FROM pg_inherits
@@ -2711,11 +2912,13 @@ SELECT * FROM partman.run_maintenance_log ORDER BY run_at DESC LIMIT 5;
 Training-data underrepresentation. pg_partman is a specific operational extension; most LLMs know it exists but don't propose it as the standard answer for "how do I rotate partitions?"
 
 **7. Sources (≥2 Tier-1 primary):**
-- PostgreSQL Documentation: Table Partitioning (cross-reference to pg_partman) — https://www.postgresql.org/docs/current/ddl-partitioning.html — Tier 1
-- pg_partman (linked from PostgreSQL.org External Projects) — https://github.com/pgpartman/pg_partman — Tier 1
-- AWS Builders Library: "Caching challenges and strategies" (related principle of automated lifecycle) — https://aws.amazon.com/builders-library/caching-challenges-and-strategies/ — Tier 1
+
+- PostgreSQL Documentation: Table Partitioning (cross-reference to pg_partman) — <https://www.postgresql.org/docs/current/ddl-partitioning.html> — Tier 1
+- pg_partman (linked from PostgreSQL.org External Projects) — <https://github.com/pgpartman/pg_partman> — Tier 1
+- AWS Builders Library: "Caching challenges and strategies" (related principle of automated lifecycle) — <https://aws.amazon.com/builders-library/caching-challenges-and-strategies/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 27 (Partitioning is the prerequisite)
 
 **9. Estimated time to retrofit:**
@@ -2753,6 +2956,7 @@ Two opposite anti-patterns dominate AI-generated IAM scaffolds, both lethal:
 The break-glass procedure is the only resolution: zero standing access, but a fast, audited path to elevated access with a clock and a paper trail. It is a SOC 2 / ISO requirement (auditable emergency access procedures) and an SRE requirement (MTTR < SLA) simultaneously.
 
 **3. Minimum implementation:**
+
 ```sql
 -- Postgres roles (run by db-admin, who is itself break-glass-only):
 CREATE ROLE db_breakglass_readonly NOLOGIN;
@@ -2818,10 +3022,13 @@ The audit log is only meaningful if it lives in an account where the break-glass
 
 **5. Validation method:**
 **Negative test:** From a developer's normal IAM role, attempt to connect to the production DB:
+
 ```bash
 psql "$PROD_DB_URL"   # must fail: role has no LOGIN, or no network path
 ```
+
 **Positive test (quarterly drill):**
+
 ```
 Time T+0: Page on-call (test page)
 Time T+X: On-call requests break-glass via runbook
@@ -2829,18 +3036,21 @@ Time T+Y: Approver approves
 Time T+Z: On-call runs SELECT count(*) FROM users
 Record (Z - 0). Target: < 10 minutes.
 ```
+
 **Audit trail test:** Run a sentinel query during the drill, verify it appears in the audit account's log within 5 minutes, verify the prod-account admin cannot delete it.
 
 **6. Why AI tools systematically miss this:**
 Implicit-assumption gap with two failure poles. LLM-generated IAM scaffolds are bimodal: either "give the team admin access to make iteration fast" (insecure) or "lock everything down with least privilege" (no incident path). The break-glass procedure is the third option that requires balancing two objectives — security control + incident-response speed — and the LLM optimizes for one or the other depending on which keyword the user emphasized. The runbook + drill cadence is a process artifact, not code, so it is omitted by default. The audit-log-in-a-separate-account requirement is operational infrastructure (cross-ref Item 33) that LLMs view as out-of-scope for a "give X access to Y" prompt.
 
 **7. Sources (≥2 Tier-1 primary):**
-- NIST SP 800-53 (Rev. 5), AC-3 (Access Enforcement), AC-2(11) (Account Management — Conditions for Use) — https://csrc.nist.gov/publications/detail/sp/800-53/rev-5/final — Tier 1
-- AWS Documentation: Temporary Security Credentials in IAM (the operational primitive for time-limited access) — https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_temp.html — Tier 1
+
+- NIST SP 800-53 (Rev. 5), AC-3 (Access Enforcement), AC-2(11) (Account Management — Conditions for Use) — <https://csrc.nist.gov/publications/detail/sp/800-53/rev-5/final> — Tier 1
+- AWS Documentation: Temporary Security Credentials in IAM (the operational primitive for time-limited access) — <https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_temp.html> — Tier 1
 - The Site Reliability Workbook Ch. 9 (Incident Response — access during incidents) — Tier 1
-- AICPA Trust Services Criteria CC6.1 (Logical Access — restrict access yet provide auditable elevated-access paths) — https://www.aicpa-cima.com/resources/landing/system-and-organization-controls-soc-suite-of-services — Tier 1
+- AICPA Trust Services Criteria CC6.1 (Logical Access — restrict access yet provide auditable elevated-access paths) — <https://www.aicpa-cima.com/resources/landing/system-and-organization-controls-soc-suite-of-services> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 13 (Break-glass session inherits / overrides timeouts)
 - See also: Item 33 (Audit log lives in the cross-account custody domain)
 - See also: security.md (Standing-access policy and SoD)
@@ -2871,14 +3081,16 @@ When write latency in non-home regions exceeds product budget AND C3 (read repli
 Include in the architecture doc: "Multi-master replication is deferred. Trigger to revisit: > 50% of writes from a region with > 100 ms RTT to home region. Re-evaluate engine choice when triggered; Postgres multi-master is operationally heavy."
 
 **5. Sources (≥2 Tier-1 primary):**
+
 - DDIA Ch. 5 (Replication), Multi-Leader Replication and conflict resolution — Tier 1
-- Cloudflare Engineering Blog (multi-region trade-offs across multiple posts) — https://blog.cloudflare.com/ — Tier 1
-- AWS Builders Library: "Beyond five 9s" — https://aws.amazon.com/builders-library/beyond-five-9s-lessons-from-our-highest-available-data-planes/ — Tier 1
+- Cloudflare Engineering Blog (multi-region trade-offs across multiple posts) — <https://blog.cloudflare.com/> — Tier 1
+- AWS Builders Library: "Beyond five 9s" — <https://aws.amazon.com/builders-library/beyond-five-9s-lessons-from-our-highest-available-data-planes/> — Tier 1
 
 **6. Why AI tools systematically miss this:**
 LLMs propose multi-master eagerly when "scale" is mentioned, without quantifying the conflict-resolution cost. The flag-and-defer discipline is exactly the kind of "no, not yet" decision LLMs avoid.
 
 **7. Cross-references:**
+
 - See also: Item C3 (Multi-region replicas first)
 - See also: architect.md (Region strategy)
 
@@ -2906,14 +3118,16 @@ When (a) compliance requires "snapshot at any past time," not just "last modifie
 "Full bitemporal versioning deferred. For V1: audit columns (Item 3) + targeted *_history table on tables X, Y, Z. Trigger to revisit: regulatory/audit ask for arbitrary point-in-time row reconstruction beyond PITR window."
 
 **5. Sources (≥2 Tier-1 primary):**
+
 - DDIA Ch. 11 (Stream Processing), event sourcing — Tier 1
-- PostgreSQL Documentation: Triggers (the implementation primitive for hand-rolled system-versioning) — https://www.postgresql.org/docs/current/trigger-definition.html — Tier 1
+- PostgreSQL Documentation: Triggers (the implementation primitive for hand-rolled system-versioning) — <https://www.postgresql.org/docs/current/trigger-definition.html> — Tier 1
 - ISO/IEC 9075-2:2016 SQL Foundation (SQL:2011 system-versioning specification, summarized in Postgres community discussion threads) — Tier 1
 
 **6. Why AI tools systematically miss this:**
 Path-of-least-resistance bias: LLMs propose `*_history` tables freely without acknowledging the storage and trigger cost; they rarely flag "do you actually need this?" — the flag-and-defer discipline (refuse to build until a real trigger fires) is exactly the senior-topic decision LLMs avoid making.
 
 **7. Cross-references:**
+
 - See also: Item 3 (Audit columns satisfy most needs)
 - See also: Item 26 (GDPR tension — full history fights right to erasure)
 
@@ -2940,14 +3154,16 @@ When hand-rolled routing has been in production for 6+ months and team is spendi
 "Distributed routing layer (Citus / Vitess) deferred. Hand-rolled sharding is V1+ approach. Trigger to revisit: > 20% engineering time on shard tooling, OR cross-shard transactional needs."
 
 **5. Sources (≥2 Tier-1 primary):**
-- Shopify Engineering — Vitess adoption posts on shopify.engineering — https://shopify.engineering/ — Tier 1
-- GitHub Engineering: GitHub's MySQL sharding journey — https://github.blog/category/engineering/ — Tier 1
+
+- Shopify Engineering — Vitess adoption posts on shopify.engineering — <https://shopify.engineering/> — Tier 1
+- GitHub Engineering: GitHub's MySQL sharding journey — <https://github.blog/category/engineering/> — Tier 1
 - DDIA Ch. 6 (Partitioning) and Ch. 9 (Consistency and Consensus) — Tier 1
 
 **6. Why AI tools systematically miss this:**
 LLMs propose Citus / Vitess based on name recognition, not maturity fit. They do not surface the operational overhead.
 
 **7. Cross-references:**
+
 - See also: Item 19 (Day-1 shard key)
 - See also: Item C2 (Sharding decision and triggers)
 
@@ -2957,4 +3173,3 @@ Months for either adoption. The Day-1 prep that makes this a viable V2+ option i
 <!-- ITEM-F3 COMPLETE -->
 
 <!-- WORKER COMPLETE -->
-

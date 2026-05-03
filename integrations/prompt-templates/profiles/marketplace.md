@@ -43,6 +43,7 @@ These four concerns have NO covering item in V1. Treat as known-unsafe defaults:
 ## PROFILE-SPECIFIC EMPHASIS
 
 For marketplace, the keystone items are:
+
 1. **Idempotency + saga + audit trail = the marketplace stack.** architect 8 + 30 + backend 1 + security 27 form the core defense against double-charge, lost-payout, accounting-divergence. Stripe Connect platform model exists precisely because building this from scratch is multi-year.
 2. **Authorization matrix is the multi-headed hydra.** security Item 6 (BOLA / IDOR) is the canonical OWASP API Top 10 #1 for marketplaces because every entity (Listing, Booking, Message, Review, Payout, Dispute) has 3-5 distinct role contexts. Auto-generated route handlers are worst-case for this.
 3. **Two-sided notifications are afterthought trap.** Booking confirmed → email both sides. Message received → notify other side, not sender. Dispute filed → notify counterparty AND ops. LLM-generated code typically notifies only one side.
@@ -52,6 +53,7 @@ For marketplace, the keystone items are:
 ## REQUIREMENTS — Mandatory items for marketplace profile
 
 ### Architecture
+
 - Stateless service tier (Item 1).
 - UUID v7 PKs (Item 2) — auto-increment leaks listing/order volume to scrapers.
 - Multi-tenant model decided Day 1 (Item 3) — marketplace tenancy is unusual: per-seller scoping is partial, buyers are global, transactions cross both. Decide explicitly.
@@ -85,6 +87,7 @@ For marketplace, the keystone items are:
 - **Workflow / saga engine (Item 30) — effectively-Mandatory.** Booking → payment-auth → fulfillment-window → completion → payout-scheduled → payout-disbursed is multi-step saga with compensation paths. Temporal / Step Functions / outbox-driven saga.
 
 ### Backend
+
 - **Idempotency-Key (Item 1) — HIGHEST EMPHASIS Backend:** Stripe's idempotency-key is the de-facto standard; same contract on your side.
 - Schema validation at boundary (Item 2).
 - Per-call timeout (Item 3).
@@ -120,6 +123,7 @@ For marketplace, the keystone items are:
 - Cache-Control + ETag (Item 33) — fires immediately for listing pages.
 
 ### Database
+
 - Full Mandatory set 1-33 + Item 20 (read replicas).
 - Item 14 (JSONB) — listing attributes vary by category.
 - **Item 23 (DB constraints) — emphasis on EXCLUDE constraint for booking time-slot non-overlap (`tstzrange + EXCLUDE USING gist`)** — only schema-level enforcement is collision-safe.
@@ -129,6 +133,7 @@ For marketplace, the keystone items are:
 - Item C7 (break-glass DB access) — fires immediately given PII + financial data.
 
 ### Security — densest role for marketplace
+
 - Full Mandatory set 1-34, 46, 47, 48, 50, 51, 52.
 - **Item 6 (BOLA / IDOR) — HIGHEST EMPHASIS:** Listing, Booking, Message, Review, Payout, Dispute each have 3-5 distinct role contexts. Per-route per-role authorization tested explicitly.
 - Item 7 (function-level auth) — admin/ops endpoints (refund, ban, override) check role.
@@ -143,6 +148,7 @@ For marketplace, the keystone items are:
 - F&D Item 42 (pen test) — flips earlier for marketplace given PCI scope and regulatory scrutiny.
 
 ### DevOps
+
 - Full Mandatory items 1-37, 49-53.
 - Item 27 (private subnets) — PCI scope minimization at network layer.
 - Item 24 (secret manager) — Stripe Connect platform key, Adyen API key; 90-day rotation.
@@ -150,6 +156,7 @@ For marketplace, the keystone items are:
 - Item 43 (off-cloud backup) — Conditional fires immediately for marketplace given financial data.
 
 ### SRE
+
 - Full Mandatory set 1-34, 47.
 - **Item 14 (business metrics + anomaly) — HIGHER EMPHASIS:** bookings-per-hour, payment-success-rate, payout-success-rate, dispute-rate. Drop in payment-success while infra healthy = upstream provider degradation.
 - Item 1 (SLIs as ratios per critical user journey) — HIGHER EMPHASIS: marketplace SLIs are journey-based (booking-conversion-rate, search-to-listing-click).
@@ -159,6 +166,7 @@ For marketplace, the keystone items are:
 - F&D Item 44 (pager rotation) — flips immediately.
 
 ### QA
+
 - Full Mandatory set 1-28, 40.
 - **Item 15 (test transaction semantics) — HIGHER EMPHASIS:** payment + booking invariants need SERIALIZABLE retry tests; idempotency-replay test for double-booking defense.
 - Item 30 (backward-compat for public-API) — Conditional fires immediately for partner API.
@@ -199,24 +207,31 @@ For marketplace, the keystone items are:
 ## OUTPUT FORMAT
 
 ### Section 1 — Items addressed
+
 - `[domain.item N] [name]: [how, 10-25 words]`
 
 ### Section 2 — Items missing
+
 - `[domain.item N] [name]: [minimum addition, 15-30 words]`
 
 ### Section 3 — V1 gap acknowledgment
+
 List which of the 4 V1 gaps your project will encounter (trust & safety, escrow state machine, two-sided rating, search/matching) and how you plan to address them in absence of a covering V1 item.
 
 ### Section 4 — Conditionals fired immediately for marketplace
+
 architect 30 (saga engine), backend 28 (circuit breaker), backend 30 (outbound webhooks if partner API), backend 33 (Cache-Control), security 40 (GDPR), database C7 (break-glass), devops 43 (off-cloud backup), sre 38 (DR drill), sre 40 (RUM), qa 30/32/33/34/35/39.
 
 ### Section 5 — Top 5 highest-leverage items for marketplace
+
 Profile baseline ranking: 1. BOLA (security 6) → 2. idempotency (architect 8 + backend 1) → 3. saga engine (architect 30) → 4. webhook HMAC for payout (security 29) → 5. build-vs-buy: payments + notifications (architect 24+25). Adjust if CONTEXT changes the ranking.
 
 ### Section 6 — Cascade risk
+
 Particular for marketplace: Cascade B (Stripe webhook integration) is the dominant risk. Cascade A (Express tutorial scaffold) and Cascade C (migration that took DB down) also material.
 
 ### Section 7 — Verdict
+
 SHIP-AS-IS | REWORK-FOR-MVP | RESTART-PLAN — one sentence why.
 
 END PROMPT

@@ -12,7 +12,7 @@ Out of scope: subjective preference, performance suggestions, generic OSS code-q
 
 ## Reporting
 
-Email **AutomationArchitect1.0@proton.me** with subject prefix `[SECURITY] vibecodingisold`. Include:
+Email **<AutomationArchitect1.0@proton.me>** with subject prefix `[SECURITY] vibecodingisold`. Include:
 
 - Affected file(s) and Item ID(s)
 - Concrete description (not "this seems risky")

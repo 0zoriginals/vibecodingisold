@@ -20,6 +20,7 @@ numerical_contracts: 8
 ## By topic cluster
 
 ### 1. Idempotency
+
 - architect.md Item 8 (commitment + key format + TTL contract)
 - backend.md Item 1 (middleware implementation + storage path)
 - backend.md Item 12 (idempotent webhook receiver pattern)
@@ -30,6 +31,7 @@ numerical_contracts: 8
 - database.md Item 24 (idempotent INSERTs via `ON CONFLICT` + unique constraints)
 
 ### 2. Multi-tenancy and tenant isolation
+
 - architect.md Item 3 (decision Day 1 — shared schema + `tenant_id` + RLS as default)
 - architect.md Item 19 (region-aware data model — every tenant row carries `region_id`)
 - architect.md Item 31 (sharding strategy when one tenant exceeds 10% of any hot table)
@@ -43,6 +45,7 @@ numerical_contracts: 8
 - backend.md Item 39 (tenant-scoped cache keys — no cross-tenant cache leakage)
 
 ### 3. Webhooks (inbound and outbound)
+
 - backend.md Item 12 (inbound receiver: HMAC verify + replay window + idempotent processing + fast 2xx)
 - backend.md Item 30 (outbound delivery system — retries, signing, DLQ)
 - security.md Item 29 (HMAC-SHA-256 signature crypto, timestamp tolerance 300s, constant-time compare)
@@ -50,6 +53,7 @@ numerical_contracts: 8
 - architect.md Item 25 (`Notifier` port abstracts inbound/outbound webhook destinations)
 
 ### 4. Authentication and session
+
 - security.md Item 1 (Argon2id with ASVS V2.4 parameters)
 - security.md Item 2 (OAuth 2.1 + PKCE on every auth-code flow)
 - security.md Item 3 (HttpOnly + Secure + SameSite cookie attributes)
@@ -64,6 +68,7 @@ numerical_contracts: 8
 - architect.md Item 23 (build-vs-buy: authentication is bought, wrapped behind `Identity` port)
 
 ### 5. Authorization (BOLA / function-level / multi-tenant)
+
 - security.md Item 5 (server-side authorization on every protected request)
 - security.md Item 6 (object-level authorization — BOLA / IDOR prevention)
 - security.md Item 7 (function-level authorization at the route layer)
@@ -72,6 +77,7 @@ numerical_contracts: 8
 - backend.md Item 14 (mass-assignment / over-posting prevention via field allowlist) — also security.md Item 14
 
 ### 6. Input validation and injection
+
 - security.md Item 9 (Zod schema validation at the trust boundary)
 - security.md Item 10 (parameterized queries / ORM-managed SQL — no string interpolation)
 - security.md Item 11 (OS command injection prevention — `execFile`, never `exec`, array args)
@@ -87,6 +93,7 @@ numerical_contracts: 8
 - backend.md Item 38 (ReDoS / catastrophic-backtracking protection on user-input regex)
 
 ### 7. Rate limiting and load shedding
+
 - backend.md Item 11 (rate limiting at the API edge — token bucket + standard headers)
 - security.md Item 4 (login rate limiting — per-IP and per-account)
 - security.md Item 28 (API rate limiting per identity)
@@ -96,6 +103,7 @@ numerical_contracts: 8
 - devops.md Item 30 (WAF + provider-managed DDoS in front of all public endpoints)
 
 ### 8. Observability — logs, metrics, traces
+
 - sre.md Item 6 (structured single-line JSON logs — no `console.log` strings)
 - sre.md Item 7 (log-level policy with disciplined semantics)
 - sre.md Item 8 (trace-ID and span-ID injected into every log line)
@@ -115,6 +123,7 @@ numerical_contracts: 8
 - backend.md Item 16 (Request-ID / Trace-ID propagation — W3C Trace-Context)
 
 ### 9. SLI / SLO / error budget
+
 - sre.md Item 1 (SLIs as ratios over valid events per critical user journey)
 - sre.md Item 2 (SLO targets grounded in user expectation)
 - sre.md Item 3 (error-budget policy with codified freeze rules)
@@ -123,6 +132,7 @@ numerical_contracts: 8
 - sre.md Item 29 (SLO dashboard with error-budget burn front and centre)
 
 ### 10. Alerting and incident response
+
 - sre.md Item 17 (symptom-based alerts — user impact, not CPU/memory)
 - sre.md Item 18 (every alert has a runbook URL annotation)
 - sre.md Item 19 (severity tiers with response-time SLAs)
@@ -138,16 +148,19 @@ numerical_contracts: 8
 - sre.md Item 45 (documented on-call compensation policy)
 
 ### 11. Probes (liveness / readiness / startup)
+
 - sre.md Item 26 (canonical contract — semantic distinction between liveness and readiness)
 - sre.md Item 27 (handler timeout strictly less than orchestrator probe timeout)
 - backend.md Item 18 (handler shape — what each endpoint checks)
 - devops.md Item 14 (manifest tuning — timeoutSeconds, periodSeconds, failureThreshold)
 
 ### 12. Graceful shutdown
+
 - backend.md Item 17 (handler — SIGTERM listener, in-flight drain, connection close)
 - devops.md Item 15 (manifest — terminationGracePeriodSeconds, preStop hook; floor 30s = app.shutdownTimeout 20s + 10s)
 
 ### 13. Deployment, rollout, rollback
+
 - devops.md Item 17 (zero-downtime rolling deploy with health-gate)
 - devops.md Item 18 (tested rollback under 60 seconds — artefact swap, not commit revert)
 - devops.md Item 19 (database migrations decoupled from app deploy — expand/contract)
@@ -162,6 +175,7 @@ numerical_contracts: 8
 - qa.md Item 39 (rollback drill — cross-reference to devops Item 18 and sre Item 38)
 
 ### 14. Backups and disaster recovery
+
 - devops.md Item 25 (automated, encrypted, off-region backups with documented RPO/RTO)
 - devops.md Item 26 (quarterly backup-restore drills with documented procedure)
 - devops.md Item 43 (off-cloud backup copy — separate provider or off-network archive)
@@ -171,6 +185,7 @@ numerical_contracts: 8
 - sre.md Item 38 (quarterly DR drill against actual backup restore)
 
 ### 15. Schema migrations
+
 - architect.md Item 5 (forward-only expand/contract — pure-core / impure-shell context)
 - database.md Item 5 (forward-only migrations with expand/contract)
 - database.md Item 6 (zero-downtime ALTER — forbidden patterns and replacements)
@@ -180,6 +195,7 @@ numerical_contracts: 8
 - devops.md Item 19 (migrations decoupled from app deploy)
 
 ### 16. Postgres operational discipline
+
 - database.md Item 11 (PgBouncer in transaction mode for connection pooling)
 - database.md Item 12 (READ COMMITTED default, SERIALIZABLE for invariants, deadlock retries)
 - database.md Item 13 (statement and idle-in-transaction timeouts)
@@ -193,16 +209,19 @@ numerical_contracts: 8
 - database.md Item C6 (partitioning automation — Conditional)
 
 ### 17. Read replicas and consistency
+
 - database.md Item 20 (read replicas with lag-aware routing + read-after-write sentinels)
 - backend.md Item 40 (read-after-write consistency token — LSN-pinned reads on replica routing)
 - architect.md Item 17 (read/write separation marker on every repository method Day 1)
 
 ### 18. Caching
+
 - architect.md Item 18 (caching at repository boundary with explicit TTL + invalidation per entity)
 - backend.md Item 33 (Cache-Control + ETag for read-heavy idempotent endpoints — Conditional)
 - backend.md Item 39 (tenant-scoped cache keys — never cross-tenant leakage)
 
 ### 19. Async work, queues, sagas
+
 - architect.md Item 12 (sync vs async boundary — every external side effect through a queue)
 - architect.md Item 13 (transactional outbox — domain events written in same DB tx as state changes)
 - architect.md Item 26 (job queue contract — durable, idempotent on `jobId`, observable, DLQ)
@@ -214,6 +233,7 @@ numerical_contracts: 8
 - backend.md Item 35 (job priority queues — Conditional)
 
 ### 20. Pagination, list endpoints
+
 - backend.md Item 5 (cursor-based pagination as default for any list endpoint)
 - backend.md Item 6 (hard cap on page size and result-set size)
 - backend.md Item 7 (filter, sort, projection allowlist enforced server-side)
@@ -222,6 +242,7 @@ numerical_contracts: 8
 - database.md Item 18 (N+1 prevention at the query layer)
 
 ### 21. API versioning and contracts
+
 - architect.md Item 9 (URL-prefix versioning Day 1 + documented deprecation policy)
 - architect.md Item 10 (backward-compat contract — only additive within version)
 - architect.md Item 27 (schema-defined contracts at every boundary — Zod / OpenAPI / proto)
@@ -234,6 +255,7 @@ numerical_contracts: 8
 - qa.md Item 30 (backward-compatibility test for every public-API schema change)
 
 ### 22. Resilience patterns
+
 - architect.md Item 21 (bulkhead per external dependency)
 - architect.md Item 22 (circuit breaker on every outbound call to a network dependency)
 - backend.md Item 3 (per-call timeout on every outbound call)
@@ -245,6 +267,7 @@ numerical_contracts: 8
 - backend.md Item 37 (per-tenant bulkhead — Flag-and-Defer)
 
 ### 23. Secrets and credentials
+
 - security.md Item 19 (no secrets in repo — gitleaks pre-commit + GitHub push protection)
 - security.md Item 20 (secrets loaded from a secret manager at runtime, not from `.env`)
 - devops.md Item 7 (OIDC / Workload Identity for CI cloud auth — no long-lived keys)
@@ -253,6 +276,7 @@ numerical_contracts: 8
 - qa.md Item 26 (secret scanning runs pre-commit and in CI)
 
 ### 24. Supply chain and dependencies
+
 - devops.md Item 6 (reproducible builds — pinned versions, committed lockfiles, deterministic commands)
 - devops.md Item 10 (image vulnerability scan in CI with severity-gated blocking)
 - devops.md Item 11 (image signing with Sigstore/cosign — SolarWinds defense)
@@ -268,6 +292,7 @@ numerical_contracts: 8
 - qa.md Item 25 (dependency vuln scanning blocks merge on high/critical findings)
 
 ### 25. GDPR / privacy / data residency
+
 - architect.md Item 19 (region-aware data model — every tenant row carries `region_id`)
 - security.md Item 32 (data classification at the schema level — PII / sensitive / public tags)
 - security.md Item 33 (encryption at rest for sensitive data — AES-256-GCM via cloud KMS)
@@ -282,6 +307,7 @@ numerical_contracts: 8
 - qa.md Item 40 (test-data PII hygiene enforcement)
 
 ### 26. Testing methodology
+
 - qa.md Item 1 (test pyramid baseline — 70/20/10 with explicit per-layer budgets)
 - qa.md Item 2 (tests live in the same PR as the code they cover)
 - qa.md Item 4 (PR feedback budget — unit + integration ≤10 minutes)
@@ -298,6 +324,7 @@ numerical_contracts: 8
 - qa.md Item 23 (documentation and example code blocks must run as tests in CI)
 
 ### 27. Frontend / web supply chain
+
 - security.md Item 13 (XSS — context-aware encoding + CSP)
 - security.md Item 21 (Helmet defaults + Permissions-Policy / COOP / COEP)
 - security.md Item 22 (CORS allowlist with explicit origins)
@@ -310,6 +337,7 @@ numerical_contracts: 8
 - qa.md Item 36 (keyboard navigation and screen-reader audit when WCAG conformance contracted)
 
 ### 28. AI / LLM-specific (V1 minimum)
+
 - security.md Item 49 (prompt injection / LLM input-output handling — Conditional, fires for any LLM-on-user-path)
 - backend.md Item 19 (per-vendor adapter with explicit retry policy — applies to LLM vendors)
 - backend.md Item 32 (streaming responses — SSE / WebSocket, applies to LLM token streaming)
@@ -323,6 +351,7 @@ numerical_contracts: 8
 ## By incident lineage (postmortem → motivated items)
 
 ### Knight Capital 2012 ($440M, 45 min) → kill-switch + staged rollout
+
 - architect.md Item 39 (kill-switch commitment — runtime-flippable, % rollout, instant 0% kill)
 - devops.md Item 17 (rolling deploy with health-gate)
 - devops.md Item 18 (tested rollback under 60s)
@@ -330,23 +359,28 @@ numerical_contracts: 8
 - devops.md Item 49 (feature-flag rollout mechanics — quarterly drill)
 
 ### Cloudflare 2019-07-02 (~30 min global) → ReDoS
+
 - backend.md Item 38 (ReDoS / catastrophic-backtracking protection on user-input regex; RE2)
 
 ### StackOverflow 2016-07-20 (35 min) → ReDoS
+
 - backend.md Item 38 (same)
 
 ### AWS S3 2017-02-28 (4h) → typo in command, no safe-deploy
+
 - devops.md Item 21 (all infra in Terraform — no click-ops in cloud console)
 - devops.md Item 23 (`terraform plan` as required PR check)
 - sre.md Item 22 (incident command structure)
 
 ### GitHub 2018-10-21 (24h+) → network partition, MySQL replication divergence
+
 - architect.md Item 32 (multi-region active-active — Conditional)
 - devops.md Item 40 (multi-region active-passive failover infrastructure)
 - database.md Item 20 (read replicas with lag-aware routing + read-after-write sentinels)
 - database.md Item 31 (per-statement `lock_timeout` for migration-tool discipline)
 
 ### GitLab 2017-01-31 (6h data loss) → all five backup mechanisms broken
+
 - devops.md Item 25 (automated, encrypted, off-region backups with documented RPO/RTO)
 - devops.md Item 26 (quarterly backup-restore drills)
 - devops.md Item 43 (off-cloud backup copy)
@@ -356,59 +390,73 @@ numerical_contracts: 8
 - qa.md Item 39 (rollback drill cross-reference)
 
 ### Code Spaces 2014 (company shut down) → backups in same blast radius as production
+
 - database.md Item 33 (backup encryption-key custody separation — cross-account/cross-KMS)
 - devops.md Item 25 (extends to immutability + key separation)
 
 ### CircleCI 2023-01 (token theft) → CI credential compromise, secret rotation
+
 - devops.md Item 7 (OIDC / Workload Identity for CI — no long-lived keys; explicitly cites CircleCI)
 - devops.md Item 24 (secret manager at runtime — never in CI logs)
 - security.md Item 19/20 (rotation policy)
 
 ### Roblox 2021-10 (73h, 50M DAU) → Consul + circular telemetry dependency
+
 - sre.md Item 46 (observability stack independence from observed system)
 - architect.md Item 11 (bounded contexts), Item 21 (bulkheads)
 - devops.md Item 38 (anti-affinity / topology spread)
 
 ### Capital One 2019 (~$190M, 100M records) → SSRF → IMDS → privileged role
+
 - security.md Item 12 (SSRF — deny private IPs, IMDSv2, redirect re-validation)
 
 ### British Airways 2018 + Polyfill.io 2024 → third-party JS supply chain
+
 - security.md Item 51 (Subresource Integrity for third-party scripts and stylesheets)
 - security.md Item 13 (CSP for first-party JS)
 
 ### MOVEit 2023 (CVE-2023-34362) → vendor SQL injection
+
 - security.md Item 10 (parameterized queries; explicitly cites MOVEit)
 - security.md Item 30 (deps scanning catches patch availability)
 
 ### Datadog 2023-03 (multi-region failure) → systemd update broke 5 regions simultaneously
+
 - sre.md Item 47 (region-staggered config and control-plane rollout)
 - architect.md Item 32 (multi-region active-active — but insufficient against simultaneous control-plane updates)
 
 ### tj-actions/changed-files 2025-03 (~23k repos) → CI supply chain
+
 - devops.md Item 51 (pinned third-party GitHub Actions — SHA-pinning, allowlisted publishers)
 
 ### SolarWinds 2020 → supply-chain compromise
+
 - devops.md Item 11 (image signing with Sigstore — explicitly cites SolarWinds)
 - devops.md Item 32 (SBOM)
 - security.md Item 30 (dependency scanning)
 - security.md Item 31 (lockfile discipline)
 
 ### Toyota 2023 (300k credentials leaked) → DSN baked into image / cloud config
+
 - devops.md Item 50 (DSN / connection-string hygiene; no `ENV DATABASE_URL=...` in Dockerfile)
 
 ### Snowflake 2024 / Twilio Authy 2024 → credential stuffing via pre-compromised passwords
+
 - security.md Item 46 (HIBP compromised-password check on register and reset)
 - security.md Item 4 (login rate limiting)
 - security.md Item 34 (MFA support — TOTP minimum)
 
 ### Sentry 2015 / Mailchimp 2019 → Postgres XID wraparound
+
 - database.md Item 32 (transaction-ID wraparound monitoring + pre-emptive vacuum-freeze)
 
 ### AWS us-east-1 2017/2021/2023 → status page on the same infra that went down
+
 - devops.md Item 53 (out-of-band status page on a different provider, region, DNS)
 - sre.md Item 23 (status page automation tied to alert state)
 
 ### Marketo 2017 / HBO Max 2020 → domain expiration
+
 - devops.md Item 52 (registrar lock + auto-renewal + TLS auto-renewal monitoring)
 - devops.md Item 29 (registrar lock, low TTL, MFA on registrar)
 

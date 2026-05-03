@@ -5,6 +5,7 @@
 ## CRITICAL — V1 scope warning
 
 This profile covers ONLY the backend that serves mobile clients. **Mobile-platform-specific items are NOT in V1**:
+
 - Push notification security (APNs/FCM token storage, device-binding, payload signing)
 - App-store review hooks (review-mode account, demo-data fixtures, locked entitlements)
 - Local-storage encryption on device (iOS Keychain / Android Keystore / EncryptedSharedPreferences)

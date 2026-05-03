@@ -114,6 +114,7 @@ Each Field 6 ("Why AI tools systematically miss this") names one of the six reco
 | Context-loss | 8, 16 |
 
 No item uses a generic "developers forget this" cop-out. Every Field 6 is grounded in observed LLM behavior:
+
 - Item 6: `console.log` everywhere instead of structured logging
 - Item 12: averaging latency instead of histograms
 - Item 17: "alert on CPU > 80%" reflex

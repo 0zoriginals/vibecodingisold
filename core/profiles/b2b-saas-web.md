@@ -9,7 +9,7 @@ approx_input_tokens: 16700
 # Profile: B2B SaaS (Web, Multi-Tenant Postgres)
 
 > A subscription web application sold to other businesses, built on a shared-schema multi-tenant Postgres backend, with paid users (mid-scale: ~10k–100k DAU), an availability commitment in customer contracts, and at least one compliance vector (GDPR, SOC 2, or both). Examples: Linear, PostHog, Cal.com (commercial tier), Vercel (control plane), Notion, Retool.
-
+>
 > **Worked example:** [examples/b2b-saas-example.md](../../examples/b2b-saas-example.md) — HiringDesk (fictional ATS for HR teams)
 
 ## Active roles (with weighting)

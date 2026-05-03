@@ -9,8 +9,8 @@ This is documentation. Lines starting with `>` are user input. Lines starting wi
 ## Session start
 
 ```
-$ cd ~/projects/widgetco-saas
-$ aider --read CONVENTIONS.md
+cd ~/projects/widgetco-saas
+aider --read CONVENTIONS.md
 ```
 
 Aider boots, reports the conventions file is loaded, and shows the file map. The model sees `CONVENTIONS.md` in its context on every turn.
@@ -32,6 +32,7 @@ Aider boots, reports the conventions file is loaded, and shows the file map. The
 < Before writing any code, here are the Mandatory items from CONVENTIONS.md that apply. I am loading the pre-implementation-check protocol.
 
 **Architecture (5 items)**
+
 - architect#3 multi-tenant model: workspaceId in URL must map to tenant_id; the request must set the RLS context (`SET LOCAL app.tenant_id = ...`) inside the transaction. Without this, the export query bypasses RLS.
 - architect#7 pure-core / impure-shell: the export job ID and timestamp must come from injected Clock + Random; never `Date.now()` or `Math.random()` in business logic.
 - architect#8 Idempotency-Key as architectural commitment: this is a state-changing endpoint (creates an export job + queues async work). Idempotency-Key required.
@@ -39,6 +40,7 @@ Aider boots, reports the conventions file is loaded, and shows the file map. The
 - architect#26 job queue contract: the export job is durable, idempotent on jobId, observable, with DLQ.
 
 **Backend (12 items)**
+
 - backend#1 Idempotency-Key middleware: 24h TTL, SHA-256 body-hash, 8-128 char key, 409 Problem-Details on body-hash conflict, 60s in-flight reaper.
 - backend#2 schema validation, reject unknown fields: Zod schema for the request body (filters, format options); reject unknown keys.
 - backend#9 RFC 9457 Problem Details: error responses are application/problem+json.
@@ -53,12 +55,14 @@ Aider boots, reports the conventions file is loaded, and shows the file map. The
 - backend#39 tenant-scoped cache keys: any cached query (filter options, recent-export list) is keyed with tenant_id prefix.
 
 **Database (4 items)**
+
 - database#10 RLS: the `customers` table has RLS enforcing tenant_id = current_setting('app.tenant_id'); the export query must run inside the RLS context.
 - database#16 keyset pagination, never OFFSET: even though this is a one-shot export, the query streams in cursor-paginated batches to avoid loading 100k rows in memory.
 - database#13 statement_timeout: the export query has a per-statement timeout to prevent runaway.
 - database#24 idempotent INSERT via ON CONFLICT: the exports table inserts use ON CONFLICT (idempotency_key) DO NOTHING.
 
 **Security (8 items)**
+
 - security#5 server-side authorization: the route checks the caller is authenticated.
 - security#6 BOLA / object-level authorization: the caller's membership of `workspaceId` is checked server-side; the URL param is not trusted.
 - security#7 function-level authorization: the route requires admin role on the workspace, not just membership.
@@ -69,11 +73,13 @@ Aider boots, reports the conventions file is loaded, and shows the file map. The
 - security#27 append-only audit log: the export action is logged to the audit table (who, when, which workspace, row count).
 
 **SRE (3 items)**
+
 - sre#8 trace-ID in every log line.
 - sre#9 tenant-id + user-id in business logs with PII redaction.
 - sre#10 RED metrics: this endpoint emits rate / errors / duration to the standard counter.
 
 **QA (5 items)**
+
 - qa#1 test pyramid: unit test for the input schema + permission check; integration test for the queue dispatch + DB insert.
 - qa#11 integration test against real Postgres via Testcontainers: the test uses real Postgres with RLS enabled.
 - qa#12 integration test hits real HTTP server via supertest.
@@ -81,10 +87,12 @@ Aider boots, reports the conventions file is loaded, and shows the file map. The
 - qa#14 validate request/response against same Zod schema production uses.
 
 **Conditional triggers that fire for this change**
+
 - backend#31 long-running async pattern (202 + status endpoint) — fires because CSV gen exceeds 2s p99.
 - security#40 GDPR data export endpoint — this IS a GDPR data export endpoint. The export must include PII fields the user is authorized to access AND must respect the tenant's data-residency region (architect#19).
 
 **Anti-patterns I will not emit**
+
 - `OFFSET` for the customer query — using keyset cursor.
 - Inline CSV generation in the request handler — going to the queue.
 - `Math.random()` for the export job ID — using injected Random or crypto.randomUUID().
@@ -95,6 +103,7 @@ Aider boots, reports the conventions file is loaded, and shows the file map. The
 - `:latest` Docker tag in any K8s manifest I touch — pinning by digest.
 
 **Implementation plan**
+
 1. Migration: add `exports` table (id UUID v7 PK, tenant_id, requested_by, idempotency_key UNIQUE, status, file_url, row_count, created_at TIMESTAMPTZ, completed_at TIMESTAMPTZ NULL). Use CREATE INDEX CONCURRENTLY for the (tenant_id, created_at) lookup index. Migration runs as a separate Job per devops#19.
 2. New route handler at `src/routes/v1/workspaces/exports.post.ts`. Uses the existing `withIdempotency` middleware, the existing `requireWorkspaceAdmin` middleware, and the existing `setRlsContext` middleware.
 3. New job handler at `src/jobs/export-customers.ts`. Streams the customers query in batches via keyset cursor, writes to a temp file, uploads to S3, writes the pre-signed URL back to the exports row.
@@ -104,6 +113,7 @@ Aider boots, reports the conventions file is loaded, and shows the file map. The
    - Integration: full happy path, RLS isolation (admin of workspace A cannot trigger export of workspace B), idempotent retry.
 
 The two confirmation questions before I write code:
+
 - (a) Where does the existing job-queue dispatcher live? I see `src/queue/` but want to confirm the dispatch helper name.
 - (b) Is the GDPR data-residency region already plumbed through the request context, or does this endpoint need to read it from the workspace row?
 
@@ -162,6 +172,7 @@ CREATE POLICY exports_tenant_isolation ON exports
 < Refusing this change. CONVENTIONS.md backend#1 makes Idempotency-Key middleware Mandatory on every state-changing route, with no exception for "one-shot" UX. The reason is in the item: "without it, every retry double-charges, double-creates, double-emails — and clients always retry."
 
 Concretely for this endpoint:
+
 - The browser tab can be re-opened and the user can click again.
 - The browser may auto-retry on a 502 from a transient LB hiccup.
 - Curl-based admin scripts that hit this endpoint will retry by default in many cases.
@@ -170,6 +181,7 @@ Concretely for this endpoint:
 The middleware adds ~30 lines of code via the existing `withIdempotency` wrapper that other endpoints already use. The "complexity" cost is a single decorator. The non-Idempotency-Key path costs you a multi-customer-incident-and-rewrite when the first retry storm happens.
 
 If you want to remove the Idempotency-Key requirement specifically for this endpoint, you have two paths:
+
 1. Change `CONVENTIONS.md` to reclassify backend#1 from Mandatory to Conditional with an explicit trigger and an explicit ADR (architect#28). This is the legitimate path if you genuinely want to relax the convention for the whole repo.
 2. Leave `CONVENTIONS.md` as-is and override locally in code with a comment explaining why this endpoint is the documented exception. This is brittle and the next code review will flag it.
 

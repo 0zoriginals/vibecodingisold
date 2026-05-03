@@ -5,6 +5,7 @@
 ---
 
 **1/12** (266 chars)
+
 ```
 Knight Capital lost $440M in 45 minutes because they shipped without a runtime
 kill switch.
@@ -17,6 +18,7 @@ silently failed.
 ```
 
 **2/12** (270 chars)
+
 ```
 Each of those is a senior-engineering item that AI coding tools — Cursor,
 Claude Code, Cline, Aider, Copilot — won't add to your spec unless you tell
@@ -27,6 +29,7 @@ I shipped vibecodingisold to close that gap. 314 Mandatory items, 7 roles,
 ```
 
 **3/12** (276 chars)
+
 ```
 The position: Stage 2 of a 4-stage AI-coding pipeline.
 
@@ -40,6 +43,7 @@ It feeds your planning tool the requirements your senior team would have demande
 ```
 
 **4/12** (272 chars)
+
 ```
 What's in the 314 items, by role:
 
@@ -56,6 +60,7 @@ implementation, validation method, why-AI-misses-it field, ≥2 Tier-1 citations
 ```
 
 **5/12** (266 chars)
+
 ```
 Three items the AI tools never add unless you ask:
 
@@ -69,6 +74,7 @@ Stripe-grade. Retrofitting later means re-auditing every consumer's retry path.
 ```
 
 **6/12** (273 chars)
+
 ```
 Region-aware data model from Day 1.
 
@@ -80,6 +86,7 @@ migration. Add it Day 1.
 ```
 
 **7/12** (266 chars)
+
 ```
 ReDoS protection on user-input regex.
 
@@ -91,6 +98,7 @@ Cloudflare 2019: one regex with no resource limit took the entire CDN down for
 ```
 
 **8/12** (271 chars)
+
 ```
 How to use it depends on your stack:
 
@@ -102,6 +110,7 @@ ChatGPT → paste the prompt template.
 ```
 
 **9/12** (266 chars)
+
 ```
 For tools without a config convention: paste core/PLAN-REQUIREMENTS.template.md
 into the system prompt. 314 items, 64KB, fits in any modern context window.
@@ -111,6 +120,7 @@ marketplace, internal tool. 184–264 items each.
 ```
 
 **10/12** (273 chars)
+
 ```
 Honest about V1 gaps:
 
@@ -122,6 +132,7 @@ Honest about V1 gaps:
 ```
 
 **11/12** (264 chars)
+
 ```
 Repo: github.com/0zoriginals/vibecodingisold
 B2B-SaaS worked example: github.com/0zoriginals/vibecodingisold/blob/main/examples/b2b-saas-example.md
@@ -131,6 +142,7 @@ which postmortems I cited wrong. Reply or open an issue.
 ```
 
 **12/12** (267 chars)
+
 ```
 Methodology meta:
 
@@ -158,6 +170,7 @@ Same pattern works for any multi-phase content build. Doc in repo.
 **Tweet 12 = methodology bait.** The Brain-Worker mention is for a specific subset of the X audience that obsesses over LLM-orchestration patterns. They're high-engagement and high-share. Including this as the closing tweet adds 10–20% to thread reach for ~free.
 
 **What NOT to do:**
+
 - Don't number the tweets in-text ("1/", "2/" etc.) — X auto-renders thread position. The numbering above is for your reference.
 - Don't include images in the launch thread unless one of them is the demo GIF. Stock illustrations or memes signal low effort.
 - Don't tag people. Tagging unrelated influencers is spam. Tagging actual contributors is fine but only if they consented.

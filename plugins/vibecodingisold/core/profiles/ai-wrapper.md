@@ -10,7 +10,7 @@ approx_input_tokens: 7900
 # Profile: AI Wrapper (LLM as Core Product or Central Feature)
 
 > A web/mobile product where one or more LLMs (OpenAI, Anthropic, Mistral, open-weights) are the core value proposition or a central feature on the user path. Examples: Cursor, Perplexity, Notion AI, Granola, Glean (enterprise search wrapper), Cal.com Assistant, custom-GPT-style products, retrieval-augmented question-answering products. Excludes products where LLM is a side feature only used internally.
-
+>
 > **Worked example:** [examples/ai-wrapper-example.md](../../examples/ai-wrapper-example.md) — CaseLens (fictional legal-brief summarization copilot, RAG over CourtListener + pgvector). Includes honest treatment of the 5 documented V1 gaps.
 
 ## Active roles (with weighting)

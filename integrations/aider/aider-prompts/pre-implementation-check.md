@@ -7,6 +7,7 @@ Use this prompt before implementing a single feature, route, migration, or chang
 I am about to ask you to implement the following feature / change:
 
 **[USER: paste the feature description, ticket, or paragraph here. Examples:
+
 - "Add a POST /api/v1/exports endpoint that lets a tenant admin trigger a CSV export of their workspace's data."
 - "Add a Stripe webhook handler at POST /api/webhooks/stripe."
 - "Migrate the users table to add a `last_login_at` column."
@@ -44,6 +45,7 @@ Produce a brief implementation plan:
 **Step 5 — Wait.**
 
 Output the analysis from Steps 1-4 as a single message. Do NOT write code. Do NOT modify any files. Wait for me to either:
+
 - Reply "go" → proceed with implementation.
 - Reply with corrections → revise the analysis.
 - Reply with questions → answer without modifying files.

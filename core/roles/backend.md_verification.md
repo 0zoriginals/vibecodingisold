@@ -48,6 +48,7 @@
 | Cache invalidation at API layer | Item 33 (Conditional) | Cache-Control + ETag + 304 |
 
 Adjacent topics added (not in §7 list but expected at this seniority level):
+
 - Item 23 — Body size limits per route (DoS surface)
 - Item 25 — Content-Type / Accept enforcement (CSRF posture, sniffing defenses)
 - Item 26 — Retry budgets (system-wide retry amplification defense)

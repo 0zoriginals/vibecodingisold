@@ -35,6 +35,7 @@ plan_status: ___                           # draft | reviewed-internally | imple
 ## REQUIREMENTS LIST — find evidence for each in my plan
 
 ### Architecture
+
 - Stateless service tier (no in-memory session/rate-limit/cache).
 - UUID v7 primary keys.
 - Multi-tenant model decided Day 1 (tenant_id + RLS).
@@ -61,6 +62,7 @@ plan_status: ___                           # draft | reviewed-internally | imple
 - Kill-switch / runtime feature-flag commitment.
 
 ### Backend / API
+
 - Idempotency-Key middleware on every state-changing route.
 - Schema validation at boundary, reject unknown fields.
 - Per-call timeout on every outbound call.
@@ -79,6 +81,7 @@ plan_status: ___                           # draft | reviewed-internally | imple
 - Body size limits per route.
 
 ### Database
+
 - TIMESTAMPTZ for all timestamps, UTC at rest.
 - Audit columns (created_at, updated_at, created_by, updated_by).
 - Soft delete with deleted_at + partial indexes.
@@ -93,6 +96,7 @@ plan_status: ___                           # draft | reviewed-internally | imple
 - Backup encryption-key custody separated from production.
 
 ### Security
+
 - Argon2id password hashing.
 - OAuth 2.1 with PKCE.
 - Login rate limiting per-IP and per-account.
@@ -111,6 +115,7 @@ plan_status: ___                           # draft | reviewed-internally | imple
 - Compromised-password check on register/reset (HIBP k-anonymity).
 
 ### DevOps / Platform
+
 - CI on every PR + push to default (lint, typecheck, test, scan).
 - OIDC / Workload Identity for CI cloud authentication.
 - Build-once, deploy-many.
@@ -123,6 +128,7 @@ plan_status: ___                           # draft | reviewed-internally | imple
 - Out-of-band status page on different provider/region/DNS.
 
 ### Site Reliability
+
 - SLOs grounded in user expectation.
 - Error-budget policy with codified freeze rules.
 - Multi-window multi-burn-rate alerts.
@@ -133,6 +139,7 @@ plan_status: ___                           # draft | reviewed-internally | imple
 - Every alert has runbook URL.
 
 ### Quality / Testing
+
 - Test pyramid baseline ~70/20/10 with budgets.
 - PR feedback budget <=10 min.
 - Flake budget tracked + quarantine SLA.
@@ -160,34 +167,43 @@ plan_status: ___                           # draft | reviewed-internally | imple
 ## OUTPUT FORMAT
 
 ### Section 1 — Evidence found (items addressed)
+
 Bulleted. One line per item:
+
 - `[item name]`: [quote or paraphrase from my plan, 10-25 words]
 
 ### Section 2 — Partial coverage
+
 - `[item name]`: [what's there] / MISSING: [what's missing] / RETROFIT COST: [DAY-1-ONLY|HARD|MODERATE|EASY]
 
 ### Section 3 — Gaps (no evidence found), prioritized by retrofit cost
 
 #### DAY-1-ONLY gaps (fix before any code)
+
 1. `[item name]` — minimum addition: [15-30 words]
 2. ...
 
 #### HARD-RETROFIT gaps (fix before MVP launch)
+
 1. `[item name]` — minimum addition: [15-30 words]
 2. ...
 
 #### MODERATE-RETROFIT gaps (fix before public launch)
+
 1. `[item name]` — minimum addition: [15-30 words]
 2. ...
 
 #### EASY-RETROFIT gaps (fix when you can)
+
 1. `[item name]` — minimum addition: [15-30 words]
 2. ...
 
 ### Section 4 — Three patterns I see in your plan that concern me
+
 Free-form. Cross-cutting issues larger than any one item — e.g., "you appear to be coupling auth to your domain" or "your data model has no PII classification" or "your deploy process has no rollback path".
 
 ### Section 5 — Verdict
+
 One sentence: SHIP-AS-IS | REWORK-FOR-MVP | RESTART-PLAN — and why.
 
 END PROMPT

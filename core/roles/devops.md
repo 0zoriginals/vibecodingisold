@@ -40,6 +40,7 @@ Enable GitHub branch protection (or platform-equivalent) on the default branch w
 Without branch protection, a single compromised collaborator token, an autopilot rebase, or an "I'll just push the hotfix directly" moment writes unreviewed and untested code to the prod-shipping branch. GitHub's own engineering org documents branch protection as the foundational control for code integrity; CIS GitHub Benchmark §1.1.x mandates required reviews and status checks. The 2022 CircleCI incident demonstrated that an attacker with a developer's session can push to any branch the developer can push to — protection rules are the only enforcement layer below human discipline.
 
 **3. Minimum implementation:**
+
 ```yaml
 # .github/settings.yml — managed via probot/settings or via Terraform github_branch_protection
 # Stack: GitHub + Terraform
@@ -74,11 +75,13 @@ Single-reviewer rule allows author + one collusive teammate to merge anything; r
 Implicit-assumption gap: LLMs treat repository configuration as "GitHub UI clicking, not my problem". They generate workflow YAML and Dockerfiles but almost never generate `github_branch_protection` Terraform or `.github/settings.yml`. The result is a beautifully tested CI pipeline guarding a branch that anyone with write access can bypass with `git push --force`.
 
 **7. Sources (≥2 Tier-1 primary):**
-- GitHub Engineering: "How we ship code at GitHub" — https://github.blog/2015-06-02-how-we-ship-code-at-github/ — Tier 1
-- CIS GitHub Benchmark v1.0 — https://www.cisecurity.org/benchmark/github — Tier 1
-- GitHub Docs: "About protected branches" — https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/defining-the-mergeability-of-pull-requests/about-protected-branches — Tier 1
+
+- GitHub Engineering: "How we ship code at GitHub" — <https://github.blog/2015-06-02-how-we-ship-code-at-github/> — Tier 1
+- CIS GitHub Benchmark v1.0 — <https://www.cisecurity.org/benchmark/github> — Tier 1
+- GitHub Docs: "About protected branches" — <https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/defining-the-mergeability-of-pull-requests/about-protected-branches> — Tier 1
 
 **8. Cross-references:**
+
 - See also: security.md (least-privilege at code-host level), qa.md (tests as required status checks)
 - Required for: Items 2, 3, 4 (every CI item assumes branch protection enforces it)
 
@@ -99,6 +102,7 @@ Default branch is the integration branch. Feature branches are created from `mai
 Long-lived branches accumulate merge debt that compounds nonlinearly: a 2-week-old branch typically takes 4-8x longer to merge than a 2-day-old branch and is ~5x more likely to introduce a regression (DORA "Accelerate" data, Forsgren et al., 2018). Without a merge queue, two PRs each green against an old base can collectively break `main` (the "merge skew" failure) — every trunk-based shop above ~10 engineers eventually hits this and adds a queue.
 
 **3. Minimum implementation:**
+
 ```yaml
 # .github/workflows/merge-queue.yml — Stack: GitHub Actions
 on:
@@ -131,11 +135,13 @@ Single-lane queue throttles merge throughput at >50 PRs/day — enable parallel 
 Outdated-pattern preference: a huge fraction of LLM training data references GitFlow (2010) with `develop`, `release/*`, `hotfix/*` branches — a model that pre-dates trunk-based consensus and the GitHub merge queue (GA 2023). LLMs cheerfully scaffold `git flow init` setups for greenfield projects in 2026.
 
 **7. Sources (≥2 Tier-1 primary):**
+
 - DORA / "Accelerate" (Forsgren, Humble, Kim 2018) — Ch. 4 (Technical Practices) — Tier 1
-- Google Engineering Practices: "Trunk-Based Development" — https://google.github.io/eng-practices/ — Tier 1
-- GitHub Docs: "Managing a merge queue" — https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue — Tier 1
+- Google Engineering Practices: "Trunk-Based Development" — <https://google.github.io/eng-practices/> — Tier 1
+- GitHub Docs: "Managing a merge queue" — <https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 1 (branch protection), Item 3 (CI on every PR)
 - Required for: Item 9 (build-once-deploy-many depends on linear `main` history)
 
@@ -156,6 +162,7 @@ Every commit message conforms to Conventional Commits 1.0 (`type(scope): subject
 Without machine-readable commit semantics, version numbers drift (everyone bumps minor "to be safe"), changelogs are written from memory days later (and miss things), and downstream consumers cannot tell a security patch from a feature. The Stripe API blog explicitly attributes their public versioning discipline to deterministic version derivation from change classification — without it, breaking changes leak silently into "minor" releases.
 
 **3. Minimum implementation:**
+
 ```yaml
 # .github/workflows/release.yml — Stack: GitHub Actions + release-please
 on:
@@ -176,6 +183,7 @@ jobs:
           # release-please reads conventional commits, opens/updates a release PR with
           # CHANGELOG bumps, and tags + releases when the PR merges.
 ```
+
 ```json
 // commitlint.config.json — checked in CI
 { "extends": ["@commitlint/config-conventional"] }
@@ -191,11 +199,13 @@ A single non-conventional commit (e.g. force-merged hotfix) silently skips the v
 Path-of-least-resistance bias: when asked "commit this", LLMs produce free-form messages ("update auth.ts", "fix bug"). Conventional Commits requires up-front discipline that the LLM has no incentive to enforce in a one-shot exchange. The release pipeline that depends on the discipline is invisible to the model unless the user explicitly wires it.
 
 **7. Sources (≥2 Tier-1 primary):**
-- Conventional Commits 1.0 spec — https://www.conventionalcommits.org/en/v1.0.0/ — Tier 1
-- Stripe Engineering: "APIs as infrastructure: future-proofing Stripe with versioning" — https://stripe.com/blog/api-versioning — Tier 1
-- Google Cloud release-please docs — https://github.com/googleapis/release-please — Tier 1
+
+- Conventional Commits 1.0 spec — <https://www.conventionalcommits.org/en/v1.0.0/> — Tier 1
+- Stripe Engineering: "APIs as infrastructure: future-proofing Stripe with versioning" — <https://stripe.com/blog/api-versioning> — Tier 1
+- Google Cloud release-please docs — <https://github.com/googleapis/release-please> — Tier 1
 
 **8. Cross-references:**
+
 - See also: backend.md (API SemVer), Item 9 (build-once)
 - Required for: Item 9 (artefact tagging)
 
@@ -216,6 +226,7 @@ Every PR triggers a workflow that runs (in this order, fail-fast): (1) lockfile 
 Without CI on every PR, "the test suite is green" becomes "the test suite was green on someone's laptop three weeks ago". Google SRE Ch. 8 (Release Engineering) and the AWS Builders Library "Going faster with continuous delivery" both anchor this: deployment safety is a function of small, frequently-validated changes, and the validation only counts if it runs on the exact commit that ships.
 
 **3. Minimum implementation:**
+
 ```yaml
 # .github/workflows/ci.yml — Stack: GitHub Actions + Node + npm
 name: ci
@@ -258,11 +269,13 @@ Flaky tests poison the queue (Item 2) — track flake rate (qa.md) and quarantin
 Stack-default mismatch: LLMs generate "a workflow" — typically a single `test` job — without ordering by speed, without cancelling stale runs, without cache configuration, and without the image scan step. The result runs but burns 30 minutes per PR and devs start `--no-verify`-ing.
 
 **7. Sources (≥2 Tier-1 primary):**
-- Google SRE Book Ch. 8 "Release Engineering" — https://sre.google/sre-book/release-engineering/ — Tier 1
-- AWS Builders Library: "Going faster with continuous delivery" — https://aws.amazon.com/builders-library/going-faster-with-continuous-delivery/ — Tier 1
-- GitHub Docs: "Building and testing Node.js" — https://docs.github.com/en/actions/automating-builds-and-tests/building-and-testing-nodejs — Tier 1
+
+- Google SRE Book Ch. 8 "Release Engineering" — <https://sre.google/sre-book/release-engineering/> — Tier 1
+- AWS Builders Library: "Going faster with continuous delivery" — <https://aws.amazon.com/builders-library/going-faster-with-continuous-delivery/> — Tier 1
+- GitHub Docs: "Building and testing Node.js" — <https://docs.github.com/en/actions/automating-builds-and-tests/building-and-testing-nodejs> — Tier 1
 
 **8. Cross-references:**
+
 - See also: qa.md (test pyramid), Item 11 (image scanning), Item 1 (required checks)
 - Required for: Item 9 (build-once)
 
@@ -283,6 +296,7 @@ CI caches at three layers: (1) package-manager cache keyed by lockfile hash (`ac
 Uncached `npm ci` on a typical project is 60-180 s; uncached Docker rebuild of base layers is 90-300 s. On a 50-PR/day team that compounds to hours of wall-clock and tens of dollars of CI minutes daily, but the real cost is developer attention: PRs that take 12 minutes to validate get fewer iterations, fewer fixes, and faster `--no-verify` adoption. Docker docs and BuildKit team explicitly cite layer cache as the difference between "CI is part of the loop" and "CI is a punishment".
 
 **3. Minimum implementation:**
+
 ```yaml
 # Stack: GitHub Actions + npm + Docker BuildKit
 - uses: actions/setup-node@v4
@@ -313,11 +327,13 @@ Compare two consecutive runs of the same workflow against an unchanged source tr
 Training-data underrepresentation: BuildKit registry cache (`type=registry`) and `actions/cache` keyed strategies are recent (post-2020) and rarely featured in starter tutorials. LLMs produce workflows that build everything from scratch every run, then users blame "CI is slow" instead of "CI has no cache".
 
 **7. Sources (≥2 Tier-1 primary):**
-- Docker Docs: "Cache backends" — https://docs.docker.com/build/cache/backends/ — Tier 1
-- GitHub Docs: "Caching dependencies to speed up workflows" — https://docs.github.com/en/actions/using-workflows/caching-dependencies-to-speed-up-workflows — Tier 1
-- AWS Builders Library: "Going faster with continuous delivery" — https://aws.amazon.com/builders-library/going-faster-with-continuous-delivery/ — Tier 1
+
+- Docker Docs: "Cache backends" — <https://docs.docker.com/build/cache/backends/> — Tier 1
+- GitHub Docs: "Caching dependencies to speed up workflows" — <https://docs.github.com/en/actions/using-workflows/caching-dependencies-to-speed-up-workflows> — Tier 1
+- AWS Builders Library: "Going faster with continuous delivery" — <https://aws.amazon.com/builders-library/going-faster-with-continuous-delivery/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 4 (CI), Item 8 (multi-stage builds)
 - Required for: Item 9 (build-once economics)
 
@@ -338,6 +354,7 @@ Lockfiles (`package-lock.json` / `pnpm-lock.yaml` / `Cargo.lock` / `go.sum` / `p
 Without lockfile + strict install, transitive-dependency drift means today's CI green is tomorrow's CI red with no code change ("yesterday it built"). Without pinned base image, a `node:20` upstream rebuild replaces glibc and breaks native modules at 3am. The 2018 `event-stream` supply-chain attack (malicious dependency injected into npm) was only catchable post-hoc because some teams had lockfile pinning; teams using `npm install` shipped the malicious version on next deploy.
 
 **3. Minimum implementation:**
+
 ```dockerfile
 # Stack: Dockerfile + Node + npm
 # Pin to a digest for full reproducibility (not just a tag).
@@ -353,6 +370,7 @@ COPY . .
 ENV SOURCE_DATE_EPOCH=0
 RUN npm run build
 ```
+
 ```ini
 # .nvmrc
 20.11.1
@@ -368,11 +386,13 @@ Build the image twice on different runners with the same commit and `--no-cache`
 Path-of-least-resistance bias: LLMs produce `FROM node:latest` or `FROM node:20` because it's shorter and "works". They use `npm install` instead of `npm ci` because it's the more common pattern in tutorials. They omit `SOURCE_DATE_EPOCH` because it's invisible to non-build engineers. Each shortcut is individually defensible; collectively they make every deploy a roll of the dice.
 
 **7. Sources (≥2 Tier-1 primary):**
-- npm Docs: "npm ci" — https://docs.npmjs.com/cli/v10/commands/npm-ci — Tier 1
-- Reproducible Builds Project — https://reproducible-builds.org/docs/source-date-epoch/ — Tier 1
-- NIST SP 800-204D "Strategies for the Integration of Software Supply Chain Security in DevSecOps CI/CD Pipelines" — https://csrc.nist.gov/pubs/sp/800/204/d/final — Tier 1
+
+- npm Docs: "npm ci" — <https://docs.npmjs.com/cli/v10/commands/npm-ci> — Tier 1
+- Reproducible Builds Project — <https://reproducible-builds.org/docs/source-date-epoch/> — Tier 1
+- NIST SP 800-204D "Strategies for the Integration of Software Supply Chain Security in DevSecOps CI/CD Pipelines" — <https://csrc.nist.gov/pubs/sp/800/204/d/final> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 30 (dependency scanning), Item 32 (SBOM), Item 11 (image signing)
 - Required for: Item 9 (build-once)
 
@@ -393,6 +413,7 @@ CI authenticates to AWS / GCP / Azure via OpenID Connect federation: GitHub Acti
 The 2022 CircleCI breach (customer credentials exfiltrated from logs/configs) is the canonical lesson: long-lived cloud keys stored in CI secret stores become single-fault domains. With OIDC, even full read access to all of GitHub Actions logs yields no usable cloud credential — tokens expire in minutes and are scoped to a single workflow run. GitHub Engineering Blog announced GA of OIDC for Actions in 2021 specifically as the response to this class of attack.
 
 **3. Minimum implementation:**
+
 ```hcl
 # Stack: Terraform + AWS IAM
 data "aws_iam_policy_document" "gha_trust" {
@@ -420,6 +441,7 @@ resource "aws_iam_role" "gha_deploy" {
   max_session_duration = 3600
 }
 ```
+
 ```yaml
 # .github/workflows/deploy.yml
 permissions:
@@ -447,11 +469,13 @@ Wildcard `sub` claims (`repo:acme/*:*`) collapse the trust boundary — any work
 Outdated-pattern preference: most LLM training data predates GitHub OIDC GA (Oct 2021) or under-represents it. The default tutorial pattern is "create an IAM user, generate access keys, paste them as secrets" — every greenfield deployment workflow LLMs scaffold uses this pre-2021 pattern. Result: every project ships with the credential type that should not exist anymore.
 
 **7. Sources (≥2 Tier-1 primary):**
-- GitHub Engineering: "Secure deployments with OpenID Connect & GitHub Actions now generally available" — https://github.blog/2021-11-23-secure-deployments-openid-connect-github-actions-generally-available/ — Tier 1
-- AWS Docs: "Configuring a role for GitHub OIDC identity provider" — https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_providers_create_oidc.html — Tier 1
-- GitHub Docs: "About security hardening with OpenID Connect" — https://docs.github.com/en/actions/deployment/security-hardening-your-deployments/about-security-hardening-with-openid-connect — Tier 1
+
+- GitHub Engineering: "Secure deployments with OpenID Connect & GitHub Actions now generally available" — <https://github.blog/2021-11-23-secure-deployments-openid-connect-github-actions-generally-available/> — Tier 1
+- AWS Docs: "Configuring a role for GitHub OIDC identity provider" — <https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_providers_create_oidc.html> — Tier 1
+- GitHub Docs: "About security hardening with OpenID Connect" — <https://docs.github.com/en/actions/deployment/security-hardening-your-deployments/about-security-hardening-with-openid-connect> — Tier 1
 
 **8. Cross-references:**
+
 - See also: security.md (least-privilege IAM), Item 24 (secret manager)
 - Conflicts with: any pattern that stores cloud keys in repo secrets
 
@@ -472,6 +496,7 @@ Dockerfile uses ≥2 stages: a builder stage with full toolchain that compiles/i
 Single-stage images embed the entire build toolchain (gcc, npm cache, source tree, secrets fed to build) into prod, expanding both size and CVE surface 5-20x. Running as root means a container-escape via runtime CVE (e.g., CVE-2022-0492 cgroup v1 escape) lands on the host as root. CIS Docker Benchmark §4.1 and §4.6 mandate non-root and minimal base; NIST SP 800-190 §4.5.2 makes it explicit.
 
 **3. Minimum implementation:**
+
 ```dockerfile
 # Stack: Dockerfile + Node + distroless
 FROM node:20.11.1-bookworm-slim@sha256:... AS build
@@ -501,11 +526,13 @@ Distroless has no shell — `kubectl exec -it ... -- sh` for debugging fails; us
 Tutorial-era preference: the canonical "Dockerize a Node app" tutorial is `FROM node:20`, `RUN apt-get update && apt-get install -y curl`, `CMD node server.js`. LLMs produce this faithfully. Distroless was introduced 2017 but isn't the default in any popular tutorial; non-root + chown patterns require thinking about the runtime UID, which adds friction the LLM elides.
 
 **7. Sources (≥2 Tier-1 primary):**
-- CIS Docker Benchmark v1.6 §4.1 (non-root), §4.7 (no recent latest tag) — https://www.cisecurity.org/benchmark/docker — Tier 1
-- NIST SP 800-190 "Application Container Security Guide" §4.5 — https://csrc.nist.gov/pubs/sp/800/190/final — Tier 1
-- Google Distroless project — https://github.com/GoogleContainerTools/distroless — Tier 1
+
+- CIS Docker Benchmark v1.6 §4.1 (non-root), §4.7 (no recent latest tag) — <https://www.cisecurity.org/benchmark/docker> — Tier 1
+- NIST SP 800-190 "Application Container Security Guide" §4.5 — <https://csrc.nist.gov/pubs/sp/800/190/final> — Tier 1
+- Google Distroless project — <https://github.com/GoogleContainerTools/distroless> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 11 (image scan), Item 14 (read-only fs), Item 15 (resource limits)
 - Required for: Item 17 (graceful shutdown — distroless PID 1 must handle SIGTERM)
 
@@ -526,6 +553,7 @@ CI builds the container image exactly once per commit, pushes it to a registry t
 Per-environment rebuilds introduce divergence: a `prod` build with different env vars, different cache state, or even a different base-image rebuild upstream produces a binary that was never the binary tested in staging. Twelve-Factor §V (Build/release/run) and the AWS Builders Library "Going faster with continuous delivery" both make this categorical: a deploy that rebuilds is a deploy of an untested artefact.
 
 **3. Minimum implementation:**
+
 ```yaml
 # .github/workflows/build-deploy.yml — Stack: GitHub Actions + Kustomize
 jobs:
@@ -574,11 +602,13 @@ Compare the image digest running in staging (`kubectl get deploy app -n staging 
 Implicit-assumption gap: LLMs scaffold "build and deploy" pipelines as a single linear job that builds in the deploy step. The notion that an image is an artefact promoted through environments is a discipline learned from operating, not from tutorials. Most LLM-scaffolded pipelines rebuild on every environment.
 
 **7. Sources (≥2 Tier-1 primary):**
-- Twelve-Factor App §V "Build, release, run" — https://12factor.net/build-release-run — Tier 1
-- AWS Builders Library: "Going faster with continuous delivery" — https://aws.amazon.com/builders-library/going-faster-with-continuous-delivery/ — Tier 1
-- Google SRE Book Ch. 8 "Release Engineering" — https://sre.google/sre-book/release-engineering/ — Tier 1
+
+- Twelve-Factor App §V "Build, release, run" — <https://12factor.net/build-release-run> — Tier 1
+- AWS Builders Library: "Going faster with continuous delivery" — <https://aws.amazon.com/builders-library/going-faster-with-continuous-delivery/> — Tier 1
+- Google SRE Book Ch. 8 "Release Engineering" — <https://sre.google/sre-book/release-engineering/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 19 (env parity), Item 21 (rollback), Item 33 (config via env)
 - Required for: Item 21 (rollback target must be a known digest)
 
@@ -599,6 +629,7 @@ Every container image built in CI is scanned by Trivy (or Grype, Snyk, ECR Inhib
 Without an image scan gate, a base-image upstream CVE (Log4Shell-class) ships to prod in the next deploy with no signal. Even with a scan, "scan but warn" pipelines normalize the warning ("we'll fix it next sprint") until the day Cloudflare's WAF logs the exploit hitting the unpatched container. Snyk State of Open Source 2024 reports the average production container has 60+ vulnerabilities; without a CI gate, that count grows monotonically.
 
 **3. Minimum implementation:**
+
 ```yaml
 # Stack: GitHub Actions + Trivy
 - name: Build image
@@ -634,11 +665,13 @@ Build the image with a known-vulnerable dep injected (e.g., `lodash@4.17.20`, CV
 Training-data underrepresentation: image scanning as a CI step is a relatively new (post-2018) practice and rarely appears in starter Dockerfiles or "deploy to AWS" tutorials that LLMs were trained on. The default LLM-generated workflow ends at `docker push` — the scan step is invisible unless the user names the tool.
 
 **7. Sources (≥2 Tier-1 primary):**
-- NIST SP 800-190 §4.4 "Image vulnerabilities" — https://csrc.nist.gov/pubs/sp/800/190/final — Tier 1
-- Trivy Documentation (Aqua Security) — https://trivy.dev/latest/docs/ — Tier 1
-- GitHub Docs: "About code scanning with SARIF" — https://docs.github.com/en/code-security/code-scanning/integrating-with-code-scanning/sarif-support-for-code-scanning — Tier 1
+
+- NIST SP 800-190 §4.4 "Image vulnerabilities" — <https://csrc.nist.gov/pubs/sp/800/190/final> — Tier 1
+- Trivy Documentation (Aqua Security) — <https://trivy.dev/latest/docs/> — Tier 1
+- GitHub Docs: "About code scanning with SARIF" — <https://docs.github.com/en/code-security/code-scanning/integrating-with-code-scanning/sarif-support-for-code-scanning> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 30 (dep scan), Item 32 (SBOM), Item 11 (signing)
 - Required for: Item 11 (signing assumes scan-passed image)
 
@@ -659,6 +692,7 @@ After scan passes, CI signs the image with `cosign sign --identity-token` using 
 Without signing + verification, an attacker who compromises the registry (or executes a typosquat / dependency confusion) can replace `acme/app@sha256:abc` with `evil/app@sha256:abc'` and the cluster pulls it. The 2020 SolarWinds and 2021 Codecov incidents both demonstrate that the trust boundary cannot end at "we built it" — it must end at "we cryptographically attest we built it AND the runtime verifies that attestation". SLSA framework (CNCF) makes this Level-3 mandatory.
 
 **3. Minimum implementation:**
+
 ```yaml
 # Stack: GitHub Actions + Sigstore cosign (keyless)
 permissions:
@@ -683,6 +717,7 @@ permissions:
     subject-digest: ${{ steps.push.outputs.digest }}
     push-to-registry: true
 ```
+
 ```yaml
 # Sigstore policy-controller ClusterImagePolicy (cluster-side enforcement)
 apiVersion: policy.sigstore.dev/v1beta1
@@ -709,11 +744,13 @@ Rekor transparency log unavailable → admission either fails-closed (correct, m
 Training-data underrepresentation: cosign + Sigstore reached GA in 2022; SLSA framework and `attest-build-provenance` Action are even newer. The LLM's mental model of "deploy to Kubernetes" ends at `kubectl apply`. Signing + admission verification is invisible in the model's training data and never volunteered.
 
 **7. Sources (≥2 Tier-1 primary):**
-- SLSA Framework v1.0 — https://slsa.dev/spec/v1.0/ — Tier 1
-- Sigstore Documentation — https://docs.sigstore.dev/cosign/signing/overview/ — Tier 1
-- NIST SP 800-204D §4.2 (Provenance generation and verification) — https://csrc.nist.gov/pubs/sp/800/204/d/final — Tier 1
+
+- SLSA Framework v1.0 — <https://slsa.dev/spec/v1.0/> — Tier 1
+- Sigstore Documentation — <https://docs.sigstore.dev/cosign/signing/overview/> — Tier 1
+- NIST SP 800-204D §4.2 (Provenance generation and verification) — <https://csrc.nist.gov/pubs/sp/800/204/d/final> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 10 (scan), Item 32 (SBOM)
 - Required for: Item 23 (admission policy enforcement)
 
@@ -734,6 +771,7 @@ Container runtime config sets `readOnlyRootFilesystem: true`, `allowPrivilegeEsc
 A writable rootfs means a runtime RCE persists across container restarts (attacker drops `/usr/local/bin/cron-helper`) and ships to other replicas via image rebuilds against the live system if anyone uses `docker commit`. Capabilities like `CAP_SYS_ADMIN`, `CAP_NET_RAW`, `CAP_SYS_PTRACE` are off by default in containerd but `CAP_NET_BIND_SERVICE`, `CAP_CHOWN`, `CAP_SETUID` etc. are on — every one is a privilege boundary. Kubernetes `restricted` PSS (Pod Security Standard) is the codified baseline.
 
 **3. Minimum implementation:**
+
 ```yaml
 # Stack: Kubernetes Deployment manifest
 apiVersion: apps/v1
@@ -781,11 +819,13 @@ Some apps write logs/PIDs to `/var/run` or `/var/log` — they crash silently on
 Path-of-least-resistance bias: every securityContext field added is one more thing the LLM has to predict correctly, and the default ("none specified") "works" in dev clusters that have no PSS enforced. LLMs leave `securityContext` empty and the user only finds out when a real cluster rejects the manifest — by which time they've copy-pasted the same anti-pattern into ten other services.
 
 **7. Sources (≥2 Tier-1 primary):**
-- Kubernetes Docs: "Pod Security Standards" — https://kubernetes.io/docs/concepts/security/pod-security-standards/ — Tier 1
-- CIS Kubernetes Benchmark §5.2 — https://www.cisecurity.org/benchmark/kubernetes — Tier 1
-- NIST SP 800-190 §4.5 — https://csrc.nist.gov/pubs/sp/800/190/final — Tier 1
+
+- Kubernetes Docs: "Pod Security Standards" — <https://kubernetes.io/docs/concepts/security/pod-security-standards/> — Tier 1
+- CIS Kubernetes Benchmark §5.2 — <https://www.cisecurity.org/benchmark/kubernetes> — Tier 1
+- NIST SP 800-190 §4.5 — <https://csrc.nist.gov/pubs/sp/800/190/final> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 8 (non-root in image), Item 15 (resource limits)
 - Required for: Item 11 (signed-image admission complements PSS)
 
@@ -806,6 +846,7 @@ Every Kubernetes container declares `resources.requests` AND `resources.limits` 
 A pod with no memory limit can OOM-kill its node (and every other pod on it). A pod with no CPU request gets scheduled anywhere, including next to a noisy neighbor, with no eviction priority. Kubernetes Docs and CIS K8s Benchmark §5.x both anchor this. The Robinhood March 2020 outage and many Roblox-class incidents trace partly to under-specified resources causing unexpected eviction cascades.
 
 **3. Minimum implementation:**
+
 ```yaml
 # Stack: Kubernetes
 spec:
@@ -833,11 +874,13 @@ Static limits don't follow load — pair with a HorizontalPodAutoscaler that sca
 Tutorial-era preference: many Kubernetes "hello world" manifests omit `resources` entirely because dev clusters don't enforce anything. LLMs reproduce this faithfully and add a confident comment ("# resources can be added later"). The hidden cost only surfaces when a node OOMs in production.
 
 **7. Sources (≥2 Tier-1 primary):**
-- Kubernetes Docs: "Resource Management for Pods and Containers" — https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/ — Tier 1
-- Google SRE Workbook Ch. 5 "Alerting on SLOs" (resource saturation as SLI) — https://sre.google/workbook/alerting-on-slos/ — Tier 1
-- CIS Kubernetes Benchmark v1.9 — https://www.cisecurity.org/benchmark/kubernetes — Tier 1
+
+- Kubernetes Docs: "Resource Management for Pods and Containers" — <https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/> — Tier 1
+- Google SRE Workbook Ch. 5 "Alerting on SLOs" (resource saturation as SLI) — <https://sre.google/workbook/alerting-on-slos/> — Tier 1
+- CIS Kubernetes Benchmark v1.9 — <https://www.cisecurity.org/benchmark/kubernetes> — Tier 1
 
 **8. Cross-references:**
+
 - See also: sre.md (saturation SLIs), Item 15 (graceful shutdown), Item 14 (probes)
 - Required for: Item 14 (readiness probe assumes resources sufficient to start)
 
@@ -860,6 +903,7 @@ Each container declares three distinct probes: `startupProbe` (lenient, allows s
 Liveness probe that hits a deep `/health` endpoint touching the database produces correlated restart storms during DB hiccup — every replica fails liveness simultaneously and the cluster restart-loops itself out of capacity. Missing readiness probe sends traffic to a half-started pod (502 storms during deploy). The AWS Builders Library "Implementing health checks" article is canonical: "shallow vs deep" probe distinction, and the "do not connect dependencies in liveness" rule.
 
 **3. Minimum implementation:**
+
 ```yaml
 # Stack: Kubernetes + Express HTTP server
 spec:
@@ -880,6 +924,7 @@ spec:
         timeoutSeconds: 2
         failureThreshold: 3
 ```
+
 ```typescript
 // app/health.ts — Stack: Express + Drizzle/Postgres
 import { Router } from 'express';
@@ -907,11 +952,13 @@ export default r;
 Implicit-assumption gap: LLMs frequently emit a `livenessProbe` only ("liveness covers everything, right?") or a single `/health` endpoint shared between probes that does deep DB checks — the exact anti-pattern AWS warns about. The distinction between liveness and readiness is operational knowledge, not tutorial knowledge.
 
 **7. Sources (≥2 Tier-1 primary):**
-- AWS Builders Library: "Implementing health checks" — https://aws.amazon.com/builders-library/implementing-health-checks/ — Tier 1
-- Kubernetes Docs: "Configure Liveness, Readiness and Startup Probes" — https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/ — Tier 1
-- Google SRE Book Ch. 6 "Monitoring Distributed Systems" — https://sre.google/sre-book/monitoring-distributed-systems/ — Tier 1
+
+- AWS Builders Library: "Implementing health checks" — <https://aws.amazon.com/builders-library/implementing-health-checks/> — Tier 1
+- Kubernetes Docs: "Configure Liveness, Readiness and Startup Probes" — <https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/> — Tier 1
+- Google SRE Book Ch. 6 "Monitoring Distributed Systems" — <https://sre.google/sre-book/monitoring-distributed-systems/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: sre.md (SLI/SLO design), Item 15 (graceful shutdown), Item 13 (resources)
 - Required for: Item 17 (rolling deploy gating)
 
@@ -932,6 +979,7 @@ Container PID 1 receives SIGTERM, immediately fails readiness probe (so traffic 
 Without graceful shutdown, every rolling deploy aborts in-flight requests visible to users as 502s — at scale, ~0.1-1% of requests hit a draining pod. With incorrect ordering (SIGTERM before endpoint removal), in-flight requests are aborted because the load balancer is still routing to the dying pod. AWS Builders Library "Ensuring rollback safety during deployments" and Kubernetes Pod Lifecycle docs both spell this out: deploys cause the most user-visible errors of any operation.
 
 **3. Minimum implementation:**
+
 ```typescript
 // Stack: Node + Express
 import express from 'express';
@@ -954,6 +1002,7 @@ const shutdown = async (signal: string) => {
 process.on('SIGTERM', () => shutdown('SIGTERM'));
 process.on('SIGINT',  () => shutdown('SIGINT'));
 ```
+
 ```yaml
 # Stack: Kubernetes
 spec:
@@ -975,11 +1024,13 @@ Apache Bench / k6 with sustained load while triggering `kubectl rollout restart 
 Implicit-assumption gap: Express examples rarely include SIGTERM handling — `app.listen(...)` and you're done. The whole shutdown lifecycle is invisible until the deploy first causes 502 spikes, and by then the project has dozens of services without it. LLMs often don't know about `preStop` hooks at all.
 
 **7. Sources (≥2 Tier-1 primary):**
-- AWS Builders Library: "Ensuring rollback safety during deployments" — https://aws.amazon.com/builders-library/ensuring-rollback-safety-during-deployments/ — Tier 1
-- Kubernetes Docs: "Pod Lifecycle: termination" — https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/#pod-termination — Tier 1
-- Google SRE Book Ch. 22 "Addressing Cascading Failures" — https://sre.google/sre-book/addressing-cascading-failures/ — Tier 1
+
+- AWS Builders Library: "Ensuring rollback safety during deployments" — <https://aws.amazon.com/builders-library/ensuring-rollback-safety-during-deployments/> — Tier 1
+- Kubernetes Docs: "Pod Lifecycle: termination" — <https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/#pod-termination> — Tier 1
+- Google SRE Book Ch. 22 "Addressing Cascading Failures" — <https://sre.google/sre-book/addressing-cascading-failures/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 14 (probes), Item 17 (rolling deploy)
 - Required for: Item 17 (zero-downtime depends on this)
 
@@ -1000,6 +1051,7 @@ For each Deployment/StatefulSet with replicas ≥2, declare a `PodDisruptionBudg
 Cluster autoscaler / spot-instance reclamation / node upgrade tooling all use the eviction API. Without PDBs, the eviction API has no guardrail — a node hosting 3 of your 3 replicas drains them all at once and the service has zero healthy pods until the next pod schedules elsewhere. Kubernetes Docs "Specifying a Disruption Budget" and the GKE/EKS upgrade guides both flag this as a Day-1 concern, not an HA-only concern.
 
 **3. Minimum implementation:**
+
 ```yaml
 # Stack: Kubernetes
 apiVersion: policy/v1
@@ -1020,11 +1072,13 @@ spec:
 Training-data underrepresentation: PDBs aren't part of the typical "deploy a service to K8s" tutorial, they only appear in operations playbooks. LLMs scaffolding manifests don't add them; users only learn about PDBs when their first cluster upgrade evicts everything.
 
 **7. Sources (≥2 Tier-1 primary):**
-- Kubernetes Docs: "Specifying a Disruption Budget for your Application" — https://kubernetes.io/docs/tasks/run-application/configure-pdb/ — Tier 1
-- Google SRE Workbook Ch. 13 "Managing Load" — https://sre.google/workbook/managing-load/ — Tier 1
-- Kubernetes Docs: "Disruptions" — https://kubernetes.io/docs/concepts/workloads/pods/disruptions/ — Tier 1
+
+- Kubernetes Docs: "Specifying a Disruption Budget for your Application" — <https://kubernetes.io/docs/tasks/run-application/configure-pdb/> — Tier 1
+- Google SRE Workbook Ch. 13 "Managing Load" — <https://sre.google/workbook/managing-load/> — Tier 1
+- Kubernetes Docs: "Disruptions" — <https://kubernetes.io/docs/concepts/workloads/pods/disruptions/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 17 (rolling deploy), Conditional C2 (anti-affinity)
 - Required for: Conditional C2 (anti-affinity assumes PDB)
 
@@ -1045,6 +1099,7 @@ Deployment uses `RollingUpdate` strategy with `maxUnavailable: 0` (or 1 for tigh
 Default `RollingUpdate` (`maxUnavailable: 25%`) on a 4-replica service drops to 3 replicas during deploy with no surge — peak-traffic deploys cause measurable latency increase and queue growth. `maxUnavailable: 0` + `maxSurge: 1` is "true zero-downtime": always at full capacity. Without `progressDeadlineSeconds`, a deploy where new pods crash-loop hangs forever in "Progressing" state, blocking subsequent deploys without alerting.
 
 **3. Minimum implementation:**
+
 ```yaml
 # Stack: Kubernetes Deployment
 apiVersion: apps/v1
@@ -1074,11 +1129,13 @@ During load test (k6 sustained 1k RPS), run `kubectl rollout restart deploy/app`
 Path-of-least-resistance bias: the default `Deployment` strategy fields are sufficient to ship traffic; the LLM doesn't tune them. `progressDeadlineSeconds` is a hidden default most users never know about; LLMs never set it explicitly. Result: deploys "work" until they don't, with no signal.
 
 **7. Sources (≥2 Tier-1 primary):**
-- Kubernetes Docs: "Deployments — Rolling Update" — https://kubernetes.io/docs/concepts/workloads/controllers/deployment/#rolling-update-deployment — Tier 1
-- AWS Builders Library: "Automating safe, hands-off deployments" — https://aws.amazon.com/builders-library/automating-safe-hands-off-deployments/ — Tier 1
-- Google SRE Book Ch. 8 — https://sre.google/sre-book/release-engineering/ — Tier 1
+
+- Kubernetes Docs: "Deployments — Rolling Update" — <https://kubernetes.io/docs/concepts/workloads/controllers/deployment/#rolling-update-deployment> — Tier 1
+- AWS Builders Library: "Automating safe, hands-off deployments" — <https://aws.amazon.com/builders-library/automating-safe-hands-off-deployments/> — Tier 1
+- Google SRE Book Ch. 8 — <https://sre.google/sre-book/release-engineering/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 14 (probes), Item 15 (graceful shutdown), Item 18 (rollback)
 - Required for: Item 18 (rollback uses same mechanism in reverse)
 
@@ -1099,6 +1156,7 @@ Rollback is a single command/operation that re-points the workload at the previo
 Mean Time To Recovery dominates incident impact. AWS Builders Library "Going faster with continuous delivery" cites internal data: forward-fix-only services have ~5x longer outages than rollback-capable services for the same defect class. Without a rehearsed rollback, the on-call engineer at 3am tries to remember the procedure under stress and discovers (a) the prev image was retention-purged, (b) the migration ran and is now incompatible, (c) feature flag wasn't decoupled. All three failures kill rollback during the actual incident.
 
 **3. Minimum implementation:**
+
 ```yaml
 # .github/workflows/rollback.yml — Stack: GitHub Actions + kubectl
 on:
@@ -1134,11 +1192,13 @@ Game-day: pick a current prod digest, run the rollback workflow targeting the pr
 Implicit-assumption gap: LLMs treat "rollback" as the deploy pipeline run in reverse on a previous commit — which on a real CI takes 5-15 min minimum. The pattern of "rollback = re-point the orchestrator at the prev image digest" requires understanding deploys as artefact-promotion (Item 9), which LLMs miss.
 
 **7. Sources (≥2 Tier-1 primary):**
-- AWS Builders Library: "Ensuring rollback safety during deployments" — https://aws.amazon.com/builders-library/ensuring-rollback-safety-during-deployments/ — Tier 1
-- Google SRE Book Ch. 8 — https://sre.google/sre-book/release-engineering/ — Tier 1
+
+- AWS Builders Library: "Ensuring rollback safety during deployments" — <https://aws.amazon.com/builders-library/ensuring-rollback-safety-during-deployments/> — Tier 1
+- Google SRE Book Ch. 8 — <https://sre.google/sre-book/release-engineering/> — Tier 1
 - DORA / Accelerate (Forsgren et al., 2018) Ch. 4 — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 9 (build-once), Item 19 (migration decoupling), Item 17 (rolling)
 - Required for: Item 19 (rollback safety requires expand/contract migrations)
 
@@ -1159,6 +1219,7 @@ Schema changes ship in two waves separated by app code releases: (1) **expand**:
 "Drop column X and ship app v2 in one deploy" means a rollback to v1 hits "column X does not exist" errors immediately. Stripe's "Online migrations" article and Shopify's migration playbook both name this as the single biggest cause of rollback-blocked incidents. GitHub's MySQL fork includes `gh-ost` specifically to make migrations rollback-safe.
 
 **3. Minimum implementation:**
+
 ```sql
 -- migrations/2026-05-02_001_add_email_verified.sql (EXPAND)
 -- Stack: Postgres + Drizzle migration runner
@@ -1166,6 +1227,7 @@ ALTER TABLE users ADD COLUMN email_verified_at TIMESTAMPTZ;     -- nullable, add
 CREATE INDEX CONCURRENTLY idx_users_email_verified_at
   ON users (email_verified_at);                                 -- non-blocking
 ```
+
 ```yaml
 # Stack: GitHub Actions — migration job runs BEFORE app deploy
 jobs:
@@ -1193,11 +1255,13 @@ Rollback game-day (Item 18): apply expand migration, deploy v2, then immediately
 Implicit-assumption gap: LLMs scaffold migrations as "the schema change you want" — drop column X, rename column Y. They see schema as text-mutation, not as a coupling boundary with running code. The expand/contract pattern requires thinking about which versions of the code coexist with which versions of the schema during a deploy — invisible in tutorials.
 
 **7. Sources (≥2 Tier-1 primary):**
-- Stripe Engineering: "Online migrations at scale" — https://stripe.com/blog/online-migrations — Tier 1
-- GitHub Engineering: "gh-ost: GitHub's online schema migration tool for MySQL" — https://github.blog/2016-08-01-gh-ost-github-s-online-schema-migration-tool-for-mysql/ — Tier 1
+
+- Stripe Engineering: "Online migrations at scale" — <https://stripe.com/blog/online-migrations> — Tier 1
+- GitHub Engineering: "gh-ost: GitHub's online schema migration tool for MySQL" — <https://github.blog/2016-08-01-gh-ost-github-s-online-schema-migration-tool-for-mysql/> — Tier 1
 - DDIA Ch. 4 (Encoding and Evolution) — Tier 1
 
 **8. Cross-references:**
+
 - See also: database.md (migration design), Item 18 (rollback)
 - Required for: Item 18 (rollback safety)
 
@@ -1218,6 +1282,7 @@ The exact same image digest runs in dev, staging, and prod. All differences (DB 
 "Works in staging, breaks in prod" is almost always an environment-divergence bug — different glibc, different Node minor, different env-var defaults. Twelve-Factor §X (Dev/prod parity) and Heroku's documentation both anchor: the smaller the gap, the lower the deploy-defect rate. Postgres minor version differences (e.g. dev on 14, prod on 15) silently change query planner behavior — surfaces as "5x slower in prod" mysteries.
 
 **3. Minimum implementation:**
+
 ```yaml
 # docker-compose.yml — Stack: Docker Compose for local dev
 services:
@@ -1232,6 +1297,7 @@ services:
     volumes: [pgdata:/var/lib/postgresql/data]
 volumes: { pgdata: {} }
 ```
+
 ```yaml
 # k8s/overlays/staging/kustomization.yaml — config-only diff
 resources: [../../base]
@@ -1256,11 +1322,13 @@ Local Postgres state diverges from prod (no foreign keys, missing indexes, stale
 Stack-default mismatch: LLMs reach for `if NODE_ENV === 'production'` patterns from older Express tutorials reflexively to gate cookie security, error pages, etc. Each one creates a per-env behavior fork that's invisible until you debug a prod-only issue locally. Local Postgres version often differs from prod because the LLM picks the latest "stable" without checking RDS major version.
 
 **7. Sources (≥2 Tier-1 primary):**
-- Twelve-Factor App §X "Dev/prod parity" — https://12factor.net/dev-prod-parity — Tier 1
-- Google SRE Book Ch. 8 — https://sre.google/sre-book/release-engineering/ — Tier 1
-- AWS Builders Library: "Going faster with continuous delivery" — https://aws.amazon.com/builders-library/going-faster-with-continuous-delivery/ — Tier 1
+
+- Twelve-Factor App §X "Dev/prod parity" — <https://12factor.net/dev-prod-parity> — Tier 1
+- Google SRE Book Ch. 8 — <https://sre.google/sre-book/release-engineering/> — Tier 1
+- AWS Builders Library: "Going faster with continuous delivery" — <https://aws.amazon.com/builders-library/going-faster-with-continuous-delivery/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 33 (config via env), Item 9 (build-once), Conditional C5 (anonymized prod-shape)
 - Required for: Item 9 (build-once depends on env-var-driven config)
 
@@ -1281,6 +1349,7 @@ Every cloud resource (VPC, subnets, RDS, ECS/EKS cluster, S3 bucket, IAM roles, 
 Click-ops produces three production failures: (1) the resource was created with a misconfiguration that no one notices because it's not in code review, (2) the resource is gone tomorrow because no one knows it exists ("oh that, I thought it was test"), (3) bringing up a duplicate environment is impossible because nobody can reproduce the manual steps. The 2017 GitLab database outage post-mortem flags "infrastructure changes outside of the documented process" as a contributing factor; the 2019 IAM-misconfiguration breaches at multiple SaaS companies all involved click-ops policies.
 
 **3. Minimum implementation:**
+
 ```hcl
 # infra/main.tf — Stack: Terraform + AWS
 terraform {
@@ -1323,12 +1392,14 @@ module "vpc" {
 Path-of-least-resistance bias: when asked "set up RDS in AWS", LLMs default to "go to the AWS console, click..." because that's the most-frequent pattern in their training data. The Terraform alternative is more typing for the LLM, more files for the user, and feels heavier upfront — so it's omitted unless explicitly requested.
 
 **7. Sources (≥2 Tier-1 primary):**
-- Twelve-Factor App §III "Config" + §X (parity demands repeatable infra) — https://12factor.net/ — Tier 1
-- AWS Builders Library: "Workload isolation using shuffle-sharding" (cites IaC discipline as foundation) — https://aws.amazon.com/builders-library/ — Tier 1
-- HashiCorp Terraform Documentation — https://developer.hashicorp.com/terraform/docs — Tier 1
-- Google SRE Workbook Ch. 14 "Configuration Specifics" — https://sre.google/workbook/configuration-specifics/ — Tier 1
+
+- Twelve-Factor App §III "Config" + §X (parity demands repeatable infra) — <https://12factor.net/> — Tier 1
+- AWS Builders Library: "Workload isolation using shuffle-sharding" (cites IaC discipline as foundation) — <https://aws.amazon.com/builders-library/> — Tier 1
+- HashiCorp Terraform Documentation — <https://developer.hashicorp.com/terraform/docs> — Tier 1
+- Google SRE Workbook Ch. 14 "Configuration Specifics" — <https://sre.google/workbook/configuration-specifics/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 22 (state), Item 23 (plan on PR), Conditional C4 (drift detection)
 - Required for: Items 22, 23, 27, 30
 
@@ -1349,6 +1420,7 @@ Terraform state lives in a remote backend (S3 with DynamoDB lock table, GCS, Azu
 Local-state Terraform on a single laptop is a single point of failure: lose the laptop, lose the ability to manage infrastructure as code. Two engineers running `terraform apply` against the same state without locking corrupts the state file, after which `terraform plan` proposes destroying half the infrastructure to "reconcile". State files contain plaintext secrets (DB passwords, IAM access keys generated by the `aws_iam_access_key` resource) — committing them to git is a credential leak.
 
 **3. Minimum implementation:**
+
 ```hcl
 # Stack: Terraform + AWS S3 + DynamoDB
 # bootstrap-state/main.tf — applied once, manually, with local state, then state migrated
@@ -1398,11 +1470,13 @@ Run `terraform apply` from two CI workers concurrently (test env) — second one
 Tutorial-era preference: "Hello world" Terraform tutorials use local state. LLMs reproduce that, plus they often skip versioning/encryption configuration as "extra". Result: state gets committed to git on first push, leaking IAM access keys, or sits on one laptop until that laptop is gone.
 
 **7. Sources (≥2 Tier-1 primary):**
-- HashiCorp Docs: "S3 Backend" — https://developer.hashicorp.com/terraform/language/settings/backends/s3 — Tier 1
-- HashiCorp Docs: "State Locking" — https://developer.hashicorp.com/terraform/language/state/locking — Tier 1
-- AWS Docs: "Server-side encryption with KMS" — https://docs.aws.amazon.com/AmazonS3/latest/userguide/UsingKMSEncryption.html — Tier 1
+
+- HashiCorp Docs: "S3 Backend" — <https://developer.hashicorp.com/terraform/language/settings/backends/s3> — Tier 1
+- HashiCorp Docs: "State Locking" — <https://developer.hashicorp.com/terraform/language/state/locking> — Tier 1
+- AWS Docs: "Server-side encryption with KMS" — <https://docs.aws.amazon.com/AmazonS3/latest/userguide/UsingKMSEncryption.html> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 21 (IaC), Item 23 (plan on PR), Conditional C4 (drift)
 - Required for: Item 21
 
@@ -1423,6 +1497,7 @@ PRs that touch `infra/**` trigger a workflow that runs `terraform plan`, posts t
 Without plan-on-PR, IaC reviews are reading code without seeing the proposed effect — reviewers approve a Terraform change without realizing it will destroy a database. Without apply-only-via-CI, an on-call engineer running `terraform apply` from their laptop competes with state lock, may hit a partial apply, and leaves no audit trail beyond CloudTrail user identity. Atlantis, Terraform Cloud, and HashiCorp's reference architecture all converge on plan-on-PR-apply-on-merge as the only safe pattern.
 
 **3. Minimum implementation:**
+
 ```yaml
 # .github/workflows/terraform.yml — Stack: GitHub Actions + Terraform + OIDC
 name: terraform
@@ -1484,11 +1559,13 @@ Open a PR adding a single resource. Confirm bot comments with the exact `+ aws_x
 Implicit-assumption gap: LLMs scaffold Terraform for solo use ("run `terraform apply` from your machine"). The collaborative workflow with plan-as-PR-comment is operational practice that's not captured in HashiCorp's getting-started, only in Terraform Cloud / Atlantis docs. Result: every project starts with one engineer applying from their laptop until the second engineer joins and they fight over state.
 
 **7. Sources (≥2 Tier-1 primary):**
-- HashiCorp Docs: "Recommended workflow" — https://developer.hashicorp.com/terraform/cloud-docs/run/ui — Tier 1
-- GitHub Docs: "Building a CI/CD workflow with GitHub Actions" — https://docs.github.com/en/actions/automating-builds-and-tests — Tier 1
-- AWS Builders Library: "Going faster with continuous delivery" — https://aws.amazon.com/builders-library/going-faster-with-continuous-delivery/ — Tier 1
+
+- HashiCorp Docs: "Recommended workflow" — <https://developer.hashicorp.com/terraform/cloud-docs/run/ui> — Tier 1
+- GitHub Docs: "Building a CI/CD workflow with GitHub Actions" — <https://docs.github.com/en/actions/automating-builds-and-tests> — Tier 1
+- AWS Builders Library: "Going faster with continuous delivery" — <https://aws.amazon.com/builders-library/going-faster-with-continuous-delivery/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 1 (branch protection), Item 7 (OIDC), Item 21 (IaC), Item 22 (state)
 - Required for: Item 21
 
@@ -1509,6 +1586,7 @@ Production secrets (DB password, JWT signing key, third-party API keys, webhook 
 Secrets in env files on disk leak via every backup, every container layer (`.env` copied via `COPY . .`), every kubectl describe, every `printenv` in a debug shell. Secrets in CI build args get baked into image layers and visible in `docker history`. The 2022 LastPass breach pivoted through a single hardcoded secret. The Codecov 2021 supply-chain compromise dumped CI env vars to attacker servers — every project with secrets in env vars in CircleCI was retroactively breached.
 
 **3. Minimum implementation:**
+
 ```typescript
 // app/secrets.ts — Stack: Node + AWS Secrets Manager
 import {
@@ -1524,6 +1602,7 @@ async function getSecret(id: string): Promise<Record<string, string>> {
 
 export const secrets = await getSecret(process.env.SECRETS_ID!);     // top-level await at boot
 ```
+
 ```hcl
 # Stack: Terraform — IAM role grants only the specific secret ARN
 resource "aws_iam_policy" "app_secrets" {
@@ -1548,11 +1627,13 @@ Top-level fetch crashes the pod if Secrets Manager is unavailable — wire up a 
 Path-of-least-resistance bias: `.env` in repo is the lowest-friction way to "make the example work locally". LLMs commonly produce `.env.example` AND `.env` together, and the user copies the latter. Secret-manager integration is more code, requires IAM, requires network — all friction. Result: every greenfield AI-coded project ships with secrets in env files for at least the first few months.
 
 **7. Sources (≥2 Tier-1 primary):**
-- AWS Docs: "Secrets Manager best practices" — https://docs.aws.amazon.com/secretsmanager/latest/userguide/best-practices.html — Tier 1
-- OWASP ASVS v4.0 §V14 "Configuration" — https://owasp.org/www-project-application-security-verification-standard/ — Tier 1
-- Twelve-Factor App §III "Config" — https://12factor.net/config — Tier 1
+
+- AWS Docs: "Secrets Manager best practices" — <https://docs.aws.amazon.com/secretsmanager/latest/userguide/best-practices.html> — Tier 1
+- OWASP ASVS v4.0 §V14 "Configuration" — <https://owasp.org/www-project-application-security-verification-standard/> — Tier 1
+- Twelve-Factor App §III "Config" — <https://12factor.net/config> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 7 (OIDC), security.md (encryption at rest), Item 33 (config)
 - Required for: Item 25 (rotation)
 
@@ -1573,6 +1654,7 @@ Production database has automated backups via the cloud-managed service (AWS RDS
 The GitLab January 2017 incident is the canonical case study: 6 hours of data lost despite five "backup methods" — none of which actually worked when tested. Without backups in a different region/account/cloud, account-takeover and regional outage both wipe primary AND backups simultaneously. Without encryption, snapshot exfiltration leaks PII at rest. Without RPO/RTO documented, recovery is improvised under pressure with no targets.
 
 **3. Minimum implementation:**
+
 ```hcl
 # Stack: Terraform + AWS RDS Postgres
 resource "aws_db_instance" "primary" {
@@ -1619,11 +1701,13 @@ Backups exist but cannot be restored — see Item 26 (restore drills) which is t
 Implicit-assumption gap: LLMs assume "RDS does backups by default" without checking that the default is 1-day retention and same-region only. Cross-region copy and off-account logical dumps are explicit decisions that don't appear in tutorials.
 
 **7. Sources (≥2 Tier-1 primary):**
-- GitLab Engineering: "Postmortem of database outage of January 31, 2017" — https://about.gitlab.com/blog/2017/02/10/postmortem-of-database-outage-of-january-31/ — Tier 1
-- AWS Docs: "Working with backups" (RDS) — https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_WorkingWithAutomatedBackups.html — Tier 1
-- Google SRE Workbook Ch. 9 "Incident Response" — https://sre.google/workbook/incident-response/ — Tier 1
+
+- GitLab Engineering: "Postmortem of database outage of January 31, 2017" — <https://about.gitlab.com/blog/2017/02/10/postmortem-of-database-outage-of-january-31/> — Tier 1
+- AWS Docs: "Working with backups" (RDS) — <https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_WorkingWithAutomatedBackups.html> — Tier 1
+- Google SRE Workbook Ch. 9 "Incident Response" — <https://sre.google/workbook/incident-response/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 26 (restore drills), Conditional C7 (off-cloud copy)
 - Required for: Item 26
 
@@ -1644,6 +1728,7 @@ Once per quarter (minimum), the on-call team executes a backup restore from a re
 "Backups exist" without "restore tested" is the GitLab 2017 failure pattern — five layers of backups, none actually restorable. Backups silently break (permission drift, format incompatibility, encryption-key access, untested DR-region credentials). Without a periodic drill, the team learns the procedure during the actual incident, against the clock, with stakeholders watching. Google SRE Book Ch. 24 "Disaster Testing" makes the case explicitly: untested recovery is decoration.
 
 **3. Minimum implementation:**
+
 ```yaml
 # .github/workflows/backup-restore-drill.yml — Stack: GitHub Actions, runs quarterly
 on:
@@ -1698,11 +1783,13 @@ Quarterly run of the workflow; `$GITHUB_STEP_SUMMARY` shows wall-clock RTO ≤ d
 Implicit-assumption gap: backups are scaffolded as "set up and forget" — there's no automatic prompt to also schedule a recurring restore exercise. LLMs treat operational rituals (game-days, drills, postmortems) as out of scope for code generation.
 
 **7. Sources (≥2 Tier-1 primary):**
-- Google SRE Book Ch. 24 "Disaster Testing" — https://sre.google/sre-book/testing-reliability/ — Tier 1
-- GitLab postmortem (2017) — https://about.gitlab.com/blog/2017/02/10/postmortem-of-database-outage-of-january-31/ — Tier 1
-- AWS Docs: "Restoring from a DB snapshot" — https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_RestoreFromSnapshot.html — Tier 1
+
+- Google SRE Book Ch. 24 "Disaster Testing" — <https://sre.google/sre-book/testing-reliability/> — Tier 1
+- GitLab postmortem (2017) — <https://about.gitlab.com/blog/2017/02/10/postmortem-of-database-outage-of-january-31/> — Tier 1
+- AWS Docs: "Restoring from a DB snapshot" — <https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_RestoreFromSnapshot.html> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 25 (backups), sre.md (runbooks)
 - Required for: Item 25 (backups without drills are decoration)
 
@@ -1723,6 +1810,7 @@ VPC has separate public and private subnets per AZ. Application containers / EC2
 Compute on a public subnet with a security group is one misconfigured rule away from full Internet exposure. The 2019 Capital One breach exploited a misconfigured WAF allowing SSRF to reach an EC2 metadata endpoint of an over-privileged role; private-subnet compute with no public IP shrinks the blast radius of any RCE significantly. AWS Builders Library + AWS Well-Architected both anchor "private by default" as a baseline.
 
 **3. Minimum implementation:**
+
 ```hcl
 # Stack: Terraform + AWS — using terraform-aws-modules/vpc
 module "vpc" {
@@ -1771,11 +1859,13 @@ NAT Gateway is a per-GB-egress cost amplifier — large egress to S3 should use 
 Stack-default mismatch: LLMs scaffolding "set up an EC2" or "deploy ECS" reach for the default VPC (which has all-public subnets) or generate a single-subnet config. The private/public split with NAT is more files, more complexity — easy to skip in a one-shot scaffolding session.
 
 **7. Sources (≥2 Tier-1 primary):**
-- AWS Builders Library: "Static stability using Availability Zones" — https://aws.amazon.com/builders-library/static-stability-using-availability-zones/ — Tier 1
-- AWS Docs: "VPC with public and private subnets and NAT" — https://docs.aws.amazon.com/vpc/latest/userguide/vpc-example-private-subnets-nat.html — Tier 1
-- CIS AWS Foundations Benchmark v3.0 — https://www.cisecurity.org/benchmark/amazon_web_services — Tier 1
+
+- AWS Builders Library: "Static stability using Availability Zones" — <https://aws.amazon.com/builders-library/static-stability-using-availability-zones/> — Tier 1
+- AWS Docs: "VPC with public and private subnets and NAT" — <https://docs.aws.amazon.com/vpc/latest/userguide/vpc-example-private-subnets-nat.html> — Tier 1
+- CIS AWS Foundations Benchmark v3.0 — <https://www.cisecurity.org/benchmark/amazon_web_services> — Tier 1
 
 **8. Cross-references:**
+
 - See also: security.md (network defense), Item 28 (WAF/edge)
 - Required for: Item 28
 
@@ -1796,6 +1886,7 @@ All public ingress is HTTPS only. TLS terminates at the edge (Cloudflare, AWS AL
 Manual cert renewal is the single most common public-incident root cause for small teams: cert expires Saturday 2am, support floods Monday morning. Browsers reject expired certs with no "just continue" path. A 2-day cert outage costs sign-ups, search ranking (Google de-ranks HTTPS errors), and trust. Cloudflare's annual reports document cert-expiry incidents at major sites yearly even with automation — without automation it's a matter of when, not if. CIS AWS / HTTPS Everywhere all anchor: ACME-style automation is non-negotiable.
 
 **3. Minimum implementation:**
+
 ```hcl
 # Stack: Terraform + AWS ACM + ALB
 resource "aws_acm_certificate" "app" {
@@ -1847,17 +1938,19 @@ resource "aws_lb_listener" "http_redirect" {
 ACM cert auto-renews only if DNS validation records persist — drift in Route53 records breaks renewal silently 60 days before expiry. Wire CloudWatch alarm on `aws_acm_certificate.expiry_in_days < 45`. Single-region cert can't be used by CloudFront — ACM us-east-1 cert is a separate resource for global distributions.
 
 **5. Validation method:**
-`curl -vI https://app.acme.dev 2>&1 | grep -E 'expire|TLSv|HTTP/'` — TLS ≥ 1.2, expiry > 30 days. SSL Labs / Mozilla Observatory: grade A or A+. `aws acm list-certificates --query 'CertificateSummaryList[?DomainName==\`app.acme.dev\`]'` shows `RenewalEligibility=ELIGIBLE`. Negative test: `curl http://app.acme.dev` returns 301 to https.
+`curl -vI https://app.acme.dev 2>&1 | grep -E 'expire|TLSv|HTTP/'` — TLS ≥ 1.2, expiry > 30 days. SSL Labs / Mozilla Observatory: grade A or A+. `aws acm list-certificates --query 'CertificateSummaryList[?DomainName==\`app.acme.dev\`]'` shows `RenewalEligibility=ELIGIBLE`. Negative test:`curl <http://app.acme.dev`> returns 301 to https.
 
 **6. Why AI tools systematically miss this:**
 Outdated-pattern preference: pre-Let's Encrypt and pre-ACM tutorials walk users through manual cert purchase + manual renewal. LLMs sometimes generate this even today, including `openssl req` invocations and `Listen 443 ssl` directives in nginx for self-managed certs. Auto-renewal is the modern norm; LLMs lag.
 
 **7. Sources (≥2 Tier-1 primary):**
-- RFC 8555 (ACME) — https://datatracker.ietf.org/doc/html/rfc8555 — Tier 1
-- AWS Docs: "AWS Certificate Manager" — https://docs.aws.amazon.com/acm/latest/userguide/acm-overview.html — Tier 1
-- Cloudflare Blog: "Universal SSL" introduction — https://blog.cloudflare.com/introducing-universal-ssl/ — Tier 1
+
+- RFC 8555 (ACME) — <https://datatracker.ietf.org/doc/html/rfc8555> — Tier 1
+- AWS Docs: "AWS Certificate Manager" — <https://docs.aws.amazon.com/acm/latest/userguide/acm-overview.html> — Tier 1
+- Cloudflare Blog: "Universal SSL" introduction — <https://blog.cloudflare.com/introducing-universal-ssl/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 29 (DNSSEC), Item 30 (WAF), security.md (HTTPS / HSTS)
 - Required for: Item 30 (WAF needs TLS-terminated traffic)
 
@@ -1878,6 +1971,7 @@ Apex domain registered with a registrar that supports registry-lock (registry-le
 Domain hijacks happen via registrar-account compromise (phished or weak-creds), via TLD social engineering, or via expired domains snapped up. A hijacked domain redirects all traffic to attacker-controlled infra in seconds, defeats every other security control downstream. The Brian Krebs / Manchester United / Twitter and many other high-profile events all flow through "an attacker took over the registrar account". Registry-lock at the TLD raises the bar significantly because changes require explicit verification outside the registrar UI.
 
 **3. Minimum implementation:**
+
 ```text
 Manual / registrar-side configuration (Stack: registrar UI / API):
 
@@ -1888,6 +1982,7 @@ Manual / registrar-side configuration (Stack: registrar UI / API):
 5. WHOIS privacy enabled.
 6. Disable transfer except via signed out-of-band request.
 ```
+
 ```hcl
 # Stack: Terraform + Cloudflare DNS — TTL discipline
 resource "cloudflare_record" "app" {
@@ -1916,11 +2011,13 @@ WHOIS query: `whois acme.dev` shows `Domain Status: clientTransferProhibited cli
 Implicit-assumption gap: domain configuration is treated as "user clicks once during setup". LLMs scaffold `cloudflare_record` resources but never prompt about registry-lock, MFA, role-inbox ownership. The whole domain-as-trust-anchor concept is invisible in code-generation context.
 
 **7. Sources (≥2 Tier-1 primary):**
-- Cloudflare Blog: "Registrar Lock" / domain security category — https://blog.cloudflare.com/tag/domains/ — Tier 1
-- ICANN Registry Lock documentation / advisory — https://www.icann.org/en/system/files/files/sac-040-en.pdf — Tier 1
-- NIST SP 800-81-2 "Secure Domain Name System (DNS) Deployment Guide" — https://csrc.nist.gov/pubs/sp/800/81/r2/upd1/final — Tier 1
+
+- Cloudflare Blog: "Registrar Lock" / domain security category — <https://blog.cloudflare.com/tag/domains/> — Tier 1
+- ICANN Registry Lock documentation / advisory — <https://www.icann.org/en/system/files/files/sac-040-en.pdf> — Tier 1
+- NIST SP 800-81-2 "Secure Domain Name System (DNS) Deployment Guide" — <https://csrc.nist.gov/pubs/sp/800/81/r2/upd1/final> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 28 (TLS), Conditional C8 (multi-registrar / DNSSEC)
 - Conflicts with: none
 
@@ -1941,6 +2038,7 @@ Public endpoints sit behind Cloudflare (with WAF + DDoS), AWS WAF + Shield Stand
 Without a WAF, an OWASP-Top-10-class exploit lands directly at the application; without DDoS protection, a $50/hour botnet can saturate origin bandwidth. Cloudflare and AWS Shield public reports document multi-Tbps attacks routinely; origins without provider DDoS scrub get knocked offline. The 2016 Krebs/OVH attacks (Mirai) and the 2018 GitHub 1.35 Tbps memcached attack are the canonical demonstrations.
 
 **3. Minimum implementation:**
+
 ```hcl
 # Stack: Terraform + AWS WAFv2 + ALB
 resource "aws_wafv2_web_acl" "edge" {
@@ -1995,11 +2093,13 @@ WAF managed rules block legitimate traffic patterns (false positives) — start 
 Path-of-least-resistance bias: scaffolding "expose this app to the internet" defaults to "ALB with security group, done". WAF and DDoS protection are extra config + extra resources + non-zero cost; LLMs skip them unless explicitly asked. Many users don't know to ask, because tutorials don't mention it.
 
 **7. Sources (≥2 Tier-1 primary):**
-- Cloudflare Blog: "DDoS Threat Report" series — https://blog.cloudflare.com/tag/ddos/ — Tier 1
-- AWS Docs: "AWS WAF Best Practices" — https://docs.aws.amazon.com/waf/latest/developerguide/waf-best-practices.html — Tier 1
-- OWASP API Security Top 10 (2023) — https://owasp.org/API-Security/editions/2023/en/0x11-t10/ — Tier 1
+
+- Cloudflare Blog: "DDoS Threat Report" series — <https://blog.cloudflare.com/tag/ddos/> — Tier 1
+- AWS Docs: "AWS WAF Best Practices" — <https://docs.aws.amazon.com/waf/latest/developerguide/waf-best-practices.html> — Tier 1
+- OWASP API Security Top 10 (2023) — <https://owasp.org/API-Security/editions/2023/en/0x11-t10/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: security.md (app-level rate-limit), Item 27 (private subnets)
 - Required for: protects Items 27, 28
 
@@ -2020,6 +2120,7 @@ Renovate (preferred) or Dependabot configured on the repo to: (a) scan all packa
 Without automated dependency updates, a project's deps rot until a CVE that requires a major-version bump becomes a multi-day rewrite. The 2021 Log4Shell incident: organizations with Dependabot/Renovate had patched within hours; orgs that updated deps manually were still vulnerable weeks later. GitHub Engineering and Snyk State of Open Source reports both put the median time-to-patch at 1-2 weeks for manual orgs vs 1-2 days for automated.
 
 **3. Minimum implementation:**
+
 ```json
 // renovate.json — Stack: Renovate
 {
@@ -2051,11 +2152,13 @@ Renovate dashboard issue lists known stale deps. Open a deliberately stale `pack
 Implicit-assumption gap: LLMs treat dep updates as "the user's job, run npm outdated occasionally". The whole bot-driven update flow with auto-merge gating on CI is operational practice not present in code-generation tutorials.
 
 **7. Sources (≥2 Tier-1 primary):**
-- GitHub Docs: "About Dependabot" — https://docs.github.com/en/code-security/dependabot — Tier 1
-- Renovate Documentation — https://docs.renovatebot.com/ — Tier 1
-- NIST SP 800-204D §3 (Maintaining the integrity of dependencies) — https://csrc.nist.gov/pubs/sp/800/204/d/final — Tier 1
+
+- GitHub Docs: "About Dependabot" — <https://docs.github.com/en/code-security/dependabot> — Tier 1
+- Renovate Documentation — <https://docs.renovatebot.com/> — Tier 1
+- NIST SP 800-204D §3 (Maintaining the integrity of dependencies) — <https://csrc.nist.gov/pubs/sp/800/204/d/final> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 6 (lockfiles), Item 10 (image scan), Item 32 (SBOM)
 - Required for: keeping Item 6 (lockfile) fresh
 
@@ -2076,6 +2179,7 @@ Every container image build produces a Software Bill of Materials in CycloneDX o
 When the next supply-chain CVE drops (Log4Shell-class, Codecov-class), the first question incident response asks is "do any of our images contain the vulnerable component?". Without SBOMs, answering this requires pulling each image, running a scanner, and correlating versions — hours. With SBOMs, it's a query against the artefact registry — minutes. NIST SP 800-204D and the US Executive Order 14028 both make SBOM mandatory for federal SaaS suppliers; Big Tech requires it from vendors.
 
 **3. Minimum implementation:**
+
 ```yaml
 # .github/workflows/ci.yml — Stack: GitHub Actions + Syft + cosign
 - name: Generate SBOM
@@ -2104,11 +2208,13 @@ SBOM only covers what Syft can detect — vendored binaries, compiled-in libs (n
 Training-data underrepresentation: SBOM is a 2021+ practice driven by US EO 14028. LLM training cutoffs and tutorial corpora barely cover Syft / `attest-sbom` / CycloneDX. Without explicit prompting, LLM-generated pipelines do not emit SBOMs.
 
 **7. Sources (≥2 Tier-1 primary):**
-- NIST SP 800-204D §4 — https://csrc.nist.gov/pubs/sp/800/204/d/final — Tier 1
-- CISA: "SBOM at a Glance" — https://www.cisa.gov/sbom — Tier 1
-- Sigstore Docs: "Attestations" — https://docs.sigstore.dev/cosign/verifying/attestation/ — Tier 1
+
+- NIST SP 800-204D §4 — <https://csrc.nist.gov/pubs/sp/800/204/d/final> — Tier 1
+- CISA: "SBOM at a Glance" — <https://www.cisa.gov/sbom> — Tier 1
+- Sigstore Docs: "Attestations" — <https://docs.sigstore.dev/cosign/verifying/attestation/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 10 (scan), Item 11 (signing), Item 31 (deps)
 - Required for: future incident-response queries
 
@@ -2129,6 +2235,7 @@ All configuration (DB DSN, third-party endpoints, feature flag service URL, log 
 A deploy where `DATABASE_URL` is unset or has a typo should fail at boot, not 30 seconds in when the first request hits the DB layer. Without startup validation, mis-configured pods enter the load balancer, fail readiness, churn replicas, and look like a deploy bug rather than a config issue. Twelve-Factor App §III is the canonical reference; AWS Builders Library "Avoiding insurmountable queue backlogs" cites config-mismatch as a recurring root cause for customer-facing outages.
 
 **3. Minimum implementation:**
+
 ```typescript
 // app/config.ts — Stack: Node + Zod
 import { z } from 'zod';
@@ -2160,11 +2267,13 @@ Launch the container with `DATABASE_URL` unset → must exit non-zero within 1 s
 Stack-default mismatch: LLMs sprinkle `process.env.X` accesses throughout the code as needed, with `||` fallbacks for defaults. The centralized validated config object is more boilerplate; LLMs only produce it on explicit instruction. Result: missing-config bugs surface at request time, not at boot.
 
 **7. Sources (≥2 Tier-1 primary):**
-- Twelve-Factor App §III "Config" — https://12factor.net/config — Tier 1
-- Google SRE Workbook Ch. 14 "Configuration Specifics" — https://sre.google/workbook/configuration-specifics/ — Tier 1
-- AWS Builders Library: "Avoiding insurmountable queue backlogs" — https://aws.amazon.com/builders-library/avoiding-insurmountable-queue-backlogs-in-distributed-systems/ — Tier 1
+
+- Twelve-Factor App §III "Config" — <https://12factor.net/config> — Tier 1
+- Google SRE Workbook Ch. 14 "Configuration Specifics" — <https://sre.google/workbook/configuration-specifics/> — Tier 1
+- AWS Builders Library: "Avoiding insurmountable queue backlogs" — <https://aws.amazon.com/builders-library/avoiding-insurmountable-queue-backlogs-in-distributed-systems/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 20 (env parity), Item 24 (secrets), backend.md (input validation)
 - Required for: Item 20
 
@@ -2185,6 +2294,7 @@ Every cloud account has a Budgets alarm at 50%, 80%, 100% of expected monthly sp
 The "$72,000 NAT Gateway bill" Twitter genre is a recurring AI-coded SaaS pattern: a misconfigured loop pulls 30 TB through a NAT Gateway over a weekend; without budget alarms, it surfaces on the next monthly invoice. Cost-runaway from buggy code (retry-loop hammering an external API at $0.01 each), from leaked credentials being mined for crypto (compromised IAM key spinning up GPU instances), or from forgotten resources (a temporary RDS instance left running for 6 months) — all caught by budget alarms within hours instead of weeks.
 
 **3. Minimum implementation:**
+
 ```hcl
 # Stack: Terraform + AWS Budgets + SNS → Slack
 resource "aws_budgets_budget" "monthly" {
@@ -2231,11 +2341,13 @@ Single budget at the account level hides per-service runaway under aggregate noi
 Implicit-assumption gap: cost is "the user's accounting problem", not generated code. LLMs scaffolding RDS, EKS, NAT Gateway have no awareness that a small misconfiguration can compound into thousands of dollars in days. Resource tagging is left to manual cleanup.
 
 **7. Sources (≥2 Tier-1 primary):**
-- AWS Docs: "Managing your costs with AWS Budgets" — https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-managing-costs.html — Tier 1
-- Google Cloud Architecture Framework: "Cost optimization" — https://cloud.google.com/architecture/framework/cost-optimization — Tier 1 (Google Cloud canonical operator-source)
-- AWS Well-Architected Framework: "Cost Optimization Pillar" — https://docs.aws.amazon.com/wellarchitected/latest/cost-optimization-pillar/ — Tier 1
+
+- AWS Docs: "Managing your costs with AWS Budgets" — <https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-managing-costs.html> — Tier 1
+- Google Cloud Architecture Framework: "Cost optimization" — <https://cloud.google.com/architecture/framework/cost-optimization> — Tier 1 (Google Cloud canonical operator-source)
+- AWS Well-Architected Framework: "Cost Optimization Pillar" — <https://docs.aws.amazon.com/wellarchitected/latest/cost-optimization-pillar/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 21 (IaC), Item 27 (NAT cost mention)
 - Conflicts with: none
 
@@ -2256,6 +2368,7 @@ Production, staging, and dev each live in a separate AWS account / GCP project /
 A single-account multi-env deployment shares one IAM/SCP boundary, one billing scope, one VPC default, and one explosion radius. A leaked dev IAM key in a single-account world has potential to delete prod resources; in a multi-account world, the dev IAM key has no IAM trust into prod accounts at all. The 2019 Capital One breach and many subsequent SaaS breaches reinforce: account boundaries are the strongest blast-radius control AWS provides.
 
 **3. Minimum implementation:**
+
 ```hcl
 # Stack: Terraform + AWS Organizations + Identity Center (SSO)
 resource "aws_organizations_organization" "this" {
@@ -2304,11 +2417,13 @@ Cross-account IAM trust must be explicit and tightly scoped (Item 7); over-broad
 Tutorial-era preference: every "deploy to AWS" tutorial uses one account. Multi-account is operational architecture rarely covered by code-gen, and it requires up-front bootstrap (Organizations setup, identity center) that LLMs view as "the user will set this up later".
 
 **7. Sources (≥2 Tier-1 primary):**
-- AWS Builders Library: "Workload isolation using shuffle-sharding" — https://aws.amazon.com/builders-library/workload-isolation-using-shuffle-sharding/ — Tier 1
-- AWS Docs: "AWS multi-account strategy" / Well-Architected — https://docs.aws.amazon.com/whitepapers/latest/organizing-your-aws-environment/organizing-your-aws-environment.html — Tier 1
-- CIS AWS Foundations Benchmark — https://www.cisecurity.org/benchmark/amazon_web_services — Tier 1
+
+- AWS Builders Library: "Workload isolation using shuffle-sharding" — <https://aws.amazon.com/builders-library/workload-isolation-using-shuffle-sharding/> — Tier 1
+- AWS Docs: "AWS multi-account strategy" / Well-Architected — <https://docs.aws.amazon.com/whitepapers/latest/organizing-your-aws-environment/organizing-your-aws-environment.html> — Tier 1
+- CIS AWS Foundations Benchmark — <https://www.cisecurity.org/benchmark/amazon_web_services> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 7 (OIDC scoping per account), Item 21 (IaC), Item 34 (cost)
 - Required for: Item 7 (per-environment role separation)
 
@@ -2329,6 +2444,7 @@ Cloud control-plane audit log (AWS CloudTrail organizational trail / GCP Cloud A
 Without an audit log of who did what in the cloud control plane, post-incident forensics is guessing. Without VPC flow logs, "did data exfiltrate via this NAT Gateway last Tuesday?" is unanswerable. Without structured app logs, on-call grep-fu replaces query-driven analysis. CIS AWS §3.x and CIS GCP / Azure equivalents all mandate audit logging; SOC 2 Type II audit explicitly tests it.
 
 **3. Minimum implementation:**
+
 ```hcl
 # Stack: Terraform + AWS CloudTrail org trail + S3 (in log-archive account) + flow logs
 resource "aws_cloudtrail" "org" {
@@ -2356,6 +2472,7 @@ resource "aws_flow_log" "vpc" {
   iam_role_arn    = aws_iam_role.flow_logs.arn
 }
 ```
+
 ```typescript
 // app/logger.ts — Stack: Node + pino
 import pino from 'pino';
@@ -2379,11 +2496,13 @@ Logs in the same account as the workloads they describe = tampering by an attack
 Implicit-assumption gap: LLMs treat cloud control-plane audit as "the cloud's job" and structured logging as "use console.log, fancy logging is overkill". The split (CloudTrail = control plane, Flow Logs = data plane, app logs = business events) is invisible without explicit prompting.
 
 **7. Sources (≥2 Tier-1 primary):**
-- CIS AWS Foundations Benchmark §3 — https://www.cisecurity.org/benchmark/amazon_web_services — Tier 1
-- AWS Docs: "AWS CloudTrail Organizations" — https://docs.aws.amazon.com/awscloudtrail/latest/userguide/creating-trail-organization.html — Tier 1
-- Google SRE Book Ch. 16 "Tracking Outages" — https://sre.google/sre-book/tracking-outages/ — Tier 1
+
+- CIS AWS Foundations Benchmark §3 — <https://www.cisecurity.org/benchmark/amazon_web_services> — Tier 1
+- AWS Docs: "AWS CloudTrail Organizations" — <https://docs.aws.amazon.com/awscloudtrail/latest/userguide/creating-trail-organization.html> — Tier 1
+- Google SRE Book Ch. 16 "Tracking Outages" — <https://sre.google/sre-book/tracking-outages/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: sre.md (log content + correlation), Item 35 (separate accounts)
 - Required for: incident response, security forensics
 
@@ -2404,6 +2523,7 @@ Production manifests reference container images by digest (`@sha256:...`) or by 
 `:latest` is non-deterministic. The tag points to a different image each time a new push moves it; pulling `:latest` on pod restart can pull a different image than the one currently running on a sibling pod, producing a pod fleet running mixed code with no rollback target. Kubernetes Docs explicitly warn against `:latest` for production. Twelve-Factor §V (build/release/run separation) mandates immutable releases.
 
 **3. Minimum implementation:**
+
 ```yaml
 # Stack: Kubernetes — pin by digest, not tag
 spec:
@@ -2425,11 +2545,13 @@ Old digests purged by registry retention before a rollback target window expires
 Tutorial-era preference: every "deploy with kubectl" tutorial uses `:latest`. LLMs reproduce. The digest-pinning convention requires tooling (`crane digest` / build-pipeline outputs the digest into the manifest) that LLMs don't auto-scaffold.
 
 **7. Sources (≥2 Tier-1 primary):**
-- Kubernetes Docs: "Images — Image names" — https://kubernetes.io/docs/concepts/containers/images/#image-names — Tier 1
-- Twelve-Factor App §V "Build, release, run" — https://12factor.net/build-release-run — Tier 1
-- CIS Docker Benchmark §4.7 "Do not use update instructions alone in the Dockerfile" — https://www.cisecurity.org/benchmark/docker — Tier 1
+
+- Kubernetes Docs: "Images — Image names" — <https://kubernetes.io/docs/concepts/containers/images/#image-names> — Tier 1
+- Twelve-Factor App §V "Build, release, run" — <https://12factor.net/build-release-run> — Tier 1
+- CIS Docker Benchmark §4.7 "Do not use update instructions alone in the Dockerfile" — <https://www.cisecurity.org/benchmark/docker> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 6 (pinned base), Item 9 (build-once), Item 18 (rollback)
 - Required for: Item 18 (rollback by digest)
 
@@ -2450,6 +2572,7 @@ For Deployments / StatefulSets with ≥2 replicas, declare `topologySpreadConstr
 Without topology spread, the K8s scheduler is free to place all 3 replicas on the same node — when the node fails or is drained for upgrade, you have zero healthy replicas until pods reschedule. Same logic at the AZ level: an AZ outage takes the whole service down. AWS Builders Library "Static stability using Availability Zones" anchors AZ-spread as the primary multi-AZ strategy.
 
 **3. Minimum implementation:**
+
 ```yaml
 # Stack: Kubernetes
 spec:
@@ -2476,11 +2599,13 @@ spec:
 Training-data underrepresentation: `topologySpreadConstraints` is K8s 1.18+ (2020) and rarely featured in starter deployment YAML. LLMs default to no spread, then occasionally fall back to legacy `podAntiAffinity` which has confusing semantics.
 
 **7. Sources (≥2 Tier-1 primary):**
-- Kubernetes Docs: "Pod Topology Spread Constraints" — https://kubernetes.io/docs/concepts/scheduling-eviction/topology-spread-constraints/ — Tier 1
-- AWS Builders Library: "Static stability using Availability Zones" — https://aws.amazon.com/builders-library/static-stability-using-availability-zones/ — Tier 1
-- Google SRE Book Ch. 22 "Addressing Cascading Failures" — https://sre.google/sre-book/addressing-cascading-failures/ — Tier 1
+
+- Kubernetes Docs: "Pod Topology Spread Constraints" — <https://kubernetes.io/docs/concepts/scheduling-eviction/topology-spread-constraints/> — Tier 1
+- AWS Builders Library: "Static stability using Availability Zones" — <https://aws.amazon.com/builders-library/static-stability-using-availability-zones/> — Tier 1
+- Google SRE Book Ch. 22 "Addressing Cascading Failures" — <https://sre.google/sre-book/addressing-cascading-failures/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 16 (PDB), Item 13 (resources)
 - Required for: Item 16 (PDB only meaningful with spread)
 
@@ -2501,6 +2626,7 @@ Risky deploys (those touching auth, payments, or schema-coupled code) ship to ~5
 A bug deployed to 100% of traffic at once produces 100% impact for the duration of "detect → decide → rollback" — typically 5-15 min. A canary contains the same bug to 5% impact for the same duration. AWS Builders Library "Automating safe, hands-off deployments" anchors this; Netflix's well-documented canary practices (Spinnaker, Kayenta) show automated SLI-driven gates as the operational norm at scale.
 
 **3. Minimum implementation:**
+
 ```yaml
 # Stack: Argo Rollouts (Kubernetes)
 apiVersion: argoproj.io/v1alpha1
@@ -2548,11 +2674,13 @@ Inject a 1% error rate into a canary build → analysis template fails → rollo
 Implicit-assumption gap: canary requires both the deployment-controller (Argo Rollouts) AND the metrics provider (Prometheus) AND the SLI definitions (sre.md) AND the rollback hook (Item 18). LLMs scaffold each in isolation but rarely wire all four together.
 
 **7. Sources (≥2 Tier-1 primary):**
-- AWS Builders Library: "Automating safe, hands-off deployments" — https://aws.amazon.com/builders-library/automating-safe-hands-off-deployments/ — Tier 1
-- Google SRE Book Ch. 8 "Release Engineering" — https://sre.google/sre-book/release-engineering/ — Tier 1
-- Netflix TechBlog: "Automated Canary Analysis at Netflix with Kayenta" — https://netflixtechblog.com/automated-canary-analysis-at-netflix-with-kayenta-3260bc7acc69 — Tier 1
+
+- AWS Builders Library: "Automating safe, hands-off deployments" — <https://aws.amazon.com/builders-library/automating-safe-hands-off-deployments/> — Tier 1
+- Google SRE Book Ch. 8 "Release Engineering" — <https://sre.google/sre-book/release-engineering/> — Tier 1
+- Netflix TechBlog: "Automated Canary Analysis at Netflix with Kayenta" — <https://netflixtechblog.com/automated-canary-analysis-at-netflix-with-kayenta-3260bc7acc69> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 17 (rolling), Item 18 (rollback), sre.md (SLI definition)
 - Required for: extends Item 17 with safety gate
 
@@ -2570,6 +2698,7 @@ Implicit-assumption gap: canary requires both the deployment-controller (Argo Ro
 Application stateless components run in ≥2 regions; database has cross-region read replicas (Aurora Global Database, RDS cross-region replicas) with a tested promote-and-fail-over procedure. DNS failover via Route53 health checks (or equivalent), with TTL ≤60 s on the failover record during incidents. Static assets served via global CDN. Region failover is rehearsed annually.
 
 **Canonical RPO/RTO contract (binding, `core/_conflict-resolutions.md`):**
+
 - Active-passive (this item's default): **RPO ≤ 5 minutes**, **RTO ≤ 30 minutes**.
 - Active-active alternative (covered by architect.md Item 32): RPO < 1 min, RTO ≤ 5 min.
 
@@ -2577,6 +2706,7 @@ Application stateless components run in ≥2 regions; database has cross-region 
 Single-region deployment trusts a single AWS region (or single GCP region) as a unit of unavailability. Real regional outages happen multiple times per year per cloud (us-east-1 has had multi-hour outages every year of the last five). Without multi-region, those incidents are total outages; with multi-region active-passive, they are 5-15 min DNS-failover blips. AWS Builders Library "Static stability" and Cloudflare's outage analyses both anchor multi-region as the only credible defense for high-availability requirements.
 
 **3. Minimum implementation:**
+
 ```hcl
 # Stack: Terraform + AWS Aurora Global + Route53 health-check failover
 resource "aws_rds_global_cluster" "this" {
@@ -2622,11 +2752,13 @@ Annual game-day: simulate primary-region failure (block traffic at network level
 Path-of-least-resistance bias: multi-region is several orders of magnitude more setup than single-region. LLMs default to single-region and don't volunteer the trade-off ("would you like to defend against regional outages?"). Users who don't know to ask, don't get this.
 
 **7. Sources (≥2 Tier-1 primary):**
-- AWS Builders Library: "Static stability using Availability Zones" — https://aws.amazon.com/builders-library/static-stability-using-availability-zones/ — Tier 1
-- AWS Docs: "Aurora Global Database" — https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database.html — Tier 1
-- Google SRE Workbook Ch. 9 "Incident Response" — https://sre.google/workbook/incident-response/ — Tier 1
+
+- AWS Builders Library: "Static stability using Availability Zones" — <https://aws.amazon.com/builders-library/static-stability-using-availability-zones/> — Tier 1
+- AWS Docs: "Aurora Global Database" — <https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database.html> — Tier 1
+- Google SRE Workbook Ch. 9 "Incident Response" — <https://sre.google/workbook/incident-response/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 25 (backups), database.md (replication), Item 18 (rollback)
 - Required for: SLA commitments above 99.95%
 
@@ -2647,6 +2779,7 @@ A scheduled CI job (daily or every 6 h) runs `terraform plan` against prod state
 Click-ops drift accumulates silently. Three months in, a `terraform apply` to make a small change wants to revert eleven untracked changes — the engineer hits `yes` to ship the small change, and accidentally undoes prod fixes the team forgot they made. Drift detection catches this within hours.
 
 **3. Minimum implementation:**
+
 ```yaml
 # .github/workflows/drift.yml — Stack: GitHub Actions + Terraform
 on:
@@ -2686,11 +2819,13 @@ Manually create a tag on an EC2 instance via AWS Console → next drift run prod
 Implicit-assumption gap: scheduled drift checks are operational scaffolding, not deploy logic. LLMs scaffold the deploy pipeline and stop there.
 
 **7. Sources (≥2 Tier-1 primary):**
-- HashiCorp Docs: "Manage drift in your infrastructure" — https://developer.hashicorp.com/terraform/tutorials/state/resource-drift — Tier 1
-- AWS Docs: "AWS Config rules for IaC drift detection" — https://docs.aws.amazon.com/config/latest/developerguide/evaluate-config.html — Tier 1
-- Google SRE Workbook Ch. 14 — https://sre.google/workbook/configuration-specifics/ — Tier 1
+
+- HashiCorp Docs: "Manage drift in your infrastructure" — <https://developer.hashicorp.com/terraform/tutorials/state/resource-drift> — Tier 1
+- AWS Docs: "AWS Config rules for IaC drift detection" — <https://docs.aws.amazon.com/config/latest/developerguide/evaluate-config.html> — Tier 1
+- Google SRE Workbook Ch. 14 — <https://sre.google/workbook/configuration-specifics/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 21 (IaC), Item 22 (state), Item 23 (plan on PR)
 - Required for: catching click-ops violations against Item 21
 
@@ -2711,6 +2846,7 @@ A scheduled job (weekly or monthly) takes a prod database snapshot, runs an anon
 Staging full of synthetic clean data hides bugs that only appear with prod-shape data: corner-case unicode, NULL fields nobody uses, partition skew, sequence values past 32-bit. A `LIMIT 100` query that runs in 5 ms on staging takes 30 s in prod because the planner picks a different index — only catchable with prod-shape staging. GDPR / SOC 2 mandate that the anonymization be a hard barrier, not an honor system.
 
 **3. Minimum implementation:**
+
 ```yaml
 # .github/workflows/refresh-staging.yml — Stack: GitHub Actions + pg_dump + anonymizer
 on:
@@ -2738,6 +2874,7 @@ jobs:
           # 5. Wipe and reload staging
           pg_dump "$SCRATCH_DSN" | psql "$STAGING_DSN_REINIT"
 ```
+
 ```sql
 -- anonymize/users.sql — Stack: Postgres (pgcrypto for HMAC)
 UPDATE users SET
@@ -2760,11 +2897,13 @@ Verification SQL must pass: `SELECT count(*) FROM users WHERE email ~* '^[^@]+@(
 Path-of-least-resistance bias: LLMs scaffold staging with seed data (e.g., `seed.sql` with 10 fake rows), not with prod-shape refreshes. Anonymization pipelines are domain-specific data engineering and outside typical code-gen scope.
 
 **7. Sources (≥2 Tier-1 primary):**
-- Twelve-Factor App §X "Dev/prod parity" — https://12factor.net/dev-prod-parity — Tier 1
-- GDPR Article 4(5) (pseudonymization definition) — https://gdpr-info.eu/art-4-gdpr/ — Tier 1
-- AWS Builders Library: "Going faster with continuous delivery" (env parity discussion) — https://aws.amazon.com/builders-library/going-faster-with-continuous-delivery/ — Tier 1
+
+- Twelve-Factor App §X "Dev/prod parity" — <https://12factor.net/dev-prod-parity> — Tier 1
+- GDPR Article 4(5) (pseudonymization definition) — <https://gdpr-info.eu/art-4-gdpr/> — Tier 1
+- AWS Builders Library: "Going faster with continuous delivery" (env parity discussion) — <https://aws.amazon.com/builders-library/going-faster-with-continuous-delivery/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 20 (env parity), database.md (PII handling), security.md (data classification)
 - Conflicts with: never copy raw prod to lower envs
 
@@ -2785,6 +2924,7 @@ In addition to in-cloud backups (Item 25), a periodic encrypted dump is shipped 
 A full AWS account compromise (e.g., 2024 LinkedIn-scale credential dump) gives the attacker access to all backups in that account. Cross-region copy (Item 25) is still in the same account/cloud and same trust domain. Off-cloud archive defeats this single-trust-domain failure mode — it requires compromising two providers/credentials simultaneously, which is practically much harder.
 
 **3. Minimum implementation:**
+
 ```yaml
 # .github/workflows/offcloud-backup.yml — Stack: GitHub Actions + AWS S3 → Backblaze B2
 on:
@@ -2817,11 +2957,13 @@ Quarterly drill restores from off-cloud archive, decrypts with the separate key,
 Implicit-assumption gap: backups within one cloud are "the same as backups in two clouds" in LLM mental models. Cross-provider key management is operational sophistication that LLMs rarely volunteer.
 
 **7. Sources (≥2 Tier-1 primary):**
-- GitLab postmortem (2017) — https://about.gitlab.com/blog/2017/02/10/postmortem-of-database-outage-of-january-31/ — Tier 1
-- NIST SP 800-209 "Storage Infrastructure Security" — https://csrc.nist.gov/pubs/sp/800/209/final — Tier 1
-- AWS Docs: "Cross-account, cross-region backup with AWS Backup" — https://docs.aws.amazon.com/aws-backup/latest/devguide/cross-region-backup.html — Tier 1
+
+- GitLab postmortem (2017) — <https://about.gitlab.com/blog/2017/02/10/postmortem-of-database-outage-of-january-31/> — Tier 1
+- NIST SP 800-209 "Storage Infrastructure Security" — <https://csrc.nist.gov/pubs/sp/800/209/final> — Tier 1
+- AWS Docs: "Cross-account, cross-region backup with AWS Backup" — <https://docs.aws.amazon.com/aws-backup/latest/devguide/cross-region-backup.html> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 25 (backups), Item 26 (drills)
 - Required for: ransomware-resistance posture
 
@@ -2842,6 +2984,7 @@ Each PR triggers creation of a fully working environment (DB + app + worker, sca
 Without preview environments, code review = reading diffs. Stakeholders see the change only after merge, on staging, with a 1-hop-back loop to fix issues. Vercel and Netlify productized this exact pattern; their adoption data shows 5-10x faster review cycles for frontend-heavy products.
 
 **3. Minimum implementation:**
+
 ```yaml
 # Stack: GitHub Actions + Helm + per-PR namespace
 on: [pull_request]
@@ -2877,11 +3020,13 @@ Open a PR, observe URL in PR comment within 5 min. Visit URL — feature works. 
 Training-data underrepresentation: preview-env infrastructure is a 2020+ practice, mostly captured in Vercel/Netlify product blogs (not in tutorials). LLMs scaffold staging-only setups by default.
 
 **7. Sources (≥2 Tier-1 primary):**
+
 - DORA / Accelerate Ch. 4 (deployment frequency, lead time) — Tier 1
-- GitHub Docs: "Deploying with GitHub Actions" — https://docs.github.com/en/actions/deployment — Tier 1
-- AWS Builders Library: "Going faster with continuous delivery" — https://aws.amazon.com/builders-library/going-faster-with-continuous-delivery/ — Tier 1
+- GitHub Docs: "Deploying with GitHub Actions" — <https://docs.github.com/en/actions/deployment> — Tier 1
+- AWS Builders Library: "Going faster with continuous delivery" — <https://aws.amazon.com/builders-library/going-faster-with-continuous-delivery/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 9 (build-once), Item 20 (env parity)
 - Conflicts with: per-PR resource cost vs cluster capacity
 
@@ -2902,6 +3047,7 @@ CI runs a license scanner (FOSSA, ScanCode, or `license-checker` for npm) over a
 Pulling in an AGPL library transitively (deep in `node_modules`) and shipping it to customers triggers AGPL's network-use viral clause — your entire codebase becomes potentially obligated to publish source. Resolving "we shipped AGPL inadvertently" is months of legal review and dep-replacement. The OWASP and SLSA frameworks both recommend license inventory as a Day-1 control.
 
 **3. Minimum implementation:**
+
 ```yaml
 # Stack: GitHub Actions + license-checker
 - run: |
@@ -2925,11 +3071,13 @@ Add a known-AGPL package to a test branch → CI fails with the offending licens
 Implicit-assumption gap: license compliance is "the user's lawyer's job". LLMs rarely volunteer license-scan steps in CI.
 
 **7. Sources (≥2 Tier-1 primary):**
-- NIST SP 800-204D §3 — https://csrc.nist.gov/pubs/sp/800/204/d/final — Tier 1
-- Open Source Security Foundation (OpenSSF) "Concise Guide for Developing More Secure Software" — https://github.com/ossf/wg-best-practices-os-developers/blob/main/docs/Concise-Guide-for-Developing-More-Secure-Software.md — Tier 1
-- SPDX Specification — https://spdx.dev/specifications/ — Tier 1
+
+- NIST SP 800-204D §3 — <https://csrc.nist.gov/pubs/sp/800/204/d/final> — Tier 1
+- Open Source Security Foundation (OpenSSF) "Concise Guide for Developing More Secure Software" — <https://github.com/ossf/wg-best-practices-os-developers/blob/main/docs/Concise-Guide-for-Developing-More-Secure-Software.md> — Tier 1
+- SPDX Specification — <https://spdx.dev/specifications/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 31 (deps), Item 32 (SBOM)
 - Required for: closed-source distribution compliance
 
@@ -2950,6 +3098,7 @@ A service mesh provides identity-based mTLS between every pod, fine-grained traf
 With <10 services, the service mesh's own complexity (sidecar injection, mTLS cert lifecycle, mesh control plane HA, debug-tooling literacy) is a larger production-risk surface than the problem it solves. Above ~20 services, manual mTLS / per-pair AuthZ becomes infeasible and a mesh pays back. Premature mesh adoption is one of the most-cited operational regrets in CNCF survey data; deferring is the right Day-1 call for almost every greenfield SaaS.
 
 **3. Minimum implementation (when later adopted):**
+
 ```yaml
 # Stack: Linkerd minimal install (when triggered)
 # linkerd install --crds | kubectl apply -f -
@@ -2973,11 +3122,13 @@ Sidecar resource overhead 50-200 MB / pod adds up at scale. Mesh CRDs (TrafficSp
 Stack-default mismatch: LLMs sometimes over-recommend service mesh for simple 3-service projects because mesh appears in modern K8s tutorials. The deferral call (don't add until ≥20 services) is the harder judgment.
 
 **7. Sources (≥2 Tier-1 primary):**
-- CNCF: "Service Mesh: Adoption" survey reports — https://www.cncf.io/reports/ — Tier 1
-- Linkerd Docs — https://linkerd.io/2/getting-started/ — Tier 1
-- Istio Docs — https://istio.io/latest/docs/ — Tier 1
+
+- CNCF: "Service Mesh: Adoption" survey reports — <https://www.cncf.io/reports/> — Tier 1
+- Linkerd Docs — <https://linkerd.io/2/getting-started/> — Tier 1
+- Istio Docs — <https://istio.io/latest/docs/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 11 (sigstore, complementary trust at admission), security.md (AuthN/AuthZ between services)
 - Conflicts with: simplicity bias for early-stage products
 
@@ -2998,6 +3149,7 @@ Cluster state is declared in a git repo. ArgoCD / Flux runs in-cluster, watches 
 GitOps shines at multi-cluster scale: one git repo can declare 20 clusters' state, reconciliation is consistent, and cluster RBAC for the controller is far smaller than CI-write IAM into 20 clusters. For a single cluster with a small team, push-based deploys (Item 9) are simpler and equally safe. Premature GitOps adds a control-plane component (ArgoCD HA) that itself needs operating.
 
 **3. Minimum implementation (when later adopted):**
+
 ```yaml
 # Stack: ArgoCD ApplicationSet (when triggered)
 apiVersion: argoproj.io/v1alpha1
@@ -3032,11 +3184,13 @@ Manually `kubectl edit` a Deployment image tag → ArgoCD reverts within minutes
 Stack-default mismatch: LLMs see GitOps in K8s tutorials as "the modern way" and recommend it for one-cluster setups where it's pure overhead. The deferral discipline is harder.
 
 **7. Sources (≥2 Tier-1 primary):**
-- CNCF: "OpenGitOps Principles v1.0" — https://opengitops.dev/ — Tier 1
-- ArgoCD Docs — https://argo-cd.readthedocs.io/ — Tier 1
-- Google SRE Workbook Ch. 14 "Configuration Specifics" — https://sre.google/workbook/configuration-specifics/ — Tier 1
+
+- CNCF: "OpenGitOps Principles v1.0" — <https://opengitops.dev/> — Tier 1
+- ArgoCD Docs — <https://argo-cd.readthedocs.io/> — Tier 1
+- Google SRE Workbook Ch. 14 "Configuration Specifics" — <https://sre.google/workbook/configuration-specifics/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 9 (build-once), Item 21 (IaC)
 - Conflicts with: simple push-based CI deploy at small scale
 
@@ -3057,6 +3211,7 @@ A platform that owns progressive rollouts (canary, blue/green, experiment) acros
 For a single service or two, the per-service Item 39 minimum is sufficient. At fleet scale, every team writes its own canary YAML; a platform abstracts this with a uniform analysis-template library and consistent rollback semantics. Premature adoption forces the team to learn the platform when it's not yet earning its complexity.
 
 **3. Minimum implementation (when later adopted):**
+
 ```yaml
 # Stack: Argo Rollouts library AnalysisTemplates (cluster-wide)
 apiVersion: argoproj.io/v1alpha1
@@ -3087,11 +3242,13 @@ Cluster-wide template referenced by ≥3 services. Inject error rate above thres
 Training-data underrepresentation: progressive delivery as a platform layer is a 2022+ practice. LLMs scaffold per-service rollout YAML at best.
 
 **7. Sources (≥2 Tier-1 primary):**
-- CNCF Argo Rollouts Docs — https://argo-rollouts.readthedocs.io/ — Tier 1
-- Netflix TechBlog: "Automated Canary Analysis at Netflix with Kayenta" — https://netflixtechblog.com/automated-canary-analysis-at-netflix-with-kayenta-3260bc7acc69 — Tier 1
-- AWS Builders Library: "Automating safe, hands-off deployments" — https://aws.amazon.com/builders-library/automating-safe-hands-off-deployments/ — Tier 1
+
+- CNCF Argo Rollouts Docs — <https://argo-rollouts.readthedocs.io/> — Tier 1
+- Netflix TechBlog: "Automated Canary Analysis at Netflix with Kayenta" — <https://netflixtechblog.com/automated-canary-analysis-at-netflix-with-kayenta-3260bc7acc69> — Tier 1
+- AWS Builders Library: "Automating safe, hands-off deployments" — <https://aws.amazon.com/builders-library/automating-safe-hands-off-deployments/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 39 (canary), Item 18 (rollback), sre.md (SLI)
 - Conflicts with: per-service ad-hoc canary at small scale
 
@@ -3112,6 +3269,7 @@ The architectural commitment to ship every blast-radius feature behind a runtime
 Knight Capital Group, 1 August 2012 — $440M lost in 45 minutes because a partial deploy left the dormant `Power Peg` code path reachable on one of eight servers, and there was no runtime kill. The deploy engineers had to ship code changes (recompile, redeploy) while the firm hemorrhaged $10M/minute. SEC Administrative Release 34-70694 documents the absence of a single-action runtime disable as the primary control failure. Modern equivalents: Robinhood March 2020 (rollout went sideways, redeploy required to disable), GitHub October 2018 (bad deploy disabling pull-request UI for hours because the disable required a code revert). Without `expires_at` enforcement, flag debt compounds — an enterprise codebase with 800 ancient flags is a known-bad shape (LinkedIn published this exact lesson in 2017), where every code path has 2^N implicit configurations no human has tested. Without a quarterly drill, the kill switch is theoretical: a flag platform that has never been flipped in anger during peacetime will not be flipped correctly during an incident at 3 AM.
 
 **3. Minimum implementation:**
+
 ```typescript
 // Stack: TypeScript / Node + OpenFeature SDK + Unleash provider (self-hosted)
 // File: src/lib/flags.ts
@@ -3163,12 +3321,14 @@ Manual drill: in staging, set `checkout.use-new-pricing-engine` to 50% rollout. 
 Path-of-least-resistance bias: LLMs scaffold `if (process.env.FEATURE_NEW_PRICING === 'true')` env-flag patterns because they appear in every "how to add feature flags in Node" tutorial. That pattern requires a redeploy to flip — i.e. it is not a kill switch, it is config-as-code. The OpenFeature spec, deterministic bucketing, expiry policies, and quarterly drills are operational practices that exist almost entirely in production-engineering postmortems, not in code-generation training data. A second mode is implicit-assumption gap: when the LLM does generate `LaunchDarkly.client.boolVariation(...)`, it picks an arbitrary user or request key, not `tenant_id`, breaking deterministic per-tenant ramp.
 
 **7. Sources (≥2 Tier-1 primary):**
-- US SEC Administrative Release 34-70694 (Knight Capital settlement) — https://www.sec.gov/litigation/admin/2013/34-70694.pdf — Tier 1
-- OpenFeature specification (CNCF Sandbox) — https://openfeature.dev/specification/ — Tier 1
-- Unleash documentation: "Best practices for feature flag management" — https://docs.getunleash.io/topics/feature-flags/best-practices-using-feature-flags-at-scale — Tier 1
-- Martin Fowler: "Feature Toggles (aka Feature Flags)" — https://martinfowler.com/articles/feature-toggles.html — Tier 2 (supplementary, vocabulary anchor)
+
+- US SEC Administrative Release 34-70694 (Knight Capital settlement) — <https://www.sec.gov/litigation/admin/2013/34-70694.pdf> — Tier 1
+- OpenFeature specification (CNCF Sandbox) — <https://openfeature.dev/specification/> — Tier 1
+- Unleash documentation: "Best practices for feature flag management" — <https://docs.getunleash.io/topics/feature-flags/best-practices-using-feature-flags-at-scale> — Tier 1
+- Martin Fowler: "Feature Toggles (aka Feature Flags)" — <https://martinfowler.com/articles/feature-toggles.html> — Tier 2 (supplementary, vocabulary anchor)
 
 **8. Cross-references:**
+
 - See also: architect.md Item 39 (the architectural kill-switch commitment — this item implements its rollout facet); Item 39 of this file (canary releases); Item 17 (rolling deploy); Item 48 (progressive delivery platform); sre.md Item 22 (incident command).
 - Conflicts with: env-var-based feature flags as the primary mechanism (those become Item 33's domain — true config, not feature flags).
 - Required for: any state-changing feature in the codebase per architect.md Item 39's commitment.
@@ -3190,6 +3350,7 @@ No production secret — and `DATABASE_URL`, `REDIS_URL`, `MONGODB_URI`, `RABBIT
 A baked-in secret travels everywhere the image travels: into the registry (where every collaborator with pull access can `docker history` it), into every node's local image cache, into every backup of the registry, into every developer laptop that ran `docker pull` during debugging. The Toyota 2023 disclosure (around 300k connection strings exposed via an over-permissive cloud setting on assets that included container artifacts — Asahi Shimbun reporting 12 May 2023) is the high-profile case. The structural class is far broader: every security audit at Series-A+ surfaces ≥1 image with a hardcoded secret, and the standard remediation cycle (rotate the secret, rebuild every consumer, force registry re-pull, audit the previous N months of pulls) is multi-week work that should never have been necessary. Build-time/run-time conflation has its own incident history: secrets passed via `--build-arg` are visible in `docker history` even after the layer they came from is squashed if any subsequent `RUN` referenced them. Codecov 2021 illustrates the analogue at the CI side (env vars exfiltrated from CI build env), and CircleCI 2023 again — the lesson is consistent: secrets in build-time are secrets at rest forever.
 
 **3. Minimum implementation:**
+
 ```dockerfile
 # Stack: Docker BuildKit (DOCKER_BUILDKIT=1 default since 23.0)
 # Dockerfile — multi-stage; no ENV secret, BuildKit secret mount for genuinely build-time secrets.
@@ -3251,12 +3412,14 @@ Pull the production image from the registry into a sandbox: `docker pull <regist
 Tutorial-era preference: every introductory Docker walkthrough on the open web shows `ENV DATABASE_URL=postgres://app:pass@db:5432/app` for "convenience"; the compose-file companion sets it the same way. The pattern is overwhelmingly represented in training corpora. BuildKit secret mounts (`RUN --mount=type=secret,...`) became stable and well-documented only post-2020 and remain underrepresented. Multi-stage builds with separate build-time and run-time secret stories show up in production codebases and security postmortems, not in tutorials. A secondary mode is implicit-assumption gap: when the LLM defers secret handling, it usually defers to "configure it in your hosting platform's env-var UI" — which is correct *if* the hosting platform does runtime injection (Fly.io, Render do; some K8s deployments don't), but the LLM rarely flags that distinction.
 
 **7. Sources (≥2 Tier-1 primary):**
-- AWS Builders Library: "Reliability, constant work, and a good cup of coffee" (on the constant-work pattern; section on configuration injection) — https://aws.amazon.com/builders-library/reliability-and-constant-work/ — Tier 1
-- Docker Documentation: "Build secrets" (BuildKit `--mount=type=secret`) — https://docs.docker.com/build/building/secrets/ — Tier 1
-- Twelve-Factor App, §III "Config" — https://12factor.net/config — Tier 1
-- NIST SP 800-190 "Application Container Security Guide" §4.2.4 (image secret hygiene) — https://csrc.nist.gov/pubs/sp/800/190/final — Tier 1
+
+- AWS Builders Library: "Reliability, constant work, and a good cup of coffee" (on the constant-work pattern; section on configuration injection) — <https://aws.amazon.com/builders-library/reliability-and-constant-work/> — Tier 1
+- Docker Documentation: "Build secrets" (BuildKit `--mount=type=secret`) — <https://docs.docker.com/build/building/secrets/> — Tier 1
+- Twelve-Factor App, §III "Config" — <https://12factor.net/config> — Tier 1
+- NIST SP 800-190 "Application Container Security Guide" §4.2.4 (image secret hygiene) — <https://csrc.nist.gov/pubs/sp/800/190/final> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 24 (cloud secret manager at runtime — this item is the image-side rule that complements 24's runtime-side rule); Item 7 (OIDC for CI cloud creds); Item 11 (image signing — sign only after secret-scan passes); Item 33 (config validation at startup); security.md Item 19 (gitleaks on the repo) and Item 20 (runtime secret manager).
 - Conflicts with: none. Reinforces Item 24 by closing the image-bake loophole.
 - Required for: every image promoted past CI.
@@ -3278,6 +3441,7 @@ Every `uses:` in every `.github/workflows/*.yml` and every reusable workflow / c
 The tj-actions/changed-files supply-chain compromise (March 2025) is the headline case: a maintainer's compromised PAT was used to retag every recent release of `tj-actions/changed-files` to a malicious commit that exfiltrated secrets to an attacker-controlled endpoint. Approximately 23,000 repositories using `@v44` (a mutable tag) executed the malicious payload; repositories using SHA-pins were unaffected. CISA Alert AA25-077A and GitHub Security Advisory GHSA-mrrh-fwg8-r2c3 document the incident. The class is older than tj-actions: Codecov bash uploader compromise (April 2021) — a compromised CI-side script exfiltrated env vars (which is also why Item 50 matters); SolarWinds Orion (2020) — the canonical supply-chain trust failure. SHA-pinning is the standard mitigation cited by every post-Codecov retrospective and is mandatory in NIST SP 800-204D §3.1 "Source code integrity" and OpenSSF Scorecard's `Pinned-Dependencies` check. Mutable tags are convenient (no manual bump) but they delegate trust to the publisher's PAT hygiene, which has demonstrably failed at high-profile scale at least twice in 24 months.
 
 **3. Minimum implementation:**
+
 ```yaml
 # .github/workflows/example.yml — Stack: GitHub Actions
 # Every `uses:` is a 40-char SHA. The trailing comment carries the version for human review.
@@ -3348,12 +3512,14 @@ Run the lint workflow against a PR that introduces `uses: tj-actions/changed-fil
 Tutorial-era preference: every GitHub Actions tutorial on the public web uses `@v4` or `@main` because that is what `actions/checkout`'s own README shows in its quickstart; SHA-pinning lives in compliance documents, security postmortems, and OpenSSF Scorecard rationale — corpora that overlap weakly with the typical "how do I CI a Node project" prompt. A secondary mode is path-of-least-resistance: SHA-pinning produces visually noisy YAML (`@b4ffde65...` vs `@v4`); LLMs optimize for readable scaffolding output, not for production-engineering invariants. The effect is asymmetric — LLMs essentially never generate SHA pins by default, but accept SHA pins reliably when explicitly instructed.
 
 **7. Sources (≥2 Tier-1 primary):**
-- CISA Alert AA25-077A: "Supply Chain Compromise of Third-Party tj-actions/changed-files" — https://www.cisa.gov/news-events/cybersecurity-advisories/aa25-077a — Tier 1
-- GitHub Security Lab: "Security hardening for GitHub Actions" — https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions#using-third-party-actions — Tier 1
-- OpenSSF Scorecard: "Pinned-Dependencies" check rationale — https://github.com/ossf/scorecard/blob/main/docs/checks.md#pinned-dependencies — Tier 1
-- NIST SP 800-204D §3.1 "Source code integrity" — https://csrc.nist.gov/pubs/sp/800/204/d/final — Tier 1
+
+- CISA Alert AA25-077A: "Supply Chain Compromise of Third-Party tj-actions/changed-files" — <https://www.cisa.gov/news-events/cybersecurity-advisories/aa25-077a> — Tier 1
+- GitHub Security Lab: "Security hardening for GitHub Actions" — <https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions#using-third-party-actions> — Tier 1
+- OpenSSF Scorecard: "Pinned-Dependencies" check rationale — <https://github.com/ossf/scorecard/blob/main/docs/checks.md#pinned-dependencies> — Tier 1
+- NIST SP 800-204D §3.1 "Source code integrity" — <https://csrc.nist.gov/pubs/sp/800/204/d/final> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 31 (Renovate / Dependabot — this item piggybacks on the same automation); Item 7 (OIDC for cloud creds reduces blast radius if a malicious Action exfiltrates env); Item 11 (Sigstore signing — first-party trust at the artifact end); Item 32 (SBOM — knowing what ran is the precondition to knowing what was compromised); security.md Item 19 (secrets in repo).
 - Conflicts with: none. The cost is reviewer eyeball-noise on YAML diffs, paid back the first time a tag-rewrite incident happens.
 - Required for: any CI that holds secrets or has push access to a registry / cloud account.
@@ -3375,6 +3541,7 @@ Item 29 of this file establishes registrar-lock + MFA on the registrar account. 
 Marketo June 2017: `marketo.com` expired. Multi-day P0 incident, customer-facing outage, while the operations team scrambled to re-register and fight propagation. Microsoft Teams 23 January 2020: TLS certificate expired, global Teams outage for hours during early COVID work-from-home peak — Microsoft confirmed certificate-renewal failure as root cause. Foursquare 2010, HBO Max 2020 (`hbomax.com` lapsed briefly), Sony PlayStation Network 2015 (`psn.com` certificate). The pattern repeats because the domain-renewal email is hostile UX (looks like spam, often *is* spam-routed), the credit card on file rotates without anyone updating the registrar, and the org never tested the failure mode. ICANN's grace-period structure means an expired domain typically remains technically recoverable for 30+45 days but during that window NS records may be parked, MX records may bounce all email (including the email needed to recover account access), and DNSSEC chains may be broken. The TLS cert variant is structurally identical: ACM auto-renew (Item 28) requires the DNS validation record to remain in Route53; if Route53 has drifted (Item 41) or the IAM role has been narrowed in a refactor, renewal fails silently 60-30 days before expiry. Without an *independent* monitoring signal, the first warning is the global outage.
 
 **3. Minimum implementation:**
+
 ```hcl
 # Stack: Terraform + Cloudflare Registrar (or Route53 Domains, or Gandi via terraform-provider-gandi)
 # File: infra/registrar.tf
@@ -3449,13 +3616,15 @@ Three checks. (i) Manually trigger the `workflow_dispatch` for `domain-expiry-wa
 Implicit-assumption gap: domain operations are routinely treated as "the user's GoDaddy account problem" by code-generation systems — outside the codebase boundary. LLMs scaffold `cloudflare_record` resources and `aws_acm_certificate` resources but never generate the *monitoring* code, because the failure mode they need to imagine is "an external accounting/billing system breaks something nobody has logged into in 11 months". Tutorial corpora cover registrar setup once and then move on; renewal monitoring exists in SRE postmortems and ICANN guidance, neither of which dominates the average code-generation prompt context. A secondary mode is path-of-least-resistance: even when prompted for "domain best practices", LLMs return a tidy list of registrar features (lock, MFA, DNSSEC) and stop short of generating the cron-based whois probe, which is the actual production-engineering deliverable.
 
 **7. Sources (≥2 Tier-1 primary):**
-- ICANN: "Expired Registration Recovery Policy" — https://www.icann.org/resources/pages/errp-2013-02-28-en — Tier 1
-- ICANN: "Registry Lock services" reference (SAC-040) — https://www.icann.org/en/system/files/files/sac-040-en.pdf — Tier 1
-- AWS Builders Library: "Static stability using Availability Zones" (the static-stability principle that motivates out-of-band renewal monitoring) — https://aws.amazon.com/builders-library/static-stability-using-availability-zones/ — Tier 1
-- Let's Encrypt: "Certificate renewal" docs (monitoring guidance) — https://letsencrypt.org/docs/integration-guide/#monitor-renewals — Tier 1
-- Microsoft: "Microsoft Teams outage on Feb 3, 2020" public post — https://docs.microsoft.com/en-us/microsoftteams/troubleshoot/teams-administration/teams-outage-feb-2020 — Tier 1 (postmortem)
+
+- ICANN: "Expired Registration Recovery Policy" — <https://www.icann.org/resources/pages/errp-2013-02-28-en> — Tier 1
+- ICANN: "Registry Lock services" reference (SAC-040) — <https://www.icann.org/en/system/files/files/sac-040-en.pdf> — Tier 1
+- AWS Builders Library: "Static stability using Availability Zones" (the static-stability principle that motivates out-of-band renewal monitoring) — <https://aws.amazon.com/builders-library/static-stability-using-availability-zones/> — Tier 1
+- Let's Encrypt: "Certificate renewal" docs (monitoring guidance) — <https://letsencrypt.org/docs/integration-guide/#monitor-renewals> — Tier 1
+- Microsoft: "Microsoft Teams outage on Feb 3, 2020" public post — <https://docs.microsoft.com/en-us/microsoftteams/troubleshoot/teams-administration/teams-outage-feb-2020> — Tier 1 (postmortem)
 
 **8. Cross-references:**
+
 - See also: Item 28 (TLS termination + ACM auto-renewal — this item is the *monitoring* of 28's automation); Item 29 (registrar-lock + MFA — this item adds the renewal-and-expiry layer on top); Item 41 (drift detection — Route53 record drift breaks ACM renewal silently); Conditional C8 (multi-registrar / off-cloud DNS for very-high-stake domains).
 - Conflicts with: none.
 - Required for: every public-facing domain.
@@ -3477,6 +3646,7 @@ The status page that customers consult during an outage MUST be hosted on infras
 The AWS us-east-1 outage of December 7, 2021 took down a long list of consumer services, *and* took down the status pages of those services that were hosted in us-east-1 — many companies' "is everything OK?" page returned 503 in the same incident the customer was already debugging. AWS itself had this same problem historically: the AWS Service Health Dashboard was rumored to depend on us-east-1 and was famously slow to update during us-east-1 incidents (Amazon has since restructured this; the lesson stuck for everyone else). Roblox October 2021 73-hour outage: the status page was reachable only after the team migrated comms off the affected stack — and was a major source of customer frustration during the first ~24 hours. The general class is shared-fate failure, well-documented in the AWS Builders Library "Static stability using Availability Zones" — applies fractally across providers, not just within one provider. Self-hosting the status page on the same Terraform state, same Kubernetes cluster, same domain, same DNS as the primary app is convenient and absolutely guarantees the worst kind of outage: customers cannot tell whether the product is up, your team cannot tell customers what's happening, and the support inbox fills with "is it just me?" tickets that drown the incident channel.
 
 **3. Minimum implementation:**
+
 ```hcl
 # Stack: Terraform + Cloudflare Pages (status page) + Cloudflare DNS (status subdomain)
 # File: infra/status-page.tf
@@ -3559,13 +3729,15 @@ DR drill, scheduled quarterly: deliberately induce a partial outage in staging (
 Implicit-assumption gap: LLM-generated infrastructure puts the status page in the same Terraform state, same provider, same DNS zone as the application it monitors — because the prompt context is "I have an app on AWS, I want a status page", and the path of least resistance is `aws_s3_bucket` for static hosting + the same Route53 zone. The premise that the status page exists *to be reachable when the rest of the system is not* is a discipline that lives in SRE postmortems (the AWS us-east-1 lesson), not in tutorial corpora. A secondary mode is over-recommending Statuspage.io (which is correct, but costs money and the user often pushes back on cost without the LLM being able to articulate why provider-isolation matters). The best response is to scaffold both options — DIY on a different cloud, or SaaS — and explain the static-stability rationale, which is exactly what most LLM outputs skip.
 
 **7. Sources (≥2 Tier-1 primary):**
-- AWS Builders Library: "Static stability using Availability Zones" (the principle that generalises to provider-isolation for status pages) — https://aws.amazon.com/builders-library/static-stability-using-availability-zones/ — Tier 1
-- AWS post-event summary: "Summary of the AWS Service Event in the Northern Virginia (US-EAST-1) Region" (Dec 7, 2021) — https://aws.amazon.com/message/12721/ — Tier 1
-- Atlassian Statuspage documentation: "Status page hosting infrastructure isolation" — https://support.atlassian.com/statuspage/docs/about-our-infrastructure/ — Tier 1
-- Roblox Engineering: "Roblox Return to Service 10/28-10/31 2021" (post-mortem; explicitly discusses customer comms during the 73h outage) — https://corp.roblox.com/newsroom/2022/01/roblox-return-to-service-10-28-10-31-2021 — Tier 1
-- Google SRE Workbook Ch. 9 "Incident Response" (status communications discipline) — https://sre.google/workbook/incident-response/ — Tier 1
+
+- AWS Builders Library: "Static stability using Availability Zones" (the principle that generalises to provider-isolation for status pages) — <https://aws.amazon.com/builders-library/static-stability-using-availability-zones/> — Tier 1
+- AWS post-event summary: "Summary of the AWS Service Event in the Northern Virginia (US-EAST-1) Region" (Dec 7, 2021) — <https://aws.amazon.com/message/12721/> — Tier 1
+- Atlassian Statuspage documentation: "Status page hosting infrastructure isolation" — <https://support.atlassian.com/statuspage/docs/about-our-infrastructure/> — Tier 1
+- Roblox Engineering: "Roblox Return to Service 10/28-10/31 2021" (post-mortem; explicitly discusses customer comms during the 73h outage) — <https://corp.roblox.com/newsroom/2022/01/roblox-return-to-service-10-28-10-31-2021> — Tier 1
+- Google SRE Workbook Ch. 9 "Incident Response" (status communications discipline) — <https://sre.google/workbook/incident-response/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: sre.md Item 23 (status-page automation tied to incident state — this item adds the *infrastructure-isolation* requirement); sre.md Item 22 (incident command — humans publish, not robots); Item 28 (TLS — the status subdomain has its own cert hierarchy); Item 29 (registrar — the same registrar is acceptable; the *DNS provider* must differ).
 - Conflicts with: none. Mild cost/convenience trade-off vs hosting status on the same stack.
 - Required for: any product where customers expect to know whether they are looking at a known incident.

@@ -42,6 +42,7 @@ Hash every user-chosen password with Argon2id using parameters m=19456 (19 MiB),
 Password databases leak. The only question after a leak is how long offline cracking takes. LinkedIn 2012 leaked 117M unsalted SHA-1 hashes — ≥90% recovered within days. Adobe 2013 used 3DES-ECB on >150M user records, yielding plaintext via known-plaintext analysis on common passwords. RockYou 2009 stored 32M passwords in plaintext. Fast-hash storage turns every breach into a credential-stuffing campaign across the rest of the web.
 
 **3. Minimum implementation:**
+
 ```typescript
 import argon2 from 'argon2';
 
@@ -76,11 +77,13 @@ m=19 MiB is fine up to ~50 logins/sec/core; above that, RAM pressure causes logi
 Outdated-pattern preference + path-of-least-resistance. Training data is dominated by 2014-2019 Express/Mongo tutorials using `bcrypt.hash(pw, 10)` or `crypto.createHash('sha256').update(pw).digest('hex')`. Argon2id became OWASP's preferred KDF in ASVS 4.0 (2019); most accepted StackOverflow answers predate that. The `bcrypt` import is also one character shorter than `argon2`, which biases LLM completion under any token-length prior.
 
 **7. Sources (≥2 Tier-1 primary):**
-- OWASP ASVS 4.0.3, V2.4 Credential Storage — https://owasp.org/www-project-application-security-verification-standard/ — Tier 1
-- NIST SP 800-63B §5.1.1.2 (Memorized Secret Verifiers) — https://pages.nist.gov/800-63-3/sp800-63b.html — Tier 1
-- RFC 9106 (Argon2 Memory-Hard Function for Password Hashing) — https://www.rfc-editor.org/rfc/rfc9106 — Tier 1
+
+- OWASP ASVS 4.0.3, V2.4 Credential Storage — <https://owasp.org/www-project-application-security-verification-standard/> — Tier 1
+- NIST SP 800-63B §5.1.1.2 (Memorized Secret Verifiers) — <https://pages.nist.gov/800-63-3/sp800-63b.html> — Tier 1
+- RFC 9106 (Argon2 Memory-Hard Function for Password Hashing) — <https://www.rfc-editor.org/rfc/rfc9106> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 18 (Password reset tokens), Item 34 (MFA enrollment).
 - Conflicts with: legacy bcrypt-only stacks (resolve via dual-verify lazy migration).
 - Required for: Item 27 (Audit log) — failed-login events feed audit stream.
@@ -102,6 +105,7 @@ Use the Authorization Code flow with PKCE (RFC 7636) for all clients — public 
 Without PKCE, a malicious app on the same device (mobile) or a network attacker intercepting the redirect can replay an authorization code and obtain tokens. The OAuth 2.0 Security BCP (RFC 9700) explicitly mandates PKCE for all clients after years of incidents with mobile-app code interception. Without refresh-token rotation, a stolen refresh token grants permanent access; with rotation, replay of an already-used token signals theft and triggers revocation of the entire token family.
 
 **3. Minimum implementation:**
+
 ```typescript
 import crypto from 'node:crypto';
 
@@ -135,11 +139,13 @@ Inspect the authorize URL in the browser's network tab — `code_challenge_metho
 Outdated-pattern preference. OAuth 2.0 (RFC 6749, 2012) is heavily represented in training data; OAuth 2.1 (draft) and the 2024 RFC 9700 BCP are not. LLMs frequently emit Implicit-flow code for "SPA login", and they treat PKCE as "only for mobile". They also default to non-rotating refresh tokens because rotation requires extra storage scaffolding.
 
 **7. Sources (≥2 Tier-1 primary):**
-- RFC 7636 (Proof Key for Code Exchange) — https://www.rfc-editor.org/rfc/rfc7636 — Tier 1
-- RFC 9700 (Best Current Practice for OAuth 2.0 Security) — https://www.rfc-editor.org/rfc/rfc9700 — Tier 1
-- OWASP API Security Top 10 2023, API2 Broken Authentication — https://owasp.org/API-Security/editions/2023/en/0xa2-broken-authentication/ — Tier 1
+
+- RFC 7636 (Proof Key for Code Exchange) — <https://www.rfc-editor.org/rfc/rfc7636> — Tier 1
+- RFC 9700 (Best Current Practice for OAuth 2.0 Security) — <https://www.rfc-editor.org/rfc/rfc9700> — Tier 1
+- OWASP API Security Top 10 2023, API2 Broken Authentication — <https://owasp.org/API-Security/editions/2023/en/0xa2-broken-authentication/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 3 (Session cookies), Item 16 (JWT pitfalls).
 - Required for: Item 38 (WebAuthn) — passkey login still terminates in token issuance.
 
@@ -160,6 +166,7 @@ Auth/session cookies must set `HttpOnly; Secure; SameSite=Lax` (or `Strict` for 
 Without `HttpOnly`, any reflected/stored XSS bug exfiltrates the session via `document.cookie`. Without `Secure`, the cookie ships over plaintext HTTP after a downgrade and a coffee-shop attacker captures it. Without `SameSite=Lax`, a CSRF GET/POST from any other origin replays the cookie. Sharing the cookie across `*.example.com` means any subdomain XSS (a marketing landing page, a customer-uploaded HTML preview) becomes an account-takeover. localStorage tokens are read by JS on first XSS — Slack, Zoom, and others have shipped CVEs caused by token-in-storage patterns.
 
 **3. Minimum implementation:**
+
 ```typescript
 import express from 'express';
 
@@ -183,17 +190,19 @@ app.post('/login', async (req, res) => {
 `SameSite=Lax` still allows top-level GET — if your app performs state-changing GETs (it shouldn't), use `Strict`. Cross-site iframe embeds break under `Lax`; that's usually correct, but if you legitimately embed (e.g. Stripe Checkout in iframe), use a separate cookie scope. `secure: true` requires HTTPS — under `localhost` development you may need a conditional, but never let `secure: false` leak into production builds.
 
 **5. Validation method:**
-Browser DevTools → Application → Cookies. The `sid` cookie row must show `HttpOnly ✓ Secure ✓ SameSite=Lax`. Curl test: `curl -i https://app.example.com/login -d ...` — `Set-Cookie` header must include all three flags. Run https://csp-evaluator.withgoogle.com/ adjacent to a CSP audit.
+Browser DevTools → Application → Cookies. The `sid` cookie row must show `HttpOnly ✓ Secure ✓ SameSite=Lax`. Curl test: `curl -i https://app.example.com/login -d ...` — `Set-Cookie` header must include all three flags. Run <https://csp-evaluator.withgoogle.com/> adjacent to a CSP audit.
 
 **6. Why AI tools systematically miss this:**
 Path-of-least-resistance + training-data underrepresentation. `res.cookie('sid', sid)` works without flags and runs on dev HTTP. SameSite default became `Lax` in Chrome 80 (2020), but most express-session and passport.js examples in training data predate that. LLMs also frequently set `domain` to satisfy a "cookie shared across subdomains" request, opening the host-only protection.
 
 **7. Sources (≥2 Tier-1 primary):**
-- OWASP ASVS 4.0.3, V3 Session Management — https://owasp.org/www-project-application-security-verification-standard/ — Tier 1
-- RFC 6265bis (Cookies: HTTP State Management Mechanism) — https://www.rfc-editor.org/rfc/rfc6265 — Tier 1
-- OWASP Top 10 2021, A07 Identification and Authentication Failures — https://owasp.org/Top10/A07_2021-Identification_and_Authentication_Failures/ — Tier 1
+
+- OWASP ASVS 4.0.3, V3 Session Management — <https://owasp.org/www-project-application-security-verification-standard/> — Tier 1
+- RFC 6265bis (Cookies: HTTP State Management Mechanism) — <https://www.rfc-editor.org/rfc/rfc6265> — Tier 1
+- OWASP Top 10 2021, A07 Identification and Authentication Failures — <https://owasp.org/Top10/A07_2021-Identification_and_Authentication_Failures/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 13 (XSS+CSP) — defense-in-depth for cookie theft, Item 21 (Security headers).
 - Required for: Item 27 (Audit log) — session creation/destruction events.
 
@@ -214,6 +223,7 @@ Apply two independent rate limits at `/login`, `/forgot-password`, `/oauth/token
 Credential-stuffing tooling (OpenBullet, SilverBullet) is plug-and-play; an attacker downloads a known breach corpus and replays it. Snowflake-customer breach 2024 (UNC5537) compromised ≥165 organizations including Ticketmaster and Santander via stuffed credentials against accounts without MFA — Mandiant attributed root cause to "lack of network policies and MFA" with no per-account stuffing protection. Hard account-lockout enables a DoS where an attacker locks every user out by knowing their email.
 
 **3. Minimum implementation:**
+
 ```typescript
 import { RateLimiterRedis } from 'rate-limiter-flexible';
 import Redis from 'ioredis';
@@ -244,11 +254,13 @@ Hit `/login` with wrong creds 31 times from one IP in <15 min — must receive H
 Implicit-assumption gap. LLMs treat rate limiting as "infrastructure layer" and assume Cloudflare/Nginx handles it; they also frequently emit a single per-IP limiter and forget the per-account dimension. The non-DoS lockout pattern (CAPTCHA + step-up rather than hard lock) is rarely shown in tutorials, which still emit "lock account after 5 failures".
 
 **7. Sources (≥2 Tier-1 primary):**
-- OWASP ASVS 4.0.3, V11.1.4 / V2.2 Anti-Automation — https://owasp.org/www-project-application-security-verification-standard/ — Tier 1
-- OWASP Top 10 2021, A07 Identification and Authentication Failures — https://owasp.org/Top10/A07_2021-Identification_and_Authentication_Failures/ — Tier 1
-- Mandiant "UNC5537 Targets Snowflake Customer Instances" (2024) — https://cloud.google.com/blog/topics/threat-intelligence/unc5537-snowflake-data-theft-extortion — Tier 1
+
+- OWASP ASVS 4.0.3, V11.1.4 / V2.2 Anti-Automation — <https://owasp.org/www-project-application-security-verification-standard/> — Tier 1
+- OWASP Top 10 2021, A07 Identification and Authentication Failures — <https://owasp.org/Top10/A07_2021-Identification_and_Authentication_Failures/> — Tier 1
+- Mandiant "UNC5537 Targets Snowflake Customer Instances" (2024) — <https://cloud.google.com/blog/topics/threat-intelligence/unc5537-snowflake-data-theft-extortion> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 28 (API rate limiting per identity), Item 34 (MFA — primary defense against stuffing).
 - Required for: Item 27 (Audit log of failed logins).
 
@@ -269,6 +281,7 @@ Every protected route must, on each request, (a) authenticate the principal from
 Broken Access Control was OWASP's #1 risk category in 2021. Real cases: USPS Informed Visibility 2018 — any logged-in user could query any other user's account by changing the URL parameter. Optus 2022 (10M Australian records) — unauthenticated API endpoint exposed customer data. Parler 2021 — sequential post-IDs scrape-able with no auth check. The pattern is identical across all of them: authentication check passed, authorization check missing.
 
 **3. Minimum implementation:**
+
 ```typescript
 import { Request, Response, NextFunction } from 'express';
 
@@ -307,11 +320,13 @@ For every protected route, run a test as an unauthenticated user (must 401) and 
 Path-of-least-resistance + training-data underrepresentation. Middleware-only authentication is a common tutorial pattern; explicit per-action authorization checks are rare. LLMs often emit `if (req.user) { ... }` and stop there. They also default to trusting client-sent tenant_id or role values when generating multi-tenant scaffolding.
 
 **7. Sources (≥2 Tier-1 primary):**
-- OWASP Top 10 2021, A01 Broken Access Control — https://owasp.org/Top10/A01_2021-Broken_Access_Control/ — Tier 1
-- OWASP ASVS 4.0.3, V4 Access Control — https://owasp.org/www-project-application-security-verification-standard/ — Tier 1
-- OWASP API Security Top 10 2023, API5 Broken Function Level Authorization — https://owasp.org/API-Security/editions/2023/en/0xa5-broken-function-level-authorization/ — Tier 1
+
+- OWASP Top 10 2021, A01 Broken Access Control — <https://owasp.org/Top10/A01_2021-Broken_Access_Control/> — Tier 1
+- OWASP ASVS 4.0.3, V4 Access Control — <https://owasp.org/www-project-application-security-verification-standard/> — Tier 1
+- OWASP API Security Top 10 2023, API5 Broken Function Level Authorization — <https://owasp.org/API-Security/editions/2023/en/0xa5-broken-function-level-authorization/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 6 (BOLA/IDOR), Item 7 (Function-level), Item 8 (Tenant isolation).
 - Required for: Item 27 (Audit log of authorization decisions).
 
@@ -332,6 +347,7 @@ On every record fetch, update, or delete by primary key, verify the principal ow
 BOLA is API1:2023 in the OWASP API Top 10 — the single most exploited API flaw. Real cases: Parler 2021 sequential post-ID scraping; T-Mobile 2023 API exposing 37M customer records via user-controlled identifier; Optus 2022 customer-detail endpoint accepting any account number. Attack surface is enormous because every list/detail endpoint is a candidate; a single missed predicate exposes all rows in the table.
 
 **3. Minimum implementation:**
+
 ```typescript
 import { db } from './db';
 
@@ -361,11 +377,13 @@ Negative test per resource: as user A, `GET /api/invoices/<id-owned-by-user-B>` 
 Training-data underrepresentation + implicit-assumption gap. CRUD scaffolding tutorials show `Model.findById(req.params.id)` with no ownership predicate — the LLM extrapolates this pattern. Multi-tenant ownership predicates are rarely in training data because most tutorials are single-user.
 
 **7. Sources (≥2 Tier-1 primary):**
-- OWASP API Security Top 10 2023, API1 Broken Object Level Authorization — https://owasp.org/API-Security/editions/2023/en/0xa1-broken-object-level-authorization/ — Tier 1
-- OWASP Top 10 2021, A01 Broken Access Control — https://owasp.org/Top10/A01_2021-Broken_Access_Control/ — Tier 1
-- OWASP ASVS 4.0.3, V4.2 Operation Level Access Control — https://owasp.org/www-project-application-security-verification-standard/ — Tier 1
+
+- OWASP API Security Top 10 2023, API1 Broken Object Level Authorization — <https://owasp.org/API-Security/editions/2023/en/0xa1-broken-object-level-authorization/> — Tier 1
+- OWASP Top 10 2021, A01 Broken Access Control — <https://owasp.org/Top10/A01_2021-Broken_Access_Control/> — Tier 1
+- OWASP ASVS 4.0.3, V4.2 Operation Level Access Control — <https://owasp.org/www-project-application-security-verification-standard/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 5 (Server-side authz), Item 8 (Tenant isolation).
 - Required for: Item 14 (Mass assignment) — both target object integrity.
 
@@ -386,6 +404,7 @@ Every privileged action — admin endpoints, bulk operations, configuration chan
 "Function-level authorization missing" is API5:2023. Real cases: Optus 2022, Microsoft Power Apps 2021 (38M records exposed via misconfigured permissions), Coinbase 2021 SMS-MFA bypass via unprotected internal action. Pattern: "/admin/users/delete" assumed to be hidden because it's not in nav — an attacker scans the URL space (often via JS bundle inspection) and hits it directly.
 
 **3. Minimum implementation:**
+
 ```typescript
 const adminRouter = express.Router();
 adminRouter.use(requireAuth, require('admin'));
@@ -406,11 +425,13 @@ Crawl the JS bundle for any string matching `/admin/` or `/internal/`; for each 
 Path-of-least-resistance. LLMs emit a single `app.use(authMiddleware)` and assume a role check inside the handler is "enough". They rarely scaffold a separately-mounted admin router because it requires extra app layout decisions.
 
 **7. Sources (≥2 Tier-1 primary):**
-- OWASP API Security Top 10 2023, API5 Broken Function Level Authorization — https://owasp.org/API-Security/editions/2023/en/0xa5-broken-function-level-authorization/ — Tier 1
-- OWASP ASVS 4.0.3, V4.1 General Access Control — https://owasp.org/www-project-application-security-verification-standard/ — Tier 1
-- OWASP Top 10 2021, A01 Broken Access Control — https://owasp.org/Top10/A01_2021-Broken_Access_Control/ — Tier 1
+
+- OWASP API Security Top 10 2023, API5 Broken Function Level Authorization — <https://owasp.org/API-Security/editions/2023/en/0xa5-broken-function-level-authorization/> — Tier 1
+- OWASP ASVS 4.0.3, V4.1 General Access Control — <https://owasp.org/www-project-application-security-verification-standard/> — Tier 1
+- OWASP Top 10 2021, A01 Broken Access Control — <https://owasp.org/Top10/A01_2021-Broken_Access_Control/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 5 (Server-side authz), Item 27 (Audit log of admin actions).
 
 **9. Estimated time to retrofit:**
@@ -430,11 +451,13 @@ RLS *and* application-scoped query helper as defense in depth (default: shared-s
 Cross-tenant data leakage is the existential B2B SaaS bug — a single missed predicate exposes every other customer's data. Examples are typically silenced by NDAs, but the Atlassian Confluence 2022 incident (CVE-2022-26134) and recurring HubSpot/Mailchimp postmortems show the pattern: one query without the tenant predicate returns rows from all tenants. Defense in depth matters because each layer fails differently: the application helper can be bypassed by a developer who reaches for raw SQL during a perf push; RLS without the helper logs a 0-row query at debug level and silently hides a bug for weeks. RLS makes this fail-closed at the DB layer (GUC unset → no rows visible); the helper makes wrong code refuse to compile rather than silently returning empty.
 
 **3. Minimum implementation:**
+
 ```sql
 ALTER TABLE invoices ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON invoices
   USING (tenant_id = current_setting('app.tenant_id')::uuid);
 ```
+
 ```typescript
 export async function withTenant<T>(
   tenantId: string,
@@ -463,11 +486,13 @@ Set `app.tenant_id='aaa'`, insert a row; switch to `bbb`, `SELECT * FROM invoice
 Stack-default mismatch + training-data underrepresentation. Most ORM tutorials are single-tenant. Generated code reads `tenantId` from `req.body.tenant_id` because that "matches the form". RLS appears in <1% of Node tutorials.
 
 **7. Sources (≥2 Tier-1 primary):**
-- PostgreSQL Documentation, Row Security Policies — https://www.postgresql.org/docs/current/ddl-rowsecurity.html — Tier 1
-- OWASP ASVS 4.0.3, V4.2 Operation Level Access Control — https://owasp.org/www-project-application-security-verification-standard/ — Tier 1
-- OWASP API Security Top 10 2023, API1 Broken Object Level Authorization — https://owasp.org/API-Security/editions/2023/en/0xa1-broken-object-level-authorization/ — Tier 1
+
+- PostgreSQL Documentation, Row Security Policies — <https://www.postgresql.org/docs/current/ddl-rowsecurity.html> — Tier 1
+- OWASP ASVS 4.0.3, V4.2 Operation Level Access Control — <https://owasp.org/www-project-application-security-verification-standard/> — Tier 1
+- OWASP API Security Top 10 2023, API1 Broken Object Level Authorization — <https://owasp.org/API-Security/editions/2023/en/0xa1-broken-object-level-authorization/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 6 (BOLA), database.md Item 10 (canonical RLS implementation contract — the *how* and *where*; this item owns the *what* and the defense-in-depth requirement), architect.md Item 3 (multi-tenant model decision Day 1).
 - Required for: Item 32 (Data classification per tenant).
 - Conflicts with: legacy single-layer "scoped helper only" patterns on Postgres — explicitly rejected in default profile (see _conflict-resolutions.md B1).
@@ -490,6 +515,7 @@ Every request handler validates `body`, `params`, and `query` against a Zod (or 
 Without trust-boundary validation, every downstream layer must defend against malformed input — and one missed defense is a vuln. Mass-assignment (Item 14), SQL injection (Item 10), and prototype pollution all exploit unvalidated inputs reaching deeper code. Specifically prototype-pollution incidents — including the GitHub `merge` package CVE-2018-16469 family — flow from accepting `__proto__` keys verbatim.
 
 **3. Minimum implementation:**
+
 ```typescript
 import { z } from 'zod';
 
@@ -517,11 +543,13 @@ Send a request with an extra field — must 400. Send with a missing required fi
 Path-of-least-resistance. `req.body.x` is shorter than declaring a schema. LLMs frequently destructure with optional chaining and TypeScript casts (`req.body as CreateInvoiceDto`) that erase rather than verify the runtime shape.
 
 **7. Sources (≥2 Tier-1 primary):**
-- OWASP ASVS 4.0.3, V5 Validation, Sanitization and Encoding — https://owasp.org/www-project-application-security-verification-standard/ — Tier 1
-- OWASP Top 10 2021, A03 Injection — https://owasp.org/Top10/A03_2021-Injection/ — Tier 1
-- OWASP API Security Top 10 2023, API3 Broken Object Property Level Authorization — https://owasp.org/API-Security/editions/2023/en/0xa3-broken-object-property-level-authorization/ — Tier 1
+
+- OWASP ASVS 4.0.3, V5 Validation, Sanitization and Encoding — <https://owasp.org/www-project-application-security-verification-standard/> — Tier 1
+- OWASP Top 10 2021, A03 Injection — <https://owasp.org/Top10/A03_2021-Injection/> — Tier 1
+- OWASP API Security Top 10 2023, API3 Broken Object Property Level Authorization — <https://owasp.org/API-Security/editions/2023/en/0xa3-broken-object-property-level-authorization/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 14 (Mass assignment), Item 10 (SQL injection).
 
 **9. Estimated time to retrofit:**
@@ -541,6 +569,7 @@ All SQL is constructed with placeholders or via an ORM/query-builder that parame
 SQL injection is OWASP A03 and remains in the wild despite being a 25-year-old class. Recent: MOVEit Transfer 2023 (CVE-2023-34362) — Cl0p ransomware exfiltrated data from ≥2,500 organizations including BBC, British Airways, US federal agencies. Heartland Payment Systems 2008 was a single-vector SQLi → 134M cards.
 
 **3. Minimum implementation:**
+
 ```typescript
 import { Pool } from 'pg';
 const pool = new Pool();
@@ -566,11 +595,13 @@ Static analysis: a custom ESLint rule rejecting tagged template `sql\`...\`` tha
 Path-of-least-resistance. Template literals with `${}` are the natural completion in TypeScript; LLMs emit them when reaching for "build this query dynamically". They also frequently use `pg`'s `unsafe` query patterns when the prompt asks for "performance" or "complex query".
 
 **7. Sources (≥2 Tier-1 primary):**
-- OWASP Top 10 2021, A03 Injection — https://owasp.org/Top10/A03_2021-Injection/ — Tier 1
-- OWASP ASVS 4.0.3, V5.3 Output Encoding and Injection Prevention — https://owasp.org/www-project-application-security-verification-standard/ — Tier 1
-- CISA Alert AA23-158A "MOVEit Transfer Vulnerability" — https://www.cisa.gov/news-events/cybersecurity-advisories/aa23-158a — Tier 1
+
+- OWASP Top 10 2021, A03 Injection — <https://owasp.org/Top10/A03_2021-Injection/> — Tier 1
+- OWASP ASVS 4.0.3, V5.3 Output Encoding and Injection Prevention — <https://owasp.org/www-project-application-security-verification-standard/> — Tier 1
+- CISA Alert AA23-158A "MOVEit Transfer Vulnerability" — <https://www.cisa.gov/news-events/cybersecurity-advisories/aa23-158a> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 9 (Input validation), Item 14 (Mass assignment).
 
 **9. Estimated time to retrofit:**
@@ -590,6 +621,7 @@ Never call `child_process.exec`, `execSync`, or `spawn(..., { shell: true })` wi
 Command injection is one of the original OWASP A03 patterns and remains in the wild. Real recent: GitLab CVE-2022-2884 (RCE via repo import URL passed to a shell), TeamCity CVE-2023-42793 (auth bypass + RCE via shell construction). The cost of a single injection is full host takeover; the defense is one line of code.
 
 **3. Minimum implementation:**
+
 ```typescript
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -616,11 +648,13 @@ Negative test: pass `pages = "1; rm -rf /tmp/foo"` — must reject at validation
 Path-of-least-resistance + outdated-pattern preference. `exec` accepts a single string and is the shortest completion; `execFile` requires splitting argv. Many StackOverflow accepted answers from 2010-2016 use `exec` with template literals — that pattern dominates training data.
 
 **7. Sources (≥2 Tier-1 primary):**
-- OWASP Top 10 2021, A03 Injection — https://owasp.org/Top10/A03_2021-Injection/ — Tier 1
-- OWASP ASVS 4.0.3, V5.3.8 (OS Command Injection) — https://owasp.org/www-project-application-security-verification-standard/ — Tier 1
-- Node.js Security Best Practices — https://nodejs.org/en/learn/getting-started/security-best-practices — Tier 1
+
+- OWASP Top 10 2021, A03 Injection — <https://owasp.org/Top10/A03_2021-Injection/> — Tier 1
+- OWASP ASVS 4.0.3, V5.3.8 (OS Command Injection) — <https://owasp.org/www-project-application-security-verification-standard/> — Tier 1
+- Node.js Security Best Practices — <https://nodejs.org/en/learn/getting-started/security-best-practices> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 24 (Image processing), Item 12 (SSRF — same trust-boundary concept).
 
 **9. Estimated time to retrofit:**
@@ -640,6 +674,7 @@ Server-side outbound HTTP from user-supplied URLs must (a) resolve the hostname,
 Capital One 2019 — Paige Thompson exploited SSRF on an EC2-hosted WAF to read IMDSv1 instance credentials, then pulled 100M customer records from S3. The RCA pattern is canonical: server fetched a user-controlled URL, hit `http://169.254.169.254/latest/meta-data/iam/security-credentials/`, exfiltrated keys. SSRF is OWASP A10:2021 directly because of this class.
 
 **3. Minimum implementation:**
+
 ```typescript
 import { lookup } from 'node:dns/promises';
 import net from 'node:net';
@@ -694,11 +729,13 @@ Negative tests: `safeFetch('http://169.254.169.254/...')` must throw, `safeFetch
 Training-data underrepresentation. SSRF defenses are subtle and recent (Capital One 2019 popularized them); pre-2019 fetch tutorials don't include them. LLMs emit `await fetch(req.body.url)` as the natural pattern.
 
 **7. Sources (≥2 Tier-1 primary):**
-- OWASP Top 10 2021, A10 Server-Side Request Forgery — https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_(SSRF)/ — Tier 1
-- OWASP API Security Top 10 2023, API7 SSRF — https://owasp.org/API-Security/editions/2023/en/0xa7-server-side-request-forgery/ — Tier 1
-- AWS EC2 User Guide, "Use IMDSv2" — https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configuring-IMDS-use-IMDSv2.html — Tier 1
+
+- OWASP Top 10 2021, A10 Server-Side Request Forgery — <https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_(SSRF)/> — Tier 1
+- OWASP API Security Top 10 2023, API7 SSRF — <https://owasp.org/API-Security/editions/2023/en/0xa7-server-side-request-forgery/> — Tier 1
+- AWS EC2 User Guide, "Use IMDSv2" — <https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configuring-IMDS-use-IMDSv2.html> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 23 (File upload — server fetches by URL), devops.md (egress firewall as defense-in-depth).
 
 **9. Estimated time to retrofit:**
@@ -719,6 +756,7 @@ Training-data underrepresentation. SSRF defenses are subtle and recent (Capital 
 XSS = arbitrary JS in user context = full account takeover. Cookie HttpOnly flag (Item 3) prevents direct cookie theft, but a malicious script can still call privileged APIs as the user, set up keyloggers, or rotate sessions. CSP cuts the impact even when an XSS exists. Real cases: TweetDeck 2014 (stored XSS via tweet content), British Airways 2018 Magecart (stored XSS / supply-chain JS injection — ICO fined £20M), Discord/Slack-class incidents.
 
 **3. Minimum implementation:**
+
 ```typescript
 import crypto from 'node:crypto';
 import express from 'express';
@@ -746,17 +784,19 @@ app.use((req, res, next) => {
 `'strict-dynamic'` propagates trust to scripts loaded by trusted scripts — be aware of supply-chain risk. CSP with nonces breaks third-party tag-managers; isolate them or use SRI + hash-allowlist instead. Trusted Types isn't supported in Safari yet (2026); accept the polyfill or document the gap.
 
 **5. Validation method:**
-Run https://csp-evaluator.withgoogle.com/ against your `Content-Security-Policy` header — it must score "Strong CSP". curl test: `curl -i https://app.example.com/` and confirm header presence + `nonce-` value rotates per request. XSS regression: a stored field with `<img src=x onerror=alert(1)>` rendered into a page must not execute — verify in browser.
+Run <https://csp-evaluator.withgoogle.com/> against your `Content-Security-Policy` header — it must score "Strong CSP". curl test: `curl -i https://app.example.com/` and confirm header presence + `nonce-` value rotates per request. XSS regression: a stored field with `<img src=x onerror=alert(1)>` rendered into a page must not execute — verify in browser.
 
 **6. Why AI tools systematically miss this:**
 Path-of-least-resistance. CSP is verbose and easy to break, so LLMs emit no CSP at all or `Content-Security-Policy: default-src *` to silence errors. They also frequently emit `dangerouslySetInnerHTML={{ __html: userBio }}` because it's the simplest way to "render formatted text".
 
 **7. Sources (≥2 Tier-1 primary):**
-- OWASP Top 10 2021, A03 Injection (XSS subsumed) — https://owasp.org/Top10/A03_2021-Injection/ — Tier 1
-- OWASP ASVS 4.0.3, V5.3 Output Encoding and Injection Prevention — https://owasp.org/www-project-application-security-verification-standard/ — Tier 1
-- Google web.dev "Strict CSP" — https://web.dev/articles/strict-csp — Tier 1
+
+- OWASP Top 10 2021, A03 Injection (XSS subsumed) — <https://owasp.org/Top10/A03_2021-Injection/> — Tier 1
+- OWASP ASVS 4.0.3, V5.3 Output Encoding and Injection Prevention — <https://owasp.org/www-project-application-security-verification-standard/> — Tier 1
+- Google web.dev "Strict CSP" — <https://web.dev/articles/strict-csp> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 21 (Other security headers), Item 3 (HttpOnly cookies — defense in depth).
 
 **9. Estimated time to retrofit:**
@@ -776,6 +816,7 @@ Never spread `req.body` into an ORM update or model constructor. Define a per-ro
 GitHub 2012 — a researcher exploited Rails mass assignment to add his SSH key to the rails project organization. Same class: HackerOne report against various platforms where users elevated themselves to admin by adding `"role": "admin"` to a profile-update PUT. OWASP API3:2023 covers exactly this.
 
 **3. Minimum implementation:**
+
 ```typescript
 const UpdateProfile = z.object({
   displayName: z.string().min(1).max(60),
@@ -804,11 +845,13 @@ Send `PATCH /me` with `{"displayName": "x", "isAdmin": true}` — schema rejects
 Path-of-least-resistance. Spreading `req.body` is the most concise update pattern and dominates ORM tutorials. LLMs do not distinguish between user-controlled and server-controlled fields when generating CRUD scaffolding.
 
 **7. Sources (≥2 Tier-1 primary):**
-- OWASP API Security Top 10 2023, API3 Broken Object Property Level Authorization — https://owasp.org/API-Security/editions/2023/en/0xa3-broken-object-property-level-authorization/ — Tier 1
-- OWASP ASVS 4.0.3, V5.1.2 (Mass Parameter Assignment) — https://owasp.org/www-project-application-security-verification-standard/ — Tier 1
-- OWASP Top 10 2021, A04 Insecure Design — https://owasp.org/Top10/A04_2021-Insecure_Design/ — Tier 1
+
+- OWASP API Security Top 10 2023, API3 Broken Object Property Level Authorization — <https://owasp.org/API-Security/editions/2023/en/0xa3-broken-object-property-level-authorization/> — Tier 1
+- OWASP ASVS 4.0.3, V5.1.2 (Mass Parameter Assignment) — <https://owasp.org/www-project-application-security-verification-standard/> — Tier 1
+- OWASP Top 10 2021, A04 Insecure Design — <https://owasp.org/Top10/A04_2021-Insecure_Design/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 9 (Input validation), Item 6 (BOLA).
 
 **9. Estimated time to retrofit:**
@@ -822,12 +865,13 @@ Path-of-least-resistance. Spreading `req.body` is the most concise update patter
 **Triggers when:** always (every public endpoint)
 
 **1. What exactly:**
-Terminate TLS at a load balancer or reverse proxy configured for TLS 1.3 (RFC 8446) preferred, TLS 1.2 with strong AEAD ciphers as the floor, all of SSL 2/3, TLS 1.0, TLS 1.1 disabled. Send `Strict-Transport-Security: max-age=63072000; includeSubDomains; preload` and submit the apex domain to https://hstspreload.org. Redirect plain HTTP → HTTPS at the edge. Disable TLS compression (CRIME), disable renegotiation, enable OCSP stapling, prefer X25519 / P-256 ECDH key exchange.
+Terminate TLS at a load balancer or reverse proxy configured for TLS 1.3 (RFC 8446) preferred, TLS 1.2 with strong AEAD ciphers as the floor, all of SSL 2/3, TLS 1.0, TLS 1.1 disabled. Send `Strict-Transport-Security: max-age=63072000; includeSubDomains; preload` and submit the apex domain to <https://hstspreload.org>. Redirect plain HTTP → HTTPS at the edge. Disable TLS compression (CRIME), disable renegotiation, enable OCSP stapling, prefer X25519 / P-256 ECDH key exchange.
 
 **2. Why mandatory (failure mode):**
 Without HSTS, an active MITM strips the TLS upgrade on first visit (sslstrip). Cookie `Secure` (Item 3) is bypassable in absence of HSTS via a sibling subdomain or initial HTTP load. Public coffee-shop networks remain hostile in 2026; corporate guest Wi-Fi includes interception proxies. HSTS preload removes the bootstrap problem (browser ships the rule).
 
 **3. Minimum implementation:**
+
 ```typescript
 // At the application layer (when not behind a TLS-terminating LB):
 app.use((req, res, next) => {
@@ -838,23 +882,26 @@ app.use((req, res, next) => {
   next();
 });
 ```
+
 TLS configuration belongs at the LB/proxy. For Nginx: `ssl_protocols TLSv1.3 TLSv1.2; ssl_ciphers ECDHE+AESGCM:ECDHE+CHACHA20:!aNULL; ssl_prefer_server_ciphers off;`.
 
 **4. Failure modes of the minimum implementation:**
 HSTS preload commits all subdomains to HTTPS forever — internal subdomains that are still HTTP will break. Inventory before submitting. `max-age` can't be reduced for users who already cached the directive; rolling back is painful.
 
 **5. Validation method:**
-https://www.ssllabs.com/ssltest/ score must be A or A+. `curl -I https://app.example.com/` includes the HSTS header. https://hstspreload.org status check confirms preload listing.
+<https://www.ssllabs.com/ssltest/> score must be A or A+. `curl -I https://app.example.com/` includes the HSTS header. <https://hstspreload.org> status check confirms preload listing.
 
 **6. Why AI tools systematically miss this:**
 Implicit-assumption gap — LLMs assume the "platform" terminates TLS and don't include HSTS-related code. They also frequently emit `max-age=31536000` without `preload` because the `preload` directive is rare in older docs.
 
 **7. Sources (≥2 Tier-1 primary):**
-- RFC 6797 (HTTP Strict Transport Security) — https://www.rfc-editor.org/rfc/rfc6797 — Tier 1
-- RFC 8446 (TLS 1.3) — https://www.rfc-editor.org/rfc/rfc8446 — Tier 1
-- OWASP ASVS 4.0.3, V9 Communication — https://owasp.org/www-project-application-security-verification-standard/ — Tier 1
+
+- RFC 6797 (HTTP Strict Transport Security) — <https://www.rfc-editor.org/rfc/rfc6797> — Tier 1
+- RFC 8446 (TLS 1.3) — <https://www.rfc-editor.org/rfc/rfc8446> — Tier 1
+- OWASP ASVS 4.0.3, V9 Communication — <https://owasp.org/www-project-application-security-verification-standard/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 3 (Secure cookies), Item 21 (Headers), devops.md (LB config).
 
 **9. Estimated time to retrofit:**
@@ -874,6 +921,7 @@ When verifying JWTs: (a) explicitly pin the expected algorithm (`RS256`/`ES256`/
 The "alg=none" / algorithm-confusion family of CVEs has been re-discovered every year since 2015 and continues. Recent: CVE-2022-21449 (Java psychic-signatures, ECDSA with all-zero values verifies). RFC 8725 was issued specifically to enumerate the booby traps. Microsoft Storm-0558 2023 — a stolen MSA consumer-account signing key was used to forge Azure AD tokens because token-validation logic accepted a key not actually scoped to the audience.
 
 **3. Minimum implementation:**
+
 ```typescript
 import { jwtVerify, createRemoteJWKSet } from 'jose';
 
@@ -900,11 +948,13 @@ Negative tests: forge a token with `alg: none` and an unsigned payload — must 
 Outdated-pattern preference. Pre-2019 JWT examples often use `jwt.verify(token, secret)` without `algorithms` option — many such examples remain in training data. The "alg=none" historical bug (Auth0 advisory 2015) doesn't appear prominently in completion priors.
 
 **7. Sources (≥2 Tier-1 primary):**
-- RFC 8725 (JSON Web Token Best Current Practices) — https://www.rfc-editor.org/rfc/rfc8725 — Tier 1
-- OWASP ASVS 4.0.3, V3.5 Token-based Session Management — https://owasp.org/www-project-application-security-verification-standard/ — Tier 1
-- Microsoft MSRC, Storm-0558 token-forging incident analysis — https://msrc.microsoft.com/blog/2023/09/results-of-major-technical-investigations-for-storm-0558-key-acquisition/ — Tier 1
+
+- RFC 8725 (JSON Web Token Best Current Practices) — <https://www.rfc-editor.org/rfc/rfc8725> — Tier 1
+- OWASP ASVS 4.0.3, V3.5 Token-based Session Management — <https://owasp.org/www-project-application-security-verification-standard/> — Tier 1
+- Microsoft MSRC, Storm-0558 token-forging incident analysis — <https://msrc.microsoft.com/blog/2023/09/results-of-major-technical-investigations-for-storm-0558-key-acquisition/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 2 (OAuth 2.1 PKCE), Item 17 (CSPRNG).
 
 **9. Estimated time to retrofit:**
@@ -924,6 +974,7 @@ All security-relevant random values come from `crypto.randomBytes` / `crypto.ran
 `Math.random` outputs are predictable from a few observed values; researchers have demonstrated full state recovery. If session IDs or password-reset tokens come from `Math.random`, an attacker mints valid tokens for any user. UUIDv1 leaks the generating host's MAC and a high-resolution timestamp — predictable enough to enumerate.
 
 **3. Minimum implementation:**
+
 ```typescript
 import crypto from 'node:crypto';
 
@@ -946,11 +997,13 @@ Statistical sanity: generate 1M tokens, no collisions and uniform byte distribut
 Path-of-least-resistance. `Math.random()` is one short call; `crypto.randomBytes(32).toString('hex')` is longer. LLMs especially default to `Math.random` for "generate a quick random ID" prompts.
 
 **7. Sources (≥2 Tier-1 primary):**
-- OWASP ASVS 4.0.3, V6.3 Random Values — https://owasp.org/www-project-application-security-verification-standard/ — Tier 1
-- OWASP Top 10 2021, A02 Cryptographic Failures — https://owasp.org/Top10/A02_2021-Cryptographic_Failures/ — Tier 1
-- Node.js Crypto API, `crypto.randomBytes` — https://nodejs.org/api/crypto.html#cryptorandombytessize-callback — Tier 1
+
+- OWASP ASVS 4.0.3, V6.3 Random Values — <https://owasp.org/www-project-application-security-verification-standard/> — Tier 1
+- OWASP Top 10 2021, A02 Cryptographic Failures — <https://owasp.org/Top10/A02_2021-Cryptographic_Failures/> — Tier 1
+- Node.js Crypto API, `crypto.randomBytes` — <https://nodejs.org/api/crypto.html#cryptorandombytessize-callback> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 18 (Reset tokens), Item 33 (Encryption keys).
 
 **9. Estimated time to retrofit:**
@@ -970,6 +1023,7 @@ Password-reset tokens are: (a) ≥128 bits from CSPRNG (Item 17); (b) lifetime �
 Long-lived or replayable reset tokens enable account takeover via inbox compromise, link logging by mail relays, or shoulder-surfing. Storing tokens plaintext in DB means a DB read = mass account takeover. Enumeration response (different message for unknown email) lets attackers harvest valid emails for credential stuffing (Item 4).
 
 **3. Minimum implementation:**
+
 ```typescript
 import crypto from 'node:crypto';
 
@@ -999,11 +1053,13 @@ Use the link twice — second use must 410. Sleep 31 min, use once — must 410.
 Implicit-assumption gap. Many tutorials store the raw token in DB ("we'll just compare strings"). The single-use invalidation on next login is rarely shown. Enumeration-safe response is a research-paper-tier subtlety LLMs often omit.
 
 **7. Sources (≥2 Tier-1 primary):**
-- OWASP ASVS 4.0.3, V2.5 Credential Recovery — https://owasp.org/www-project-application-security-verification-standard/ — Tier 1
-- NIST SP 800-63B §5.1.1.2 — https://pages.nist.gov/800-63-3/sp800-63b.html — Tier 1
-- OWASP Top 10 2021, A07 Identification and Authentication Failures — https://owasp.org/Top10/A07_2021-Identification_and_Authentication_Failures/ — Tier 1
+
+- OWASP ASVS 4.0.3, V2.5 Credential Recovery — <https://owasp.org/www-project-application-security-verification-standard/> — Tier 1
+- NIST SP 800-63B §5.1.1.2 — <https://pages.nist.gov/800-63-3/sp800-63b.html> — Tier 1
+- OWASP Top 10 2021, A07 Identification and Authentication Failures — <https://owasp.org/Top10/A07_2021-Identification_and_Authentication_Failures/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 1 (Argon2id — re-hash on reset), Item 17 (CSPRNG).
 
 **9. Estimated time to retrofit:**
@@ -1023,6 +1079,7 @@ Implicit-assumption gap. Many tutorials store the raw token in DB ("we'll just c
 Once a secret hits a public repo (or even private — many breaches involve dev-laptop compromise of cloned repos), assume it is compromised. Rewriting history doesn't help: GitHub events archives, npm-style packages, search bots cache. Real cases: Toyota 2022 — credentials in a public GitHub repo for 5 years exposed 296k customer records; Uber 2016 — AWS keys in private GitHub repo accessed via stolen creds → 57M user records; npm event-stream 2018 — token leak enabled supply-chain compromise.
 
 **3. Minimum implementation:**
+
 ```yaml
 # .pre-commit-config.yaml
 repos:
@@ -1031,6 +1088,7 @@ repos:
     hooks:
       - id: gitleaks
 ```
+
 ```yaml
 # .github/workflows/secrets.yml
 name: secrets
@@ -1055,11 +1113,13 @@ Try to commit a string `AKIAIOSFODNN7EXAMPLE12345` — pre-commit must block. Tr
 Implicit-assumption gap. LLMs treat secret hygiene as "the user will configure their CI". They cheerfully `git add .env` if asked to "save my work" without prompting and frequently commit `config.json` containing API keys when iterating quickly.
 
 **7. Sources (≥2 Tier-1 primary):**
-- OWASP ASVS 4.0.3, V14.1 Build Configuration / V14.4 Configuration — https://owasp.org/www-project-application-security-verification-standard/ — Tier 1
-- GitHub Security, Secret scanning and push protection — https://docs.github.com/en/code-security/secret-scanning — Tier 1
-- OWASP Top 10 2021, A05 Security Misconfiguration — https://owasp.org/Top10/A05_2021-Security_Misconfiguration/ — Tier 1
+
+- OWASP ASVS 4.0.3, V14.1 Build Configuration / V14.4 Configuration — <https://owasp.org/www-project-application-security-verification-standard/> — Tier 1
+- GitHub Security, Secret scanning and push protection — <https://docs.github.com/en/code-security/secret-scanning> — Tier 1
+- OWASP Top 10 2021, A05 Security Misconfiguration — <https://owasp.org/Top10/A05_2021-Security_Misconfiguration/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 20 (Secret manager), devops.md (CI hygiene).
 
 **9. Estimated time to retrofit:**
@@ -1079,6 +1139,7 @@ Production process boot fetches secrets from a managed store: AWS Secrets Manage
 `.env` files leak via misconfigured Docker `ADD` instructions, build-cache layers, container-image registries with public access (Travis CI 2022 incident leaked tokens), or compromised CI workers (Codecov 2021 — the bash uploader was modified to exfiltrate env vars from CI runners → impacted hundreds of orgs including GoDaddy, Confluent, Rapid7, HashiCorp). A managed secret store is also the only practical foundation for rotation (Item 26-equivalent).
 
 **3. Minimum implementation:**
+
 ```typescript
 import { SecretsManagerClient, GetSecretValueCommand }
   from '@aws-sdk/client-secrets-manager';
@@ -1104,11 +1165,13 @@ Image audit: `docker run --entrypoint env <image>` from a clean pull — no prod
 Stack-default mismatch. `dotenv` is the dominant tutorial pattern; `process.env.X` from a checked-in `.env` "just works" locally and LLMs replicate it for prod. Cloud-secret-manager wiring is verbose and varies per cloud — LLMs default to `dotenv`.
 
 **7. Sources (≥2 Tier-1 primary):**
-- OWASP ASVS 4.0.3, V6.4 Secret Management — https://owasp.org/www-project-application-security-verification-standard/ — Tier 1
-- The Twelve-Factor App, Config — https://12factor.net/config — Tier 1
-- Codecov Security Update — https://about.codecov.io/security-update/ — Tier 1
+
+- OWASP ASVS 4.0.3, V6.4 Secret Management — <https://owasp.org/www-project-application-security-verification-standard/> — Tier 1
+- The Twelve-Factor App, Config — <https://12factor.net/config> — Tier 1
+- Codecov Security Update — <https://about.codecov.io/security-update/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 19 (No secrets in repo), Item 33 (KMS for data keys).
 
 **9. Estimated time to retrofit:**
@@ -1128,6 +1191,7 @@ Set on every HTML response: `X-Content-Type-Options: nosniff`, `X-Frame-Options:
 Each header closes a class: nosniff blocks MIME-sniffing XSS where an `image/svg+xml` is interpreted as JS, X-Frame-Options/frame-ancestors blocks clickjacking, Referrer-Policy stops query-string secret leaks via Referer, Permissions-Policy denies a compromised page access to powerful APIs, COOP/CORP harden against Spectre-class cross-origin reads.
 
 **3. Minimum implementation:**
+
 ```typescript
 import helmet from 'helmet';
 
@@ -1149,17 +1213,19 @@ app.use((req, res, next) => {
 COEP can break legitimate third-party embeds; test before enabling. Helmet defaults shift across major versions; pin and revisit on upgrade.
 
 **5. Validation method:**
-https://securityheaders.com/?q=https://app.example.com — score must be A or A+. `curl -I` confirms each header.
+<https://securityheaders.com/?q=https://app.example.com> — score must be A or A+. `curl -I` confirms each header.
 
 **6. Why AI tools systematically miss this:**
 Path-of-least-resistance. LLMs forget headers because they don't change app behavior visibly. Helmet adoption is common, but per-route Permissions-Policy and COOP rarely appear in completions.
 
 **7. Sources (≥2 Tier-1 primary):**
-- OWASP ASVS 4.0.3, V14.4 HTTP Security Headers — https://owasp.org/www-project-application-security-verification-standard/ — Tier 1
-- OWASP Top 10 2021, A05 Security Misconfiguration — https://owasp.org/Top10/A05_2021-Security_Misconfiguration/ — Tier 1
-- Mozilla Web Security Guidelines — https://infosec.mozilla.org/guidelines/web_security — Tier 1
+
+- OWASP ASVS 4.0.3, V14.4 HTTP Security Headers — <https://owasp.org/www-project-application-security-verification-standard/> — Tier 1
+- OWASP Top 10 2021, A05 Security Misconfiguration — <https://owasp.org/Top10/A05_2021-Security_Misconfiguration/> — Tier 1
+- Mozilla Web Security Guidelines — <https://infosec.mozilla.org/guidelines/web_security> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 13 (CSP), Item 22 (CORS).
 
 **9. Estimated time to retrofit:**
@@ -1179,6 +1245,7 @@ Path-of-least-resistance. LLMs forget headers because they don't change app beha
 A wide CORS policy turns CSRF protections into theater — a malicious site reads private API responses cross-origin. Real cases: numerous bug-bounty disclosures (HackerOne reports against Glassdoor, Slack, others) of `Access-Control-Allow-Origin: <attacker.com>` reflection. With credentials, the attacker reads the victim's authenticated data.
 
 **3. Minimum implementation:**
+
 ```typescript
 const ALLOW = new Set([
   'https://app.example.com',
@@ -1209,11 +1276,13 @@ Suborigin allowlists need exact match including port. Wildcards in subdomains re
 Path-of-least-resistance. `app.use(cors())` with default `*` "fixes the CORS error" the dev sees in console; LLMs emit it without configuring origins. Same is true for `Access-Control-Allow-Origin: *` headers in framework templates.
 
 **7. Sources (≥2 Tier-1 primary):**
-- OWASP ASVS 4.0.3, V14.5.3 (CORS) — https://owasp.org/www-project-application-security-verification-standard/ — Tier 1
-- OWASP Top 10 2021, A05 Security Misconfiguration — https://owasp.org/Top10/A05_2021-Security_Misconfiguration/ — Tier 1
-- MDN, Cross-Origin Resource Sharing — https://developer.mozilla.org/en-US/docs/Web/HTTP/CORS — Tier 1
+
+- OWASP ASVS 4.0.3, V14.5.3 (CORS) — <https://owasp.org/www-project-application-security-verification-standard/> — Tier 1
+- OWASP Top 10 2021, A05 Security Misconfiguration — <https://owasp.org/Top10/A05_2021-Security_Misconfiguration/> — Tier 1
+- MDN, Cross-Origin Resource Sharing — <https://developer.mozilla.org/en-US/docs/Web/HTTP/CORS> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 3 (SameSite cookies), Item 21 (Other headers).
 
 **9. Estimated time to retrofit:**
@@ -1233,6 +1302,7 @@ Hours.
 File-upload bugs deliver: (i) RCE when a `.php`/`.jsp` is uploaded into a web root that executes it (still common in PHP apps), (ii) stored XSS when an SVG is rendered inline, (iii) PII leakage when EXIF GPS is preserved, (iv) DoS via zip-bombs and pixel-flood images. Jira's CVE-2022-26134 chain involved similar input-trust flaws. Avatar/SVG XSS has paid out ≥$10k bounties at major SaaS.
 
 **3. Minimum implementation:**
+
 ```typescript
 import { fileTypeFromBuffer } from 'file-type';
 import multer from 'multer';
@@ -1264,11 +1334,13 @@ Upload `payload.php` renamed to `.png` with PHP code in body — sniff rejects (
 Implicit-assumption gap. Tutorial uploads typically check `req.file.mimetype` (the client-asserted header) and stop. Magic-byte sniffing is a separate library import most LLMs skip.
 
 **7. Sources (≥2 Tier-1 primary):**
-- OWASP ASVS 4.0.3, V12 Files and Resources — https://owasp.org/www-project-application-security-verification-standard/ — Tier 1
-- OWASP Top 10 2021, A04 Insecure Design — https://owasp.org/Top10/A04_2021-Insecure_Design/ — Tier 1
-- AWS S3 User Guide, Blocking public access — https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-control-block-public-access.html — Tier 1
+
+- OWASP ASVS 4.0.3, V12 Files and Resources — <https://owasp.org/www-project-application-security-verification-standard/> — Tier 1
+- OWASP Top 10 2021, A04 Insecure Design — <https://owasp.org/Top10/A04_2021-Insecure_Design/> — Tier 1
+- AWS S3 User Guide, Blocking public access — <https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-control-block-public-access.html> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 24 (Image processing), Item 12 (SSRF — fetch-by-URL feature variants).
 
 **9. Estimated time to retrofit:**
@@ -1288,6 +1360,7 @@ Use `sharp` (libvips bindings) for image transformations. Forbid `child_process.
 ImageTragick (CVE-2016-3714) — RCE via crafted MVG/MSL content reaching the `system()` delegate. Variants keep recurring; ImageMagick's policy.xml is the practical defense. Calling out of the language runtime to a binary that historically shells out is unsafe by default.
 
 **3. Minimum implementation:**
+
 ```typescript
 import sharp from 'sharp';
 
@@ -1311,11 +1384,13 @@ Upload an MVG file disguised as PNG (Item 23 magic-byte check should already rej
 Outdated-pattern preference. Pre-2018 image-resize tutorials use `gm` (GraphicsMagick) or `imagemagick` Node libraries that shell out. `sharp` is more recent and slightly different API; LLMs reach for the older pattern.
 
 **7. Sources (≥2 Tier-1 primary):**
-- OWASP ASVS 4.0.3, V12.5 File Download — https://owasp.org/www-project-application-security-verification-standard/ — Tier 1
-- OWASP Top 10 2021, A06 Vulnerable and Outdated Components — https://owasp.org/Top10/A06_2021-Vulnerable_and_Outdated_Components/ — Tier 1
-- ImageMagick "Security Policy" documentation — https://imagemagick.org/script/security-policy.php — Tier 1
+
+- OWASP ASVS 4.0.3, V12.5 File Download — <https://owasp.org/www-project-application-security-verification-standard/> — Tier 1
+- OWASP Top 10 2021, A06 Vulnerable and Outdated Components — <https://owasp.org/Top10/A06_2021-Vulnerable_and_Outdated_Components/> — Tier 1
+- ImageMagick "Security Policy" documentation — <https://imagemagick.org/script/security-policy.php> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 11 (Command injection), Item 23 (File upload).
 
 **9. Estimated time to retrofit:**
@@ -1335,6 +1410,7 @@ Use a structured JSON logger (pino, winston) with a redaction allow/deny rule ap
 Logs leak secrets in three ways: (a) error objects include `password` from request bodies; (b) headers (`Authorization: Bearer ...`) are logged on incoming-request tracing; (c) external-API request/response captures include API keys. Real: GitHub disclosed in 2018 that a bug had captured plaintext passwords in internal logs (no breach but immediate forced reset). Twitter 2018 same class. Spinnaker postmortems list the same pattern.
 
 **3. Minimum implementation:**
+
 ```typescript
 import pino from 'pino';
 
@@ -1363,11 +1439,13 @@ Push a request including `Authorization: Bearer secret123`. Inspect log line —
 Implicit-assumption gap. LLMs default to `console.log(req)` or `logger.info({ req, res })`. Redaction config is verbose and rarely shown in tutorials.
 
 **7. Sources (≥2 Tier-1 primary):**
-- OWASP Top 10 2021, A09 Security Logging and Monitoring Failures — https://owasp.org/Top10/A09_2021-Security_Logging_and_Monitoring_Failures/ — Tier 1
-- OWASP ASVS 4.0.3, V7 Error Handling and Logging — https://owasp.org/www-project-application-security-verification-standard/ — Tier 1
-- The Twelve-Factor App, Logs — https://12factor.net/logs — Tier 1
+
+- OWASP Top 10 2021, A09 Security Logging and Monitoring Failures — <https://owasp.org/Top10/A09_2021-Security_Logging_and_Monitoring_Failures/> — Tier 1
+- OWASP ASVS 4.0.3, V7 Error Handling and Logging — <https://owasp.org/www-project-application-security-verification-standard/> — Tier 1
+- The Twelve-Factor App, Logs — <https://12factor.net/logs> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 26 (No stack traces to client), Item 27 (Audit log), sre.md (logging pipeline).
 
 **9. Estimated time to retrofit:**
@@ -1387,6 +1465,7 @@ A single error-handling middleware: log the full error with stack and request co
 Stack traces feed reconnaissance — version disclosure points to known CVEs, file paths reveal app layout, error messages can contain table/column names that aid SQLi. OWASP A09. The fingerprint also shortens an attacker's discovery loop from days to minutes.
 
 **3. Minimum implementation:**
+
 ```typescript
 import { randomUUID } from 'node:crypto';
 
@@ -1412,11 +1491,13 @@ Force a route to throw — response body must contain only `{ error, requestId }
 Path-of-least-resistance. Default Express error response in dev mode shows full stack — LLMs replicate that "for debugging" without conditional gating on production.
 
 **7. Sources (≥2 Tier-1 primary):**
-- OWASP Top 10 2021, A09 Security Logging and Monitoring Failures — https://owasp.org/Top10/A09_2021-Security_Logging_and_Monitoring_Failures/ — Tier 1
-- OWASP ASVS 4.0.3, V7.4 Error Handling — https://owasp.org/www-project-application-security-verification-standard/ — Tier 1
-- OWASP Top 10 2021, A05 Security Misconfiguration — https://owasp.org/Top10/A05_2021-Security_Misconfiguration/ — Tier 1
+
+- OWASP Top 10 2021, A09 Security Logging and Monitoring Failures — <https://owasp.org/Top10/A09_2021-Security_Logging_and_Monitoring_Failures/> — Tier 1
+- OWASP ASVS 4.0.3, V7.4 Error Handling — <https://owasp.org/www-project-application-security-verification-standard/> — Tier 1
+- OWASP Top 10 2021, A05 Security Misconfiguration — <https://owasp.org/Top10/A05_2021-Security_Misconfiguration/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 25 (Log redaction), sre.md (request-ID propagation).
 
 **9. Estimated time to retrofit:**
@@ -1436,6 +1517,7 @@ Persist every security-relevant event to an append-only store: login success/fai
 Without audit logs you cannot answer "what did the attacker do" after a breach — and SOC 2 / ISO 27001 / GDPR Art. 32 require the ability. Without tamper-evidence, an attacker who gains DB write can erase their tracks. Real cases: Uber 2022 breach RCA — investigators reconstructed timeline only because of independent audit logs in HashiCorp Vault and AWS CloudTrail.
 
 **3. Minimum implementation:**
+
 ```sql
 CREATE TABLE audit_log (
   id           bigserial PRIMARY KEY,
@@ -1453,6 +1535,7 @@ CREATE TABLE audit_log (
 REVOKE UPDATE, DELETE ON audit_log FROM app_role;
 GRANT INSERT, SELECT ON audit_log TO app_role;
 ```
+
 ```typescript
 export async function audit(ev: AuditEvent) {
   await db.insert(auditLog).values(ev);
@@ -1469,11 +1552,13 @@ Trigger every event type in CI; assert each lands in `audit_log` with the expect
 Implicit-assumption gap. LLMs assume "we have application logs already" — but app logs are not append-only and don't survive a breach. Audit-log tables, role separation, and replication to immutable storage almost never appear in tutorial code.
 
 **7. Sources (≥2 Tier-1 primary):**
-- OWASP Top 10 2021, A09 Security Logging and Monitoring Failures — https://owasp.org/Top10/A09_2021-Security_Logging_and_Monitoring_Failures/ — Tier 1
-- OWASP ASVS 4.0.3, V7.1 Log Content / V7.3 Log Protection — https://owasp.org/www-project-application-security-verification-standard/ — Tier 1
-- NIST SP 800-53 Rev. 5, AU control family (Audit and Accountability) — https://csrc.nist.gov/publications/detail/sp/800-53/rev-5/final — Tier 1
+
+- OWASP Top 10 2021, A09 Security Logging and Monitoring Failures — <https://owasp.org/Top10/A09_2021-Security_Logging_and_Monitoring_Failures/> — Tier 1
+- OWASP ASVS 4.0.3, V7.1 Log Content / V7.3 Log Protection — <https://owasp.org/www-project-application-security-verification-standard/> — Tier 1
+- NIST SP 800-53 Rev. 5, AU control family (Audit and Accountability) — <https://csrc.nist.gov/publications/detail/sp/800-53/rev-5/final> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 5 (Authorization), Item 19/20 (Secret hygiene), sre.md (log retention).
 
 **9. Estimated time to retrofit:**
@@ -1493,6 +1578,7 @@ Apply a token-bucket limiter keyed on `(principal_id, route_class)` with a per-r
 Without per-identity limits, a single credential — leaked or shared — can saturate compute, hit downstream pricing tiers, or deny service to other tenants on shared infra. OWASP API4:2023 ("Unrestricted Resource Consumption") covers this. Stripe's rate-limit blog post describes how unbounded per-key calls force other users into degradation.
 
 **3. Minimum implementation:**
+
 ```typescript
 import { RateLimiterRedis } from 'rate-limiter-flexible';
 const apiLimiter = new RateLimiterRedis({
@@ -1525,11 +1611,13 @@ Burst 700 requests in 60s as one user — last 100 must return 429 with `Retry-A
 Implicit-assumption gap. LLMs assume "Cloudflare/API-Gateway handles it". Per-identity limits at the application layer also require auth context, which LLMs frequently apply at the wrong middleware order.
 
 **7. Sources (≥2 Tier-1 primary):**
-- OWASP API Security Top 10 2023, API4 Unrestricted Resource Consumption — https://owasp.org/API-Security/editions/2023/en/0xa4-unrestricted-resource-consumption/ — Tier 1
-- Stripe Engineering "Scaling your API with rate limiters" — https://stripe.com/blog/rate-limiters — Tier 1
-- AWS Builders Library "Using load shedding to avoid overload" — https://aws.amazon.com/builders-library/using-load-shedding-to-avoid-overload/ — Tier 1
+
+- OWASP API Security Top 10 2023, API4 Unrestricted Resource Consumption — <https://owasp.org/API-Security/editions/2023/en/0xa4-unrestricted-resource-consumption/> — Tier 1
+- Stripe Engineering "Scaling your API with rate limiters" — <https://stripe.com/blog/rate-limiters> — Tier 1
+- AWS Builders Library "Using load shedding to avoid overload" — <https://aws.amazon.com/builders-library/using-load-shedding-to-avoid-overload/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 4 (Login rate limit), Item 29 (Webhook), backend.md (idempotency).
 
 **9. Estimated time to retrofit:**
@@ -1549,6 +1637,7 @@ Every inbound webhook handler: (a) reads the signing secret from secret manager;
 Unsigned/unverified webhook handlers are open endpoints — anyone POSTing well-formed JSON triggers privileged actions (refund, account delete, role grant). Real cases: numerous bug-bounty disclosures; specifically the pattern where a third-party integration handler accepts attacker-spoofed webhooks. Stripe's webhook-signing design (Stripe Engineering blog) is the canonical reference.
 
 **3. Minimum implementation:**
+
 ```typescript
 import crypto from 'node:crypto';
 import express from 'express';
@@ -1586,11 +1675,13 @@ POST a webhook payload without the signature header — must 401. Modify one byt
 Path-of-least-resistance. The straightforward implementation `if (req.body.type === ...)` skips signature verification entirely. LLMs use `==` or `===` for hex string comparison instead of `timingSafeEqual`, leaking timing info. They also frequently parse JSON before verifying, defeating the raw-bytes invariant.
 
 **7. Sources (≥2 Tier-1 primary):**
-- Stripe Engineering, "Webhooks signatures" — https://stripe.com/docs/webhooks/signatures — Tier 1
-- OWASP API Security Top 10 2023, API8 Security Misconfiguration — https://owasp.org/API-Security/editions/2023/en/0xa8-security-misconfiguration/ — Tier 1
-- OWASP ASVS 4.0.3, V13.2 RESTful Web Service / V6.2 Algorithms — https://owasp.org/www-project-application-security-verification-standard/ — Tier 1
+
+- Stripe Engineering, "Webhooks signatures" — <https://stripe.com/docs/webhooks/signatures> — Tier 1
+- OWASP API Security Top 10 2023, API8 Security Misconfiguration — <https://owasp.org/API-Security/editions/2023/en/0xa8-security-misconfiguration/> — Tier 1
+- OWASP ASVS 4.0.3, V13.2 RESTful Web Service / V6.2 Algorithms — <https://owasp.org/www-project-application-security-verification-standard/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 17 (CSPRNG for secret generation), backend.md (idempotency), Item 28 (rate limits).
 
 **9. Estimated time to retrofit:**
@@ -1610,6 +1701,7 @@ CI runs `npm audit --omit=dev --audit-level=high` (or `pnpm audit`, `pip-audit`,
 Equifax 2017 — known Apache Struts CVE-2017-5638 with patch available 2 months prior; missing dependency-scan process → 147M consumer records breached, $1.4B settlement. Log4Shell 2021 (CVE-2021-44228) — orgs without SBOMs had no idea where Log4j was deployed; the ones with SBOMs could patch in hours. SolarWinds 2020 reinforced supply-chain visibility.
 
 **3. Minimum implementation:**
+
 ```yaml
 # .github/workflows/audit.yml
 name: audit
@@ -1638,11 +1730,13 @@ Add a known-vulnerable dependency (`lodash@4.17.20`) — pipeline must fail. Rem
 Implicit-assumption gap. Generated CI workflows include lint and test but rarely audit. Without an explicit prompt for security scanning, LLMs do not add it.
 
 **7. Sources (≥2 Tier-1 primary):**
-- OWASP Top 10 2021, A06 Vulnerable and Outdated Components — https://owasp.org/Top10/A06_2021-Vulnerable_and_Outdated_Components/ — Tier 1
-- OWASP ASVS 4.0.3, V14.2 Dependency — https://owasp.org/www-project-application-security-verification-standard/ — Tier 1
-- CISA Alert AA17-181A "Petya Ransomware" / Equifax breach analysis — https://www.cisa.gov/news-events/alerts/2017/03/10/apache-struts-vulnerability-cve-2017-5638 — Tier 1
+
+- OWASP Top 10 2021, A06 Vulnerable and Outdated Components — <https://owasp.org/Top10/A06_2021-Vulnerable_and_Outdated_Components/> — Tier 1
+- OWASP ASVS 4.0.3, V14.2 Dependency — <https://owasp.org/www-project-application-security-verification-standard/> — Tier 1
+- CISA Alert AA17-181A "Petya Ransomware" / Equifax breach analysis — <https://www.cisa.gov/news-events/alerts/2017/03/10/apache-struts-vulnerability-cve-2017-5638> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 31 (Lockfiles), Item 39 (License scanning), devops.md (CI).
 
 **9. Estimated time to retrofit:**
@@ -1662,6 +1756,7 @@ Commit `package-lock.json` (or `pnpm-lock.yaml`/`yarn.lock`). CI installs with `
 Without lockfiles, "works on my machine" diverges from prod — and worse, attackers can publish a malicious version of a transitive dep that is silently picked up. The `event-stream` 2018 incident (npm package taken over and modified to steal cryptocurrency wallets) infected anyone who installed without a strict lockfile or before the affected version range was pinned. The PyPI "ctx" 2022 takeover and `colors.js` 2022 sabotage have the same lesson.
 
 **3. Minimum implementation:**
+
 ```json
 // package.json
 {
@@ -1671,6 +1766,7 @@ Without lockfiles, "works on my machine" diverges from prod — and worse, attac
   }
 }
 ```
+
 ```yaml
 # CI fragment
 - run: npm ci --audit-signatures
@@ -1686,11 +1782,13 @@ Delete a `dependencies` entry and run `npm ci` — must fail rather than silentl
 Stack-default mismatch. `npm install` is the muscle-memory completion; LLMs emit it in CI scripts. The distinction between `install` and `ci` is rarely emphasized in tutorial content.
 
 **7. Sources (≥2 Tier-1 primary):**
-- OWASP Top 10 2021, A08 Software and Data Integrity Failures — https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures/ — Tier 1
-- The Twelve-Factor App, Dependencies — https://12factor.net/dependencies — Tier 1
-- npm docs, `npm ci` — https://docs.npmjs.com/cli/v10/commands/npm-ci — Tier 1
+
+- OWASP Top 10 2021, A08 Software and Data Integrity Failures — <https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures/> — Tier 1
+- The Twelve-Factor App, Dependencies — <https://12factor.net/dependencies> — Tier 1
+- npm docs, `npm ci` — <https://docs.npmjs.com/cli/v10/commands/npm-ci> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 30 (Dep scanning), devops.md (Build hygiene).
 
 **9. Estimated time to retrofit:**
@@ -1710,6 +1808,7 @@ Every column storing user data is tagged with a classification: `public`, `inter
 Without classification, every change is a coin flip about whether a new column is leakable. Down the line, GDPR Art. 30 records-of-processing, SOC 2 controls, and incident response all require knowing where PII lives. After a breach, "what was exposed" is the first question — without classification you guess.
 
 **3. Minimum implementation:**
+
 ```typescript
 // data-classification.ts
 export const CLASSIFICATION = {
@@ -1736,11 +1835,13 @@ CI script: list every column from `information_schema.columns WHERE table_schema
 Implicit-assumption gap. Schema generation focuses on types; classification is a meta-layer LLMs don't generate without explicit prompting.
 
 **7. Sources (≥2 Tier-1 primary):**
-- NIST SP 800-53 Rev. 5, RA-2 Security Categorization — https://csrc.nist.gov/publications/detail/sp/800-53/rev-5/final — Tier 1
-- OWASP Top 10 2021, A02 Cryptographic Failures (data sensitivity) — https://owasp.org/Top10/A02_2021-Cryptographic_Failures/ — Tier 1
-- OWASP ASVS 4.0.3, V8 Data Protection — https://owasp.org/www-project-application-security-verification-standard/ — Tier 1
+
+- NIST SP 800-53 Rev. 5, RA-2 Security Categorization — <https://csrc.nist.gov/publications/detail/sp/800-53/rev-5/final> — Tier 1
+- OWASP Top 10 2021, A02 Cryptographic Failures (data sensitivity) — <https://owasp.org/Top10/A02_2021-Cryptographic_Failures/> — Tier 1
+- OWASP ASVS 4.0.3, V8 Data Protection — <https://owasp.org/www-project-application-security-verification-standard/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 25 (Log redaction), Item 33 (Encryption-at-rest), Item 40 (GDPR endpoints).
 
 **9. Estimated time to retrofit:**
@@ -1760,6 +1861,7 @@ For sensitive columns: encrypt with envelope encryption — generate a per-recor
 Database compromises happen via SQLi, leaked backups, misconfigured S3, stolen replicas, terminated employees. AES-GCM with KMS-managed keys forces an attacker to also compromise IAM. Real cases: LastPass 2022 — stolen encrypted vaults, but vault metadata was unencrypted, plus the master-password KDF was weak; the breach is ongoing in offline cracking. Codecov 2021 leaked env vars (which were not encrypted-in-app).
 
 **3. Minimum implementation:**
+
 ```typescript
 import crypto from 'node:crypto';
 import { KMSClient, EncryptCommand, DecryptCommand } from '@aws-sdk/client-kms';
@@ -1790,11 +1892,13 @@ Inspect storage row — only ciphertext bytes visible, no plaintext fragments. N
 Outdated-pattern preference + path-of-least-resistance. Pre-2018 tutorials use AES-CBC with HMAC bolted on; LLMs replicate. Envelope encryption is verbose and KMS APIs are vendor-specific — LLMs default to "store the key in env var".
 
 **7. Sources (≥2 Tier-1 primary):**
-- OWASP Top 10 2021, A02 Cryptographic Failures — https://owasp.org/Top10/A02_2021-Cryptographic_Failures/ — Tier 1
-- OWASP ASVS 4.0.3, V6.2 Algorithms / V8.2 Client-side Data Protection — https://owasp.org/www-project-application-security-verification-standard/ — Tier 1
-- AWS KMS Cryptographic Details — https://docs.aws.amazon.com/kms/latest/cryptographic-details/intro.html — Tier 1
+
+- OWASP Top 10 2021, A02 Cryptographic Failures — <https://owasp.org/Top10/A02_2021-Cryptographic_Failures/> — Tier 1
+- OWASP ASVS 4.0.3, V6.2 Algorithms / V8.2 Client-side Data Protection — <https://owasp.org/www-project-application-security-verification-standard/> — Tier 1
+- AWS KMS Cryptographic Details — <https://docs.aws.amazon.com/kms/latest/cryptographic-details/intro.html> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 32 (Classification), Item 17 (CSPRNG), database.md (TDE / backup encryption).
 
 **9. Estimated time to retrofit:**
@@ -1814,6 +1918,7 @@ Offer TOTP (RFC 6238) using 30-second period, 6-digit codes, SHA-1 (still RFC de
 Credential stuffing without MFA = automatic takeover of any reused-password account. Snowflake 2024 (Item 4) — every compromised customer had no MFA on the affected accounts. Mandiant attributed root cause to lack of enforced MFA. The "we'll add MFA when paying customers ask" pattern is exactly what fails in week 1.
 
 **3. Minimum implementation:**
+
 ```typescript
 import { authenticator } from 'otplib';
 import qrcode from 'qrcode';
@@ -1842,11 +1947,13 @@ Enrollment + verify with a real authenticator app. Step-up: attempt `/admin/refu
 Implicit-assumption gap. MFA is treated as a "later" feature; LLMs don't add it unless asked. Recovery codes are the most-omitted piece — many tutorials end at TOTP enrollment.
 
 **7. Sources (≥2 Tier-1 primary):**
-- RFC 6238 (TOTP) — https://www.rfc-editor.org/rfc/rfc6238 — Tier 1
-- NIST SP 800-63B §5.1.4 / §5.1.5 — https://pages.nist.gov/800-63-3/sp800-63b.html — Tier 1
-- OWASP Top 10 2021, A07 Identification and Authentication Failures — https://owasp.org/Top10/A07_2021-Identification_and_Authentication_Failures/ — Tier 1
+
+- RFC 6238 (TOTP) — <https://www.rfc-editor.org/rfc/rfc6238> — Tier 1
+- NIST SP 800-63B §5.1.4 / §5.1.5 — <https://pages.nist.gov/800-63-3/sp800-63b.html> — Tier 1
+- OWASP Top 10 2021, A07 Identification and Authentication Failures — <https://owasp.org/Top10/A07_2021-Identification_and_Authentication_Failures/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 38 (WebAuthn passkeys, conditional), Item 27 (Audit log of MFA events).
 
 **9. Estimated time to retrofit:**
@@ -1866,6 +1973,7 @@ When using Mongo-style queries, never pass `req.body`/`req.query` directly into 
 The classic auth-bypass is `POST /login {"email":"x", "password":{"$ne":null}}` — Mongo evaluates `password != null`, returning the first user matching email and granting the session. Variants involve `$gt`, `$where` (server-side eval), and array-injection. NoSQL injection is OWASP A03 territory.
 
 **3. Minimum implementation:**
+
 ```typescript
 import mongoSanitize from 'express-mongo-sanitize';
 app.use(mongoSanitize({ replaceWith: '_' }));
@@ -1893,11 +2001,13 @@ POST `{"email":"a@b.com","password":{"$ne":""}}` — schema must reject (passwor
 Stack-default mismatch. LLMs treat Mongo filters as JSON-equivalent and pass `req.body` straight in. The `$` operator family is rarely covered in security tutorials.
 
 **7. Sources (≥2 Tier-1 primary):**
-- OWASP Top 10 2021, A03 Injection — https://owasp.org/Top10/A03_2021-Injection/ — Tier 1
-- OWASP ASVS 4.0.3, V5.3 Output Encoding and Injection Prevention — https://owasp.org/www-project-application-security-verification-standard/ — Tier 1
-- MongoDB Manual, "Query and Projection Operators" — https://www.mongodb.com/docs/manual/reference/operator/query/ — Tier 1
+
+- OWASP Top 10 2021, A03 Injection — <https://owasp.org/Top10/A03_2021-Injection/> — Tier 1
+- OWASP ASVS 4.0.3, V5.3 Output Encoding and Injection Prevention — <https://owasp.org/www-project-application-security-verification-standard/> — Tier 1
+- MongoDB Manual, "Query and Projection Operators" — <https://www.mongodb.com/docs/manual/reference/operator/query/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 9 (Validation), Item 10 (SQLi for relational).
 
 **9. Estimated time to retrofit:**
@@ -1917,6 +2027,7 @@ Disable external-entity expansion in every XML parser. For Node, prefer `fast-xm
 XXE escalates from "I parse some XML" to "read /etc/passwd, SSRF the cloud metadata service" via `<!ENTITY xxe SYSTEM "file:///etc/passwd">`. SAML XXE on auth providers has been exploited repeatedly (DUO, others' RCAs). SVG-XXE in CMS upload flows feeds the same chain.
 
 **3. Minimum implementation:**
+
 ```typescript
 import { XMLParser } from 'fast-xml-parser';
 const parser = new XMLParser({
@@ -1937,11 +2048,13 @@ Parse `<!DOCTYPE foo [<!ENTITY xxe SYSTEM "file:///etc/passwd">]><foo>&xxe;</foo
 Training-data underrepresentation. XML is yesterday's problem; few modern Node tutorials include it. When an LLM does generate XML parsing, it uses defaults without considering external entities.
 
 **7. Sources (≥2 Tier-1 primary):**
-- OWASP Top 10 2017, A04 XML External Entities (still relevant) — https://owasp.org/www-project-top-ten/2017/A4_2017-XML_External_Entities_(XXE) — Tier 1
-- OWASP ASVS 4.0.3, V5.5.2 (XML Parsers) — https://owasp.org/www-project-application-security-verification-standard/ — Tier 1
-- OWASP Top 10 2021, A05 Security Misconfiguration — https://owasp.org/Top10/A05_2021-Security_Misconfiguration/ — Tier 1
+
+- OWASP Top 10 2017, A04 XML External Entities (still relevant) — <https://owasp.org/www-project-top-ten/2017/A4_2017-XML_External_Entities_(XXE)> — Tier 1
+- OWASP ASVS 4.0.3, V5.5.2 (XML Parsers) — <https://owasp.org/www-project-application-security-verification-standard/> — Tier 1
+- OWASP Top 10 2021, A05 Security Misconfiguration — <https://owasp.org/Top10/A05_2021-Security_Misconfiguration/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 12 (SSRF — XXE often pivots to SSRF), Item 23 (File upload — SVG).
 
 **9. Estimated time to retrofit:**
@@ -1961,6 +2074,7 @@ Internal traffic is mutually-authenticated TLS — both client and server presen
 "Internal network" is not a trust boundary. Lateral movement after any node compromise is the typical path in breach RCAs (Capital One, Uber 2022, Microsoft Storm-0558). mTLS forces the attacker to also steal a workload certificate — a much harder bar.
 
 **3. Minimum implementation:**
+
 ```typescript
 import https from 'node:https';
 import fs from 'node:fs';
@@ -1972,6 +2086,7 @@ const agent = new https.Agent({
 });
 // fetch(url, { dispatcher: ... }) similarly with undici.
 ```
+
 Most teams should adopt Istio/Linkerd rather than wire it per-service.
 
 **4. Failure modes of the minimum implementation:**
@@ -1984,11 +2099,13 @@ Cert rotation gaps cause outages; automate or use sidecar mesh. mTLS does not pr
 Stack-default mismatch. Inter-service Node samples use plain HTTP. mTLS configuration crosses infra boundaries that LLMs don't generate together.
 
 **7. Sources (≥2 Tier-1 primary):**
-- OWASP ASVS 4.0.3, V9.2 Server Communication — https://owasp.org/www-project-application-security-verification-standard/ — Tier 1
-- NIST SP 800-207 (Zero Trust Architecture) — https://csrc.nist.gov/publications/detail/sp/800-207/final — Tier 1
-- CNCF SPIFFE/SPIRE documentation — https://spiffe.io/docs/latest/spiffe-about/overview/ — Tier 1
+
+- OWASP ASVS 4.0.3, V9.2 Server Communication — <https://owasp.org/www-project-application-security-verification-standard/> — Tier 1
+- NIST SP 800-207 (Zero Trust Architecture) — <https://csrc.nist.gov/publications/detail/sp/800-207/final> — Tier 1
+- CNCF SPIFFE/SPIRE documentation — <https://spiffe.io/docs/latest/spiffe-about/overview/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 15 (TLS 1.3), devops.md (Service mesh), Item 33 (KMS for cert key custody).
 
 **9. Estimated time to retrofit:**
@@ -2008,6 +2125,7 @@ Implement WebAuthn (passkeys) using `@simplewebauthn/server` and `@simplewebauth
 Real-time proxy phishing (Evilginx, Modlishka) bypasses TOTP and SMS. Coinbase 2021 SMS-based account takeovers in the thousands. WebAuthn / FIDO2 is the only widely-deployed phishing-resistant factor. CISA and the White House Executive Order 14028 push agencies toward FIDO2 specifically.
 
 **3. Minimum implementation:**
+
 ```typescript
 import { generateRegistrationOptions, verifyRegistrationResponse }
   from '@simplewebauthn/server';
@@ -2035,11 +2153,13 @@ Register a passkey (Touch ID, security key); login fully with passkey only. Phis
 Training-data underrepresentation. WebAuthn matured 2018-2022; tutorial content is sparse vs TOTP. LLMs default to TOTP because more samples exist.
 
 **7. Sources (≥2 Tier-1 primary):**
-- W3C Web Authentication Level 3 — https://www.w3.org/TR/webauthn-3/ — Tier 1
-- NIST SP 800-63B §5.2.10 Verifier Compromise Resistance — https://pages.nist.gov/800-63-3/sp800-63b.html — Tier 1
-- OWASP ASVS 4.0.3, V2.7 Out of Band Verifier — https://owasp.org/www-project-application-security-verification-standard/ — Tier 1
+
+- W3C Web Authentication Level 3 — <https://www.w3.org/TR/webauthn-3/> — Tier 1
+- NIST SP 800-63B §5.2.10 Verifier Compromise Resistance — <https://pages.nist.gov/800-63-3/sp800-63b.html> — Tier 1
+- OWASP ASVS 4.0.3, V2.7 Out of Band Verifier — <https://owasp.org/www-project-application-security-verification-standard/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 34 (TOTP MFA — keep as fallback), Item 2 (OAuth 2.1).
 
 **9. Estimated time to retrofit:**
@@ -2059,6 +2179,7 @@ CI runs `license-checker --production --onlyAllow 'MIT;Apache-2.0;BSD-2-Clause;B
 Pulling in an AGPL transitive dependency to a SaaS forces you to release your service source code on request. Pulling in GPL forces source-release on binary distribution. Discovery happens during M&A diligence; remediation late is expensive. Real cases: multiple acquihire deals have been delayed/repriced over GPL contamination.
 
 **3. Minimum implementation:**
+
 ```yaml
 # CI fragment
 - run: npx license-checker --production
@@ -2075,11 +2196,13 @@ Add a GPL-3.0 dep; CI must fail. Remove; must pass.
 Implicit-assumption gap. Legal/license posture is outside an LLM's typical "code quality" frame.
 
 **7. Sources (≥2 Tier-1 primary):**
-- OWASP ASVS 4.0.3, V14.2 Dependency — https://owasp.org/www-project-application-security-verification-standard/ — Tier 1
-- OWASP Top 10 2021, A06 Vulnerable and Outdated Components — https://owasp.org/Top10/A06_2021-Vulnerable_and_Outdated_Components/ — Tier 1
-- The Linux Foundation, SPDX License List — https://spdx.org/licenses/ — Tier 1
+
+- OWASP ASVS 4.0.3, V14.2 Dependency — <https://owasp.org/www-project-application-security-verification-standard/> — Tier 1
+- OWASP Top 10 2021, A06 Vulnerable and Outdated Components — <https://owasp.org/Top10/A06_2021-Vulnerable_and_Outdated_Components/> — Tier 1
+- The Linux Foundation, SPDX License List — <https://spdx.org/licenses/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 30 (Dep scanning), Item 31 (Lockfiles).
 
 **9. Estimated time to retrofit:**
@@ -2099,6 +2222,7 @@ Implement: (a) `POST /me/data-export` issuing an async job that produces a JSON+
 GDPR Art. 15 (right of access) and Art. 17 (right to erasure) require both endpoints with response within 30 days. CNIL/ICO/DPA fines have hit Amazon (€746M), Meta (€405M), Clearview AI; small companies are not exempt. Bolting them on later requires touching every PII-storing system — exponentially harder than Day 1.
 
 **3. Minimum implementation:**
+
 ```typescript
 app.post('/me/delete', requireAuth, async (req, res) => {
   const { userId } = req.principal!;
@@ -2124,11 +2248,13 @@ Trigger export — bundle includes every PII column from the registry. Trigger d
 Implicit-assumption gap. LLMs do not surface privacy obligations unless explicitly asked. Cross-system propagation is invisible to a single-repo prompt.
 
 **7. Sources (≥2 Tier-1 primary):**
-- EU GDPR full text, Art. 15 (access), Art. 17 (erasure), Art. 30 (records) — https://gdpr-info.eu/ — Tier 1
-- OWASP ASVS 4.0.3, V8.3 Sensitive Private Data — https://owasp.org/www-project-application-security-verification-standard/ — Tier 1
-- NIST SP 800-53 Rev. 5, PT control family (PII Processing and Transparency) — https://csrc.nist.gov/publications/detail/sp/800-53/rev-5/final — Tier 1
+
+- EU GDPR full text, Art. 15 (access), Art. 17 (erasure), Art. 30 (records) — <https://gdpr-info.eu/> — Tier 1
+- OWASP ASVS 4.0.3, V8.3 Sensitive Private Data — <https://owasp.org/www-project-application-security-verification-standard/> — Tier 1
+- NIST SP 800-53 Rev. 5, PT control family (PII Processing and Transparency) — <https://csrc.nist.gov/publications/detail/sp/800-53/rev-5/final> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 32 (Classification — drives the export contents), Item 27 (Audit log of requests).
 
 **9. Estimated time to retrofit:**
@@ -2148,6 +2274,7 @@ Block all non-strictly-necessary tracking until the user opts in via a consent b
 French CNIL fined Google €150M and Meta €60M in 2022 specifically over consent-banner design. Once the page loads `gtag.js` or a Facebook pixel before consent, you are non-compliant — and the fix is not "add a banner", it is "stop loading those scripts until consent". Many SaaS sites still ship a banner with an "Accept" button and no "Reject" button — instant violation.
 
 **3. Minimum implementation:**
+
 ```typescript
 // Defer analytics until consent
 declare global { interface Window { __consent?: { analytics: boolean } } }
@@ -2170,11 +2297,13 @@ First page load with no consent — DevTools Network tab shows zero requests to 
 Implicit-assumption gap + stack-default mismatch. Tutorial code wires `gtag` directly into the page head. Consent gating is a separate concern that LLMs treat as a UI/legal afterthought.
 
 **7. Sources (≥2 Tier-1 primary):**
-- EU GDPR + ePrivacy Directive — https://gdpr-info.eu/ — Tier 1
-- CNIL "Cookies and other trackers" guidelines — https://www.cnil.fr/en/cookies-and-other-trackers — Tier 1
-- OWASP ASVS 4.0.3, V8.3 Sensitive Private Data — https://owasp.org/www-project-application-security-verification-standard/ — Tier 1
+
+- EU GDPR + ePrivacy Directive — <https://gdpr-info.eu/> — Tier 1
+- CNIL "Cookies and other trackers" guidelines — <https://www.cnil.fr/en/cookies-and-other-trackers> — Tier 1
+- OWASP ASVS 4.0.3, V8.3 Sensitive Private Data — <https://owasp.org/www-project-application-security-verification-standard/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 40 (GDPR endpoints), Item 32 (Classification).
 
 **9. Estimated time to retrofit:**
@@ -2196,6 +2325,7 @@ Internal review and automated scanners miss logic flaws — pen-testers find aut
 
 **3. Minimum implementation:**
 Process, not code — track in a runbook:
+
 1. Statement of work scoped to specific URLs and APIs.
 2. Provide test accounts at each privilege level.
 3. Read-only DB access for code review (or full read).
@@ -2212,11 +2342,13 @@ Final report on file, fixes verified, retest letter on file. Date stamp <12 mont
 Out of LLM scope; flag for the human.
 
 **7. Sources (≥2 Tier-1 primary):**
-- OWASP ASVS 4.0.3, V1.14 Configuration Architecture (testing requirements per level) — https://owasp.org/www-project-application-security-verification-standard/ — Tier 1
-- NIST SP 800-53 Rev. 5, CA-8 Penetration Testing — https://csrc.nist.gov/publications/detail/sp/800-53/rev-5/final — Tier 1
-- AICPA SOC 2 Trust Services Criteria — https://www.aicpa-cima.com/topic/audit-assurance/audit-and-assurance-greater-than-soc-2 — Tier 1
+
+- OWASP ASVS 4.0.3, V1.14 Configuration Architecture (testing requirements per level) — <https://owasp.org/www-project-application-security-verification-standard/> — Tier 1
+- NIST SP 800-53 Rev. 5, CA-8 Penetration Testing — <https://csrc.nist.gov/publications/detail/sp/800-53/rev-5/final> — Tier 1
+- AICPA SOC 2 Trust Services Criteria — <https://www.aicpa-cima.com/topic/audit-assurance/audit-and-assurance-greater-than-soc-2> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 43 (Bug bounty), Item 27 (Audit log — pen-tester actions are scoped).
 
 **9. Estimated time to retrofit:**
@@ -2238,6 +2370,7 @@ Bounty programs find continuous, real-world bugs that pen-tests miss between ann
 
 **3. Minimum implementation:**
 A Markdown policy + `security.txt`:
+
 ```
 # /.well-known/security.txt
 Contact: mailto:security@example.com
@@ -2257,11 +2390,13 @@ Open-scope unscaffolded → flood of low-value reports. Start private (invite-on
 Out of scope for code generation.
 
 **7. Sources (≥2 Tier-1 primary):**
-- RFC 9116 (security.txt) — https://www.rfc-editor.org/rfc/rfc9116 — Tier 1
-- OWASP ASVS 4.0.3, V1.1.7 (Coordinated disclosure) — https://owasp.org/www-project-application-security-verification-standard/ — Tier 1
-- CISA "Coordinated Vulnerability Disclosure" guidance — https://www.cisa.gov/coordinated-vulnerability-disclosure-process — Tier 1
+
+- RFC 9116 (security.txt) — <https://www.rfc-editor.org/rfc/rfc9116> — Tier 1
+- OWASP ASVS 4.0.3, V1.1.7 (Coordinated disclosure) — <https://owasp.org/www-project-application-security-verification-standard/> — Tier 1
+- CISA "Coordinated Vulnerability Disclosure" guidance — <https://www.cisa.gov/coordinated-vulnerability-disclosure-process> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 42 (Pen-test).
 
 **9. Estimated time to retrofit:**
@@ -2294,11 +2429,13 @@ Auditor reviews the HSM attestation + endpoint usage in CloudTrail/equivalent.
 Out of LLM-code scope; flag.
 
 **7. Sources (≥2 Tier-1 primary):**
-- NIST FIPS 140-3 — https://csrc.nist.gov/publications/detail/fips/140/3/final — Tier 1
-- AWS CloudHSM Documentation — https://docs.aws.amazon.com/cloudhsm/latest/userguide/introduction.html — Tier 1
-- PCI DSS v4.0 — https://www.pcisecuritystandards.org/document_library/ — Tier 1
+
+- NIST FIPS 140-3 — <https://csrc.nist.gov/publications/detail/fips/140/3/final> — Tier 1
+- AWS CloudHSM Documentation — <https://docs.aws.amazon.com/cloudhsm/latest/userguide/introduction.html> — Tier 1
+- PCI DSS v4.0 — <https://www.pcisecuritystandards.org/document_library/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 33 (KMS), Item 45 (BYOK).
 
 **9. Estimated time to retrofit:**
@@ -2331,11 +2468,13 @@ End-to-end with a test customer KMS key: encrypt → revoke key access → decry
 Out of single-repo scope.
 
 **7. Sources (≥2 Tier-1 primary):**
-- AWS KMS, "Cross-account access" — https://docs.aws.amazon.com/kms/latest/developerguide/key-policies.html — Tier 1
-- NIST SP 800-57 Part 1, Key Management Recommendations — https://csrc.nist.gov/publications/detail/sp/800-57-part-1/rev-5/final — Tier 1
-- OWASP ASVS 4.0.3, V6.4 Secret Management / V1.6 Cryptographic Architecture — https://owasp.org/www-project-application-security-verification-standard/ — Tier 1
+
+- AWS KMS, "Cross-account access" — <https://docs.aws.amazon.com/kms/latest/developerguide/key-policies.html> — Tier 1
+- NIST SP 800-57 Part 1, Key Management Recommendations — <https://csrc.nist.gov/publications/detail/sp/800-57-part-1/rev-5/final> — Tier 1
+- OWASP ASVS 4.0.3, V6.4 Secret Management / V1.6 Cryptographic Architecture — <https://owasp.org/www-project-application-security-verification-standard/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 33 (KMS envelope), Item 44 (HSM).
 
 **9. Estimated time to retrofit:**
@@ -2355,6 +2494,7 @@ On `/register` and `/reset-password`, before accepting the proposed password, co
 NIST SP 800-63B §5.1.1.2 requires verifiers to compare prospective passwords against a list of known-compromised values. Without this check, ~70% of users who reuse passwords and were in any prior breach (HIBP indexes 12B+ unique credentials) come pre-compromised on Day 1 — Argon2id (Item 1) protects nothing because the attacker already has the cleartext from a previous SaaS leak. The 2024 Snowflake customer-data theft (UNC5537, ~165 victims) and the 2022 LastPass breach both pivoted via credential-stuffing of pre-leaked passwords; MFA (Item 34) reduces but does not eliminate the risk because not all accounts enroll. Login rate-limiting (Item 4) raises the cost per attempt but doesn't help when one valid (user, password) pair is enough.
 
 **3. Minimum implementation:**
+
 ```typescript
 import { createHash } from 'node:crypto';
 
@@ -2405,6 +2545,7 @@ export async function rejectIfPwned(password: string) {
 The in-memory `Map` cache is per-process; with 10+ app instances and many distinct prefixes, cache hit-rate falls. Upgrade to Redis-backed shared cache when registration volume exceeds ~100/min. Graceful-degrade-with-warn permits a transient blind spot during HIBP outages — log to SIEM, alert if degradation persists beyond 1 hour, and consider self-hosting the offline dataset for fully decoupled operation. The `Add-Padding: true` header (HIBP feature) hides the exact prefix-result-size from a network observer; without it, an on-path attacker can sometimes infer breach-status from response length.
 
 **5. Validation method:**
+
 ```bash
 # Known-breached: the password "password"
 echo -n "password" | shasum | tr a-z A-Z
@@ -2415,18 +2556,21 @@ curl -s https://api.pwnedpasswords.com/range/5BAA6 | grep -i 1E4C9B93F3F0682250B
 # Negative test: a freshly-randomly-generated password must NOT match any suffix.
 node -e 'console.log(require("crypto").randomBytes(32).toString("base64"))' | xargs -I{} curl ...
 ```
+
 Integration test: POST `/register` with `password=password123` returns HTTP 400 with `code=PASSWORD_IN_BREACH`.
 
 **6. Why AI tools systematically miss this:**
 Implicit-assumption gap. LLM-generated registration flows uniformly omit the breach check — training data is dominated by tutorials that go straight from `bcrypt.hash(req.body.password)` to `db.insert(user)`. The HIBP k-anonymity protocol (sending only a 5-char SHA-1 prefix to preserve privacy) is a 2018 design that is rarely shown in StackOverflow answers and never in the most-upvoted "build a Node auth system" walk-throughs. The pattern requires explicit specification — LLMs do not introduce a network call to a third party unprompted, even when the underlying standard (NIST 800-63B) mandates it.
 
 **7. Sources (≥2 Tier-1 primary):**
-- NIST SP 800-63B Digital Identity Guidelines, §5.1.1.2 Memorized Secret Verifiers — https://pages.nist.gov/800-63-3/sp800-63b.html — Tier 1
-- NIST SP 800-63B-4 (current draft revision) §5.1.1.2 — https://pages.nist.gov/800-63-4/sp800-63b.html — Tier 1
-- Have I Been Pwned, Pwned Passwords API v3 (k-anonymity) — https://haveibeenpwned.com/API/v3#PwnedPasswords — Tier 1
-- OWASP ASVS 4.0.3, V2.1.7 (commonly-used / breached passwords check) — https://owasp.org/www-project-application-security-verification-standard/ — Tier 1
+
+- NIST SP 800-63B Digital Identity Guidelines, §5.1.1.2 Memorized Secret Verifiers — <https://pages.nist.gov/800-63-3/sp800-63b.html> — Tier 1
+- NIST SP 800-63B-4 (current draft revision) §5.1.1.2 — <https://pages.nist.gov/800-63-4/sp800-63b.html> — Tier 1
+- Have I Been Pwned, Pwned Passwords API v3 (k-anonymity) — <https://haveibeenpwned.com/API/v3#PwnedPasswords> — Tier 1
+- OWASP ASVS 4.0.3, V2.1.7 (commonly-used / breached passwords check) — <https://owasp.org/www-project-application-security-verification-standard/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 1 (Argon2id at-rest hashing — orthogonal defense), Item 4 (login rate limit — orthogonal defense), Item 34 (MFA — orthogonal defense), Item 18 (password reset).
 - Required for: defense against credential-stuffing on Day 1.
 
@@ -2447,6 +2591,7 @@ For any cookie-authenticated app: (a) all state changes use POST/PUT/PATCH/DELET
 CSRF remains exploitable any time a session cookie authorizes a state change without a separate proof-of-intent. Modern `SameSite=Lax` (Chrome default since Feb 2020) blocks cross-site POST with cookies but does not block: top-level GET-state-changing endpoints, subdomain attacks (an XSS on `blog.acme.com` against `app.acme.com` shares the eTLD+1 with `SameSite=Lax`), endpoints accepting `text/plain` content-type, link-prefetching by the browser. The OWASP Cross-Site Request Forgery Prevention Cheat Sheet states explicitly: "SameSite cookies are defense in depth, not a CSRF defense." NVD has 100+ CVEs tagged CWE-352 in 2024 alone. Without CSRF tokens, an attacker can host `<form action="https://app.acme.com/transfer" method="POST">` on an unrelated site, victim visits, money moves.
 
 **3. Minimum implementation:**
+
 ```typescript
 import { Request, Response, NextFunction } from 'express';
 import { randomBytes, createHmac, timingSafeEqual } from 'node:crypto';
@@ -2510,12 +2655,14 @@ Cypress/Playwright cross-origin test: `cy.origin('https://attacker.test', () => 
 Outdated-pattern preference. Many tutorials and StackOverflow answers from 2020-2023 assert "SameSite=Lax is enough, CSRF tokens are obsolete" — OWASP explicitly contradicts this in the current Cheat Sheet. LLM completions prefer the shorter, supposedly-modern claim ("SameSite handles it"). The double-submit + HMAC pattern is also non-trivial code to emit unprompted, biasing path-of-least-resistance toward the false-shorter path.
 
 **7. Sources (≥2 Tier-1 primary):**
-- OWASP Cross-Site Request Forgery Prevention Cheat Sheet — https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html — Tier 1 (OWASP project)
-- OWASP ASVS 4.0.3, V13 (API and Web Service) — https://owasp.org/www-project-application-security-verification-standard/ — Tier 1
-- MDN — Set-Cookie SameSite — https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Set-Cookie/SameSite — Tier 1 (web platform reference)
-- OWASP Top 10 2021, A01 Broken Access Control (CSRF re-folded) — https://owasp.org/Top10/A01_2021-Broken_Access_Control/ — Tier 1
+
+- OWASP Cross-Site Request Forgery Prevention Cheat Sheet — <https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html> — Tier 1 (OWASP project)
+- OWASP ASVS 4.0.3, V13 (API and Web Service) — <https://owasp.org/www-project-application-security-verification-standard/> — Tier 1
+- MDN — Set-Cookie SameSite — <https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Set-Cookie/SameSite> — Tier 1 (web platform reference)
+- OWASP Top 10 2021, A01 Broken Access Control (CSRF re-folded) — <https://owasp.org/Top10/A01_2021-Broken_Access_Control/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 3 (cookie attributes — SameSite=Strict is *complementary*, not a replacement), Item 22 (CORS), backend.md Item 25 (Content-Type strictness).
 - Required for: any cookie-authenticated app accepting state-changing requests.
 
@@ -2536,6 +2683,7 @@ Outdated-pattern preference. Many tutorials and StackOverflow answers from 2020-
 James Kettle's BlackHat 2019 research re-opened HTTP request smuggling: when an edge proxy and origin disagree on which header (`Content-Length` vs `Transfer-Encoding`) frames a message, an attacker can prepend bytes to the next victim's request. Variants paid bug bounties at Atlassian, Salesforce, Shopify, GitHub through 2020-2024. Web-cache poisoning via host-header injection took down Drupal sites and gave attackers admin-impersonation cookies on multiple SaaS in 2022. OWASP Top 10 2021 A05 (Security Misconfiguration) covers the cache-key class. Every setup with a CDN/edge proxy in front of a Node origin (i.e. essentially every project this guide produces) is in scope.
 
 **3. Minimum implementation:**
+
 ```typescript
 import express, { Request, Response, NextFunction } from 'express';
 
@@ -2582,6 +2730,7 @@ Express trusts whatever the underlying parser (`http_parser` / `llhttp`) does wi
 
 **5. Validation method:**
 PortSwigger HTTP Request Smuggler (Burp extension) or `smuggler.py` against staging — both must report no findings. Manual probes:
+
 ```bash
 # Both TE and CL — must be 400.
 printf 'POST / HTTP/1.1\r\nHost: app.acme.com\r\nContent-Length: 5\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n' | openssl s_client -quiet -connect app.acme.com:443
@@ -2595,12 +2744,14 @@ node -e 'require("./normalize").normalizePath("/a/../../etc/passwd")'  # must th
 Training-data underrepresentation. Request smuggling almost never appears in the canonical Express/Node "build an API" tutorials — it's a research-conference topic. LLMs generate `app.use(express.json())` and stop; the framing-rejection middleware shown above is a pattern from PortSwigger / Cloudflare research blogs that has not propagated into mainstream tutorials. Host-header validation is similarly absent: most tutorials let any Host through because dev environments use `localhost` and the rule "validate Host against allowlist in production" is implicit only.
 
 **7. Sources (≥2 Tier-1 primary):**
-- PortSwigger Research, "HTTP Desync Attacks: Request Smuggling Reborn" (James Kettle, BlackHat 2019) — https://portswigger.net/research/http-desync-attacks-request-smuggling-reborn — Tier 1
-- PortSwigger Research, "Web Cache Deception" (Omer Gil, 2017) — https://portswigger.net/web-security/web-cache-deception — Tier 1
-- OWASP Top 10 2021, A05 Security Misconfiguration — https://owasp.org/Top10/A05_2021-Security_Misconfiguration/ — Tier 1
-- RFC 9112 (HTTP/1.1) §6.3 Message Body Length — https://www.rfc-editor.org/rfc/rfc9112#section-6.3 — Tier 1
+
+- PortSwigger Research, "HTTP Desync Attacks: Request Smuggling Reborn" (James Kettle, BlackHat 2019) — <https://portswigger.net/research/http-desync-attacks-request-smuggling-reborn> — Tier 1
+- PortSwigger Research, "Web Cache Deception" (Omer Gil, 2017) — <https://portswigger.net/web-security/web-cache-deception> — Tier 1
+- OWASP Top 10 2021, A05 Security Misconfiguration — <https://owasp.org/Top10/A05_2021-Security_Misconfiguration/> — Tier 1
+- RFC 9112 (HTTP/1.1) §6.3 Message Body Length — <https://www.rfc-editor.org/rfc/rfc9112#section-6.3> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 22 (CORS — different cross-origin class), Item 21 (security headers — adjacent defense), backend.md (Content-Type and body-size enforcement), devops.md (TLS termination at edge — proxy/origin parser alignment).
 - Required for: any service behind a CDN or shared edge.
 
@@ -2621,6 +2772,7 @@ Any LLM call must enforce the following five controls. (1) **Role separation:** 
 OWASP Top 10 for LLM Applications v2025 places LLM01 Prompt Injection and LLM02 Sensitive Information Disclosure at the top of the list. Real-world exploitation: Bing Chat sidebar 2023 (indirect injection via webpage content stole conversation context); Notion AI 2024 prompt-injection PoCs (data exfiltration via embedded instructions in user-uploaded PDFs); ChatGPT plugin chained-injection where one plugin's output became another's input. AI-generated code that calls an LLM almost always concatenates `system_prompt + "\n" + user_input` directly, exposing the system prompt to override; feeds RAG documents in raw with no marker for "this is data, not instructions"; and pipes LLM JSON output back into a database without schema validation, enabling prompt-injection-to-SQL pivots.
 
 **3. Minimum implementation:**
+
 ```typescript
 import Anthropic from '@anthropic-ai/sdk';
 import { z } from 'zod';
@@ -2704,12 +2856,14 @@ Run a curated injection-test suite against `safeLlmCall`: inputs containing `</s
 Training-data underrepresentation. The vast majority of LLM-integration tutorials predate the OWASP LLM Top 10 and concatenate system+user as a single string ("just dump everything into the prompt"); the role-separation pattern is recent (2023+) and inconsistently applied across vendor SDKs. Output-as-untrusted is contrarian to the implicit "the model is helpful" framing of most demos. Tool-authorization-context propagation is a security-engineering pattern that requires understanding multi-tenant authorization, which most LLM tutorials do not demonstrate.
 
 **7. Sources (≥2 Tier-1 primary):**
-- OWASP Top 10 for LLM Applications v2025, LLM01 Prompt Injection — https://genai.owasp.org/llmrisk/llm01-prompt-injection/ — Tier 1 (OWASP project)
-- OWASP Top 10 for LLM Applications v2025, LLM02 Sensitive Information Disclosure — https://genai.owasp.org/llmrisk/llm02-sensitive-information-disclosure/ — Tier 1
-- NIST AI 600-1 Generative AI Profile (July 2024) — https://nvlpubs.nist.gov/nistpubs/ai/NIST.AI.600-1.pdf — Tier 1
-- OWASP ASVS 4.0.3, V5 (input validation) — https://owasp.org/www-project-application-security-verification-standard/ — Tier 1
+
+- OWASP Top 10 for LLM Applications v2025, LLM01 Prompt Injection — <https://genai.owasp.org/llmrisk/llm01-prompt-injection/> — Tier 1 (OWASP project)
+- OWASP Top 10 for LLM Applications v2025, LLM02 Sensitive Information Disclosure — <https://genai.owasp.org/llmrisk/llm02-sensitive-information-disclosure/> — Tier 1
+- NIST AI 600-1 Generative AI Profile (July 2024) — <https://nvlpubs.nist.gov/nistpubs/ai/NIST.AI.600-1.pdf> — Tier 1
+- OWASP ASVS 4.0.3, V5 (input validation) — <https://owasp.org/www-project-application-security-verification-standard/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 5 (server-side authorization — propagated into tool handlers), Item 9 (Zod schema validation — applied to LLM output), Item 25 (PII redaction in logs — extended to prompt/response), Item 27 (audit log).
 - Required for: any feature that calls an LLM on the user-facing path.
 
@@ -2730,6 +2884,7 @@ On every domain used to send email, configure all three: (1) **SPF** TXT record 
 Without DMARC, transactional email lands in spam, and the password-reset flow silently breaks for a fraction of users — they never receive the link and either churn or open a support ticket. Worse: attackers can forge mail from your domain (`from: support@acme.com`) for phishing campaigns that target your customers; without DMARC, receiving servers cannot verify alignment and the spoof goes through. Google and Yahoo's February 2024 sender requirements made DMARC alignment effectively mandatory for any sender ≥5,000 messages/day to Gmail/Yahoo; non-compliant senders see steep deliverability cliffs. AI-generated code defaults to nodemailer with a Gmail SMTP (or `aws sdk SES` boilerplate) and never configures the DNS-side authentication, never signs with DKIM, never sets up the DMARC policy.
 
 **3. Minimum implementation:**
+
 ```dns
 ; mail.acme.com — dedicated transactional subdomain
 mail.acme.com.                IN TXT "v=spf1 include:amazonses.com include:sendgrid.net -all"
@@ -2780,6 +2935,7 @@ declare const db: { query: (sql: string, params?: unknown[]) => Promise<{ rows: 
 A `p=quarantine` policy with `pct=100` applied prematurely (before SPF/DKIM are confirmed aligned via DMARC reports) sends legitimate mail to spam. The 30-day ramp is essential: start at `p=none; rua=...` for one week to gather reports without enforcement, escalate to `p=quarantine; pct=10` and ramp `pct` up while watching reports. DKIM key rotation requires publishing the new selector before retiring the old — coordinate with ESP rotation cadence. Bounce-webhook idempotency: SES retries on failure, so the handler must be idempotent (cross-ref backend.md webhook receivers). Subdomain alignment: signing as `mail.acme.com` is fine for `From: support@mail.acme.com` but breaks alignment for `From: support@acme.com` — keep the From and signing domains aligned.
 
 **5. Validation method:**
+
 ```bash
 # SPF, DKIM, DMARC presence:
 dig +short TXT mail.acme.com | grep -i spf1
@@ -2789,19 +2945,22 @@ dig +short TXT _dmarc.mail.acme.com | grep -i DMARC1
 # End-to-end deliverability with mail-tester.com (sends to a unique test address; scores SPF/DKIM/DMARC).
 # Or: send to check-auth@verifier.port25.com which replies with a full auth report.
 ```
+
 DMARC aggregate reports: confirm `dmarc-reports@acme.com` receives daily XML reports from Google/Microsoft/Yahoo within 7 days of publishing the record. Bounce-handling test: send to `bounce@simulator.amazonses.com`, verify `bounced_at` column updated.
 
 **6. Why AI tools systematically miss this:**
 Implicit-assumption gap. LLM scaffolds for SendGrid/SES/Postmark integration produce the SDK call (`client.send({ to, subject, html })`) and stop there — DNS configuration is treated as "infrastructure / out of scope" and never surfaced. The Feb-2024 Google/Yahoo policy change is too recent to be deeply represented in training data; older tutorials emit code that worked in 2022 but quietly fails deliverability in 2024+. Bounce-webhook handlers are similarly absent: the SDK call returns "queued" and the LLM treats that as success.
 
 **7. Sources (≥2 Tier-1 primary):**
-- RFC 7489 (DMARC) — https://www.rfc-editor.org/rfc/rfc7489 — Tier 1
-- RFC 7208 (SPF) — https://www.rfc-editor.org/rfc/rfc7208 — Tier 1
-- RFC 6376 (DKIM Signatures) — https://www.rfc-editor.org/rfc/rfc6376 — Tier 1
-- Google Email Sender Guidelines (Feb 2024 enforcement) — https://support.google.com/mail/answer/81126 — Tier 1 (vendor primary; cross-cited by every major ESP)
-- M3AAWG Sender Best Practices — https://www.m3aawg.org/sites/default/files/m3aawg_senders_bcp_ver3-2015-02.pdf — Tier 1 (industry standards body)
+
+- RFC 7489 (DMARC) — <https://www.rfc-editor.org/rfc/rfc7489> — Tier 1
+- RFC 7208 (SPF) — <https://www.rfc-editor.org/rfc/rfc7208> — Tier 1
+- RFC 6376 (DKIM Signatures) — <https://www.rfc-editor.org/rfc/rfc6376> — Tier 1
+- Google Email Sender Guidelines (Feb 2024 enforcement) — <https://support.google.com/mail/answer/81126> — Tier 1 (vendor primary; cross-cited by every major ESP)
+- M3AAWG Sender Best Practices — <https://www.m3aawg.org/sites/default/files/m3aawg_senders_bcp_ver3-2015-02.pdf> — Tier 1 (industry standards body)
 
 **8. Cross-references:**
+
 - See also: backend.md (webhook idempotency for ESP notifications), architect.md Item 25 (Notifier port), devops.md (registrar / DNS hardening).
 - Required for: every transactional email feature (signup verification, password reset, alerts).
 
@@ -2822,6 +2981,7 @@ Every `<script>` tag with a cross-origin `src` includes `integrity="sha384-<base
 British Airways 2018 Magecart: attackers compromised a third-party JavaScript library loaded from a CDN and skimmed payment-card data on 380,000+ transactions. ICO fined BA £20M (originally £183M, reduced). Polyfill.io supply-chain incident June 2024: the domain was sold to a new operator who served malicious payloads to ~200,000+ sites that loaded `cdn.polyfill.io/v3/polyfill.min.js` without an integrity hash. Google, Cloudflare, and Fastly issued advisories. Both attacks were defeated where SRI was in place: the integrity attribute causes the browser to refuse execution if the bytes do not match the published hash, so a CDN compromise becomes an availability incident (page broken) rather than a confidentiality / integrity incident (cards skimmed).
 
 **3. Minimum implementation:**
+
 ```html
 <!-- Cross-origin script: integrity + crossorigin REQUIRED. -->
 <script
@@ -2835,6 +2995,7 @@ British Airways 2018 Magecart: attackers compromised a third-party JavaScript li
   integrity="sha384-9HZhE1v4q8JdiB6e5g3lHc2rsx4rEGz4TTm6L8Nq1qLZkmA2pOQxfwL8cJpJ8xnZ"
   crossorigin="anonymous">
 ```
+
 ```http
 Content-Security-Policy:
   default-src 'self';
@@ -2843,6 +3004,7 @@ Content-Security-Policy:
   require-trusted-types-for 'script';
   ; (where supported) require-sri-for script style
 ```
+
 ```typescript
 // CI helper: compute SRI hash for a URL or local file at build time.
 import { createHash } from 'node:crypto';
@@ -2879,13 +3041,15 @@ Build-time CI step: `assertAllExternalHaveSri(renderedHtml, 'https://app.acme.co
 Tutorial-era preference. The dominant pattern in tutorials, blog posts, and "add Stripe / add Intercom / add GA" walk-throughs is `<script src="cdn.example.com/lib.js"></script>` with no `integrity` attribute. SRI was added to the W3C spec in 2016 but adoption in tutorials remained spotty; LLM completion of `<script src="...` overwhelmingly emits no `integrity` because the most common training examples don't have one. The British Airways and Polyfill.io incidents are well-known to security engineers but not represented in mainstream frontend tutorials.
 
 **7. Sources (≥2 Tier-1 primary):**
-- W3C Subresource Integrity — https://www.w3.org/TR/SRI/ — Tier 1 (W3C Recommendation)
-- MDN Subresource Integrity — https://developer.mozilla.org/en-US/docs/Web/Security/Subresource_Integrity — Tier 1 (web platform reference)
-- OWASP Top 10 2021, A08 Software and Data Integrity Failures — https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures/ — Tier 1
-- ICO — British Airways data breach penalty (Magecart) — https://ico.org.uk/about-the-ico/media-centre/news-and-blogs/2020/10/ico-fines-british-airways-20m-for-data-breach-affecting-more-than-400-000-customers/ — Tier 1 (regulatory primary source)
-- Mozilla Web Security Guidelines — https://infosec.mozilla.org/guidelines/web_security — Tier 1
+
+- W3C Subresource Integrity — <https://www.w3.org/TR/SRI/> — Tier 1 (W3C Recommendation)
+- MDN Subresource Integrity — <https://developer.mozilla.org/en-US/docs/Web/Security/Subresource_Integrity> — Tier 1 (web platform reference)
+- OWASP Top 10 2021, A08 Software and Data Integrity Failures — <https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures/> — Tier 1
+- ICO — British Airways data breach penalty (Magecart) — <https://ico.org.uk/about-the-ico/media-centre/news-and-blogs/2020/10/ico-fines-british-airways-20m-for-data-breach-affecting-more-than-400-000-customers/> — Tier 1 (regulatory primary source)
+- Mozilla Web Security Guidelines — <https://infosec.mozilla.org/guidelines/web_security> — Tier 1
 
 **8. Cross-references:**
+
 - See also: Item 13 (XSS / CSP — adjacent defense), Item 21 (security headers), devops.md (image signing — supply-chain class for backend artifacts).
 - Required for: every web frontend that loads any third-party script or stylesheet.
 
@@ -2906,6 +3070,7 @@ No production PII in dev, staging, test, or any developer laptop. The anonymizat
 "We just copy the prod database into staging weekly" is the single most common GDPR Article 5 violation and the single most common SOC 2 finding for early-stage SaaS. PII in dev/staging means: developer laptops carry it (theft / loss = breach), staging logs leak it (logs are typically not at production-grade access control), test screenshots in CI artefacts capture it, and any developer query running against staging is processing PII outside the controlled production boundary. GDPR Article 4(5) defines pseudonymisation as the legal control; an unanonymized staging copy is not pseudonymised. NIST SP 800-188 explicitly requires de-identification before non-production use. Real incidents: Twilio 2022 internal data exposure (test credentials leaked because a test fixture used a real partner phone number); Stripe internal guidance and Plaid postmortems both flag the class.
 
 **3. Minimum implementation:**
+
 ```typescript
 import { createHmac } from 'node:crypto';
 import { faker } from '@faker-js/faker';
@@ -2972,23 +3137,27 @@ The PII regex set is denylist-style — novel formats (international phone forma
 
 **5. Validation method:**
 CI step on every staging-refresh:
+
 ```bash
 pg_dump --data-only acme_staging | node anonymize-verify.js
 # anonymize-verify.js calls assertAnonymized() — exits non-zero on any finding.
 ```
+
 Quarterly audit: random-sample 100 rows from each PII-bearing table in staging; manually verify none match production. Pre-commit hook on test fixtures: `eslint-plugin-security` or custom rule rejects email literals not at `*.example.{com,org,net,test}` and phone literals outside 555-01xx.
 
 **6. Why AI tools systematically miss this:**
 Implicit-assumption gap. LLM-generated dev environments routinely use `pg_dump production | psql staging` or `aws rds restore-db-instance-from-db-snapshot` with no anonymization step — the assumption is "developers need realistic data to debug, prod data is realistic data". The legal framing (GDPR Article 4(5), NIST SP 800-188) and the operational framing (laptop theft = breach scope expansion) are absent from training data dominated by tutorials that show exactly the unsafe pattern. Faker-based synthetic with deterministic seeding is a 2018+ pattern that did not exist in the bulk of training data on dev-environment setup.
 
 **7. Sources (≥2 Tier-1 primary):**
-- GDPR Article 4(5) Pseudonymisation — https://gdpr-info.eu/art-4-gdpr/ — Tier 1 (regulatory primary)
-- NIST SP 800-188 De-Identification of Personal Information — https://csrc.nist.gov/publications/detail/sp/800-188/final — Tier 1
-- RFC 2606 (Reserved Top Level DNS Names) — https://www.rfc-editor.org/rfc/rfc2606 — Tier 1
-- RFC 6761 (Special-Use Domain Names) — https://www.rfc-editor.org/rfc/rfc6761 — Tier 1
-- Stripe Docs — Test card numbers — https://docs.stripe.com/testing#cards — Tier 1 (vendor primary, canonical test set)
+
+- GDPR Article 4(5) Pseudonymisation — <https://gdpr-info.eu/art-4-gdpr/> — Tier 1 (regulatory primary)
+- NIST SP 800-188 De-Identification of Personal Information — <https://csrc.nist.gov/publications/detail/sp/800-188/final> — Tier 1
+- RFC 2606 (Reserved Top Level DNS Names) — <https://www.rfc-editor.org/rfc/rfc2606> — Tier 1
+- RFC 6761 (Special-Use Domain Names) — <https://www.rfc-editor.org/rfc/rfc6761> — Tier 1
+- Stripe Docs — Test card numbers — <https://docs.stripe.com/testing#cards> — Tier 1 (vendor primary, canonical test set)
 
 **8. Cross-references:**
+
 - See also: Item 25 (PII redaction in logs — adjacent), Item 32 (data classification at schema level — feeds into "what to anonymize"), Item 40 (GDPR data export/deletion), qa.md (anonymization workflow — companion item enforces this in the test pipeline).
 - Required for: any pre-prod environment derived from prod data.
 

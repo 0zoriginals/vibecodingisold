@@ -2,6 +2,9 @@ name: Markdown lint
 
 # Soft markdown hygiene. We deliberately keep MD013 (line length) at warn-only
 # because role-file prose intentionally uses long sentences and code blocks.
+# We also disable MD029 (ordered list prefix) because the prompt-template
+# slice files intentionally preserve canonical item-IDs (37, 38, 46, 43, ...)
+# as list prefixes — that is a feature of the format, not a lint defect.
 # Real failures (broken headings, malformed tables, missing blank lines around
 # fenced code, link syntax) still block.
 
@@ -32,6 +35,7 @@ jobs:
             "config": {
               "default": true,
               "MD013": false,
+              "MD029": false,
               "MD033": false,
               "MD041": false,
               "MD024": { "siblings_only": true },

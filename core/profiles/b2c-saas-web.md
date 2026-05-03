@@ -9,7 +9,7 @@ approx_input_tokens: 9000
 # Profile: B2C SaaS (Web, Many Users with Low ARPU)
 
 > A consumer-facing web application with a large user base (often hundreds of thousands to millions), low average revenue per user (free tier or $5–$30/month), single-tenant-per-account or shared-tenant model, marketing-site CDN concerns, and high abuse surface (signup spam, credential stuffing, scraping). Examples: Spotify, Duolingo, Strava (consumer tier), Headspace, Notion (free tier), Figma (free tier), Substack readers.
-
+>
 > **Worked example:** [examples/b2c-saas-web-example.md](../../examples/b2c-saas-web-example.md) — PantryPal (fictional consumer recipe organizer with pantry tracking)
 
 ## Active roles (with weighting)

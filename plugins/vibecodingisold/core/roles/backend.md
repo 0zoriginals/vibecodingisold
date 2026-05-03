@@ -40,6 +40,7 @@ worker_model: claude-opus-4-7-1m
 
 **1. What exactly:**
 Every POST/PUT/PATCH/DELETE route accepts an `Idempotency-Key: <client-generated-uuid>` request header. The server persists, keyed on `(tenant_id, key_hash, route_hash)`, the response status, response headers (allow-listed), response body, and a SHA-256 of the request body. TTL: 24 hours minimum. On a second request with the same key:
+
 - Same body hash → return the stored status + body verbatim, with header `Idempotent-Replay: true`.
 - Different body hash → 409 Conflict + Problem Details `type=urn:problem:idempotency-conflict`.
 - In-flight (entry exists, response empty) → 409 Conflict `type=urn:problem:idempotency-in-progress`.
@@ -49,6 +50,7 @@ Scope is per-tenant (never global; collisions across tenants would leak data). K
 Without idempotency keys, network retries (mobile loses signal, proxy resets, ELB drops connection) cause duplicate charges, duplicate orders, duplicate emails. Stripe documents this as the single most common reason customers historically requested refunds before idempotency keys shipped (Stripe Engineering, "Designing robust and predictable APIs with idempotency", 2017). The cost is unbounded — one customer reported $40k in duplicate B2B charges from a single iOS background-task retry storm before idempotency was added.
 
 **3. Minimum implementation:**
+
 ```typescript
 // src/middleware/idempotency.ts
 import { Request, Response, NextFunction } from "express";
@@ -96,6 +98,7 @@ export async function idempotency(req: Request, res: Response, next: NextFunctio
 Postgres-backed key store contends on the same DB as business writes — under burst (>2k req/s) the lookup adds 5–10ms median latency. Upgrade trigger: move to Redis with `SET ... NX EX 86400` plus a Postgres durability tier, when API edge exceeds 1k RPS or when idempotency lookups become >10% of DB QPS. Also: in-flight detection only works if the server crashes after `create` but before completion — add a 60s reaper that releases entries with NULL `responseStatus` older than the longest expected request.
 
 **5. Validation method:**
+
 ```bash
 KEY=$(uuidgen)
 curl -X POST -H "Idempotency-Key: $KEY" -H "Content-Type: application/json" \
@@ -113,11 +116,13 @@ curl -X POST -H "Idempotency-Key: $KEY" -H "Content-Type: application/json" \
 **Training-data underrepresentation.** The `Idempotency-Key` header convention is documented by Stripe, Square, PayPal, and the IETF draft (`draft-ietf-httpapi-idempotency-key-header`), but it appears in <2% of Express tutorials. LLMs default to "Express + body parser + return JSON" patterns from 2018-era guides that pre-date the convention. Additionally, the implementation requires a persistent store and middleware ordering — both extra scaffolding the LLM omits under path-of-least-resistance.
 
 **7. Sources (≥2 Tier-1 primary):**
-- Stripe Engineering: "Designing robust and predictable APIs with idempotency" — https://stripe.com/blog/idempotency — Tier 1
-- AWS Builders Library: "Making retries safe with idempotent APIs" (Malcolm Featonby) — https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/ — Tier 1
-- IETF draft: "The Idempotency-Key HTTP Header Field" — https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/ — Tier 1
+
+- Stripe Engineering: "Designing robust and predictable APIs with idempotency" — <https://stripe.com/blog/idempotency> — Tier 1
+- AWS Builders Library: "Making retries safe with idempotent APIs" (Malcolm Featonby) — <https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/> — Tier 1
+- IETF draft: "The Idempotency-Key HTTP Header Field" — <https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/> — Tier 1
 
 **8. Cross-references:**
+
 - Required for: Item 4 (Retries with backoff), Item 12 (Webhook receivers), Item 13 (Async job offload)
 - See also: architect.md (Idempotency-first design as architectural commitment)
 - Conflicts with: none
@@ -139,6 +144,7 @@ Every route declares a Zod (or io-ts/Joi/Valibot) schema for `body`, `query`, an
 OWASP API3:2023 (Broken Object Property Level Authorization) and API6:2023 (Unrestricted Access to Sensitive Business Flows) both stem from accepting unknown body fields and mass-assigning them to ORM models. GitHub's 2012 mass-assignment incident (the original Rails-on-rails compromise) is the canonical case: a public commit could be authored by anyone because Rails accepted an unknown `public_key` field and assigned it directly. Without strict validation, every new column added to a model becomes a potential privilege-escalation vector.
 
 **3. Minimum implementation:**
+
 ```typescript
 // src/middleware/validate.ts
 import { Request, Response, NextFunction } from "express";
@@ -184,6 +190,7 @@ router.post("/users", validate({ body: createUser }), createUserHandler);
 Zod parses synchronously and on hot routes adds 0.2–0.8ms; under 50k RPS aggregate this becomes a CPU floor. Upgrade trigger: switch to compiled validators (TypeBox + Ajv with precompiled schemas, or Valibot) when validation appears in flame graphs >5%. Also: `.strict()` rejects forward-compatible fields — for SDK-evolution-friendly endpoints, use `.passthrough()` only on documented `metadata: Record<string,string>` fields, never on top-level.
 
 **5. Validation method:**
+
 ```bash
 # Unknown field must reject
 curl -X POST -H "Content-Type: application/json" \
@@ -202,11 +209,13 @@ curl -X POST -H "Content-Type: application/json" \
 **Path-of-least-resistance bias.** LLMs generate `const { email, name } = req.body;` directly because it's three lines shorter than declaring a schema. The schema also forces the LLM to make a decision (is this required? what's the max length?) which it would rather defer. **Tutorial-era preference:** pre-2020 Express tutorials show `body-parser → handler` with no validation step; that pattern dominates training data.
 
 **7. Sources (≥2 Tier-1 primary):**
-- OWASP API Security Top 10 (2023): API3 — Broken Object Property Level Authorization; API8 — Security Misconfiguration — https://owasp.org/API-Security/editions/2023/en/0x11-t10/ — Tier 1
-- OWASP REST Security Cheat Sheet — https://cheatsheetseries.owasp.org/cheatsheets/REST_Security_Cheat_Sheet.html — Tier 1
-- RFC 9457 Problem Details for HTTP APIs — https://www.rfc-editor.org/rfc/rfc9457.html — Tier 1
+
+- OWASP API Security Top 10 (2023): API3 — Broken Object Property Level Authorization; API8 — Security Misconfiguration — <https://owasp.org/API-Security/editions/2023/en/0x11-t10/> — Tier 1
+- OWASP REST Security Cheat Sheet — <https://cheatsheetseries.owasp.org/cheatsheets/REST_Security_Cheat_Sheet.html> — Tier 1
+- RFC 9457 Problem Details for HTTP APIs — <https://www.rfc-editor.org/rfc/rfc9457.html> — Tier 1
 
 **8. Cross-references:**
+
 - See also: security.md (input validation as security control), database.md (don't rely on DB constraints alone)
 - Required for: Item 9 (Problem Details responses), Item 20 (Bulk operations partial-success)
 
@@ -222,6 +231,7 @@ curl -X POST -H "Content-Type: application/json" \
 
 **1. What exactly:**
 No outbound call ever runs without an explicit timeout. Defaults:
+
 - **HTTP to third parties:** connect 2s, total deadline 5s (use `AbortSignal.timeout()`).
 - **Database queries:** `statement_timeout=2000ms` per connection plus per-query budget; transactions cap at 5s.
 - **Redis / cache:** 200ms read, 500ms write.
@@ -233,6 +243,7 @@ No call inherits the Node.js process default (which is "infinite" for `fetch` bo
 A single slow upstream that hangs (TCP RST never arrives, DNS resolves but server doesn't respond) consumes a worker thread / event-loop slot until the OS keep-alive timeout (~2hrs default Linux). Within minutes the pool fills, the service refuses new connections, healthchecks fail, the LB removes the pod, traffic shifts to remaining pods, they fill too — cascading failure. Google's SRE Book Ch. 22 documents this as the canonical cascading-failure mode and prescribes "tight, per-call timeouts" as the first defense.
 
 **3. Minimum implementation:**
+
 ```typescript
 // src/infra/http.ts
 export async function fetchWithBudget(url: string, init: RequestInit & { totalMs?: number } = {}) {
@@ -262,6 +273,7 @@ export const pool = new Pool({
 Static defaults underfit: a bulk export legitimately needs 30s, a healthcheck needs 200ms, both come from the same pool. Upgrade trigger: introduce per-route or per-adapter overrides once two callers diverge by >5x. Also: `AbortSignal.timeout()` cancels the request but doesn't cancel CPU work the response triggers — if you call a slow API and stream-parse 100MB of JSON, abort doesn't help mid-parse.
 
 **5. Validation method:**
+
 ```bash
 # Stand up a slow endpoint locally:
 node -e "require('http').createServer((q,r)=>setTimeout(()=>r.end('ok'),30000)).listen(9999)"
@@ -275,11 +287,13 @@ psql -c "SELECT now()-query_start, query FROM pg_stat_activity WHERE state='acti
 **Stack-default mismatch.** Node `fetch` has no default timeout; LLMs assume there is one because Python's `requests` does. **Path-of-least-resistance:** adding `AbortSignal.timeout(5000)` is two extra arguments per call site, and the LLM optimizes for fewer tokens in code generation. **Implicit-assumption gap:** the LLM thinks "the deployment platform will handle this" — it does not.
 
 **7. Sources (≥2 Tier-1 primary):**
-- AWS Builders Library: "Timeouts, retries, and backoff with jitter" (Marc Brooker) — https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/ — Tier 1
-- Google SRE Book Ch. 22: "Addressing Cascading Failures" — https://sre.google/sre-book/addressing-cascading-failures/ — Tier 1
-- PostgreSQL docs: Statement Behavior (`statement_timeout`) — https://www.postgresql.org/docs/current/runtime-config-client.html — Tier 1
+
+- AWS Builders Library: "Timeouts, retries, and backoff with jitter" (Marc Brooker) — <https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/> — Tier 1
+- Google SRE Book Ch. 22: "Addressing Cascading Failures" — <https://sre.google/sre-book/addressing-cascading-failures/> — Tier 1
+- PostgreSQL docs: Statement Behavior (`statement_timeout`) — <https://www.postgresql.org/docs/current/runtime-config-client.html> — Tier 1
 
 **8. Cross-references:**
+
 - Required for: Item 4 (Retries — must be inside a deadline), Item 24 (Deadline propagation)
 - See also: sre.md (timeouts surface as p99 SLI), database.md (per-statement timeout configuration)
 
@@ -295,6 +309,7 @@ psql -c "SELECT now()-query_start, query FROM pg_stat_activity WHERE state='acti
 
 **1. What exactly:**
 Retry policy:
+
 - **Eligible for retry:** network errors, 408, 425, 429, 500, 502, 503, 504, and only if the call has an Idempotency-Key (Item 1) or is inherently safe (GET, HEAD, OPTIONS).
 - **Backoff formula (full jitter):** `sleep_ms = random(0, min(cap, base * 2^attempt))` with `base=100ms`, `cap=2000ms`. **Not** equal jitter, not "decorrelated" without testing — full jitter has the lowest expected client coordination per Marc Brooker.
 - **Max attempts:** 3 total (initial + 2 retries) per call.
@@ -307,6 +322,7 @@ Loops are async (`setTimeout`), never blocking sleeps.
 Synchronized retries cause thundering herds. AWS's "Exponential Backoff and Jitter" article (Brooker, 2015) shows that **without jitter**, 1000 clients retrying after a 1s outage produce a perfectly synchronized 1000-RPS spike at t+1s, t+3s, t+7s — often killing the recovering service before it can warm up. Full jitter spreads that load uniformly over the backoff window. The cost of getting this wrong is operationally expensive: every blip becomes an outage extension.
 
 **3. Minimum implementation:**
+
 ```typescript
 // src/infra/retry.ts
 type RetryOpts = { attempts?: number; baseMs?: number; capMs?: number; deadlineMs?: number; signal?: AbortSignal };
@@ -341,6 +357,7 @@ export async function withRetry<T>(
 Per-call retries don't prevent **system-wide** retry amplification: 1 inbound request that retries an upstream call 3x sends 3x load downstream, and the upstream's own retries multiply further. Upgrade trigger: add retry budget (Item 26) once you have >2 layers of services. Also: full jitter trades latency for safety — your p99 worsens by ~1.5x the cap; if that hurts user-facing latency, use "Retry only on idempotent" + reduce attempts to 2.
 
 **5. Validation method:**
+
 ```bash
 # Histogram retry intervals over 1000 calls and confirm uniform distribution per attempt:
 node -e "const {withRetry}=require('./dist/infra/retry');(async()=>{const gaps=[];let last=Date.now();for(let i=0;i<1000;i++){try{await withRetry(async a=>{if(a<2){const n=Date.now();gaps.push(n-last);last=n;return {ok:false,status:503}}return{ok:true,value:1}})}catch{}}console.log('mean',gaps.reduce((a,b)=>a+b,0)/gaps.length)})()"
@@ -351,11 +368,13 @@ node -e "const {withRetry}=require('./dist/infra/retry');(async()=>{const gaps=[
 **Training-data underrepresentation of full jitter formula.** Most tutorials show `sleep = base * 2 ** n` (no jitter) or `sleep = (base * 2 ** n) + random(0, base)` (equal jitter). The full-jitter variant `sleep = random(0, min(cap, base * 2 ** n))` appears in Marc Brooker's article and AWS SDKs but is rare in blog posts. **Path-of-least-resistance:** LLMs default to `setTimeout(fn, attempt * 1000)` because it's one line. **Implicit-assumption gap:** LLMs add retries without checking whether the call is idempotent (Item 1) — duplicate side effects ensue.
 
 **7. Sources (≥2 Tier-1 primary):**
-- AWS Architecture Blog: "Exponential Backoff and Jitter" (Marc Brooker) — https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/ — Tier 1
-- AWS Builders Library: "Timeouts, retries, and backoff with jitter" — https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/ — Tier 1
-- Google SRE Book Ch. 22: "Addressing Cascading Failures" — https://sre.google/sre-book/addressing-cascading-failures/ — Tier 1
+
+- AWS Architecture Blog: "Exponential Backoff and Jitter" (Marc Brooker) — <https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/> — Tier 1
+- AWS Builders Library: "Timeouts, retries, and backoff with jitter" — <https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/> — Tier 1
+- Google SRE Book Ch. 22: "Addressing Cascading Failures" — <https://sre.google/sre-book/addressing-cascading-failures/> — Tier 1
 
 **8. Cross-references:**
+
 - Requires: Item 1 (Idempotency-Key), Item 3 (Timeouts), Item 24 (Deadline propagation)
 - See also: Item 26 (Retry budgets), C1 (Circuit breakers)
 
@@ -371,12 +390,14 @@ node -e "const {withRetry}=require('./dist/infra/retry');(async()=>{const gaps=[
 
 **1. What exactly:**
 List endpoints accept `?limit=<n>&cursor=<opaque>`. The cursor is **opaque** to the client — base64-url of `{sort_value, tiebreaker_id}` signed with HMAC (so clients can't forge offsets into other tenants). Sort key is **stable and unique** (typically `(created_at DESC, id DESC)` so ties break deterministically). Response shape:
+
 ```json
 {
   "data": [...],
   "page": { "next_cursor": "abc...", "has_more": true, "limit": 20 }
 }
 ```
+
 - `limit` clamped 1–100, default 20.
 - `next_cursor` is null when no more rows.
 - Offset pagination (`?offset=`) is **only** allowed on internal/admin endpoints behind authn; never on public APIs.
@@ -385,6 +406,7 @@ List endpoints accept `?limit=<n>&cursor=<opaque>`. The cursor is **opaque** to 
 Offset pagination breaks at scale in two ways: (a) **Performance:** `OFFSET 50000 LIMIT 20` reads and discards 50k rows in Postgres — at 100M rows the query latency is unbounded. (b) **Correctness:** under concurrent inserts/deletes, offset pagination silently misses or duplicates rows because the offset shifts. GitHub's REST API and Stripe's API both publish this constraint and use cursor-based by default. Slack documented their migration from offset to cursor in 2018 after pagination became their #2 API support ticket category.
 
 **3. Minimum implementation:**
+
 ```typescript
 // src/lib/cursor.ts
 import { createHmac, timingSafeEqual } from "node:crypto";
@@ -416,11 +438,13 @@ router.get("/orders", validate({ query: z.object({ limit: z.coerce.number().int(
 ```
 
 **4. Failure modes of the minimum implementation:**
+
 - Cursors lock to a single sort order; switching sort requires a new cursor. Solution: encode `sort_field` into cursor payload.
 - Holes appear when the row at the cursor boundary is deleted — clients see "stable" pagination but the deleted row is silently skipped. Acceptable for most APIs; document it.
 - Index requirement: the sort key must be indexed. `CREATE INDEX ... ON orders (tenant_id, created_at DESC, id DESC);` — without this, every page is a full scan.
 
 **5. Validation method:**
+
 ```bash
 # Insert 10000 rows, paginate fully, assert no duplicates and full coverage:
 psql -c "SELECT count(*) FROM orders WHERE tenant_id='t1';" # baseline
@@ -433,12 +457,14 @@ node -e "(async()=>{let c=null,seen=new Set(),total=0;do{const r=await fetch('ht
 **Tutorial-era preference:** 90%+ of Express/Next.js tutorials demonstrate `?page=1&perPage=20` with `OFFSET (page-1)*perPage`. **Path-of-least-resistance:** offset is one extra parameter; cursor requires a stable sort, an opaque encoder, an HMAC secret, and a different index. The LLM ships the simpler version and the developer doesn't know to ask. **Training-data underrepresentation:** Stripe and GitHub's pagination docs are not in 2018 tutorials.
 
 **7. Sources (≥2 Tier-1 primary):**
-- Stripe API Reference: "Pagination" — https://docs.stripe.com/api/pagination — Tier 1
-- GitHub Docs: "Using pagination in the REST API" — https://docs.github.com/en/rest/guides/using-pagination-in-the-rest-api — Tier 1
-- Slack API: "Pagination" — https://api.slack.com/docs/pagination — Tier 1
+
+- Stripe API Reference: "Pagination" — <https://docs.stripe.com/api/pagination> — Tier 1
+- GitHub Docs: "Using pagination in the REST API" — <https://docs.github.com/en/rest/guides/using-pagination-in-the-rest-api> — Tier 1
+- Slack API: "Pagination" — <https://api.slack.com/docs/pagination> — Tier 1
 - DDIA Ch. 5 (consistency under concurrent writes) — Tier 1
 
 **8. Cross-references:**
+
 - Required for: Item 6 (Page-size caps), Item 7 (Filter/sort allowlist)
 - See also: database.md (composite index requirements for cursor sort)
 
@@ -453,6 +479,7 @@ node -e "(async()=>{let c=null,seen=new Set(),total=0;do{const r=await fetch('ht
 **Triggers when:** always (every endpoint returning a list)
 
 **1. What exactly:**
+
 - Default `limit`: **20**.
 - Maximum `limit`: **100** for normal endpoints; **500** only for explicitly documented bulk-export endpoints behind authentication.
 - Out-of-range `limit` → 422 Problem Details (do **not** silently clamp — clamping hides client bugs).
@@ -463,6 +490,7 @@ node -e "(async()=>{let c=null,seen=new Set(),total=0;do{const r=await fetch('ht
 Unbounded list endpoints are the most reliable single-request DoS in API codebases. OWASP API4:2023 (Unrestricted Resource Consumption) lists this as a top-10 risk. A typical incident: a customer integrates and accidentally calls `GET /orders?limit=999999` in a loop — the API spends 30s building a 200MB JSON, the client times out, retries, the ORM allocates more, the heap runs out. Real example: GitHub's API enforces 100-item caps and rejects above; companies that discover this constraint via a `pageSize=10000` outage write retro postmortems with names like "the JSON nobody could parse."
 
 **3. Minimum implementation:**
+
 ```typescript
 // src/lib/limits.ts
 import { z } from "zod";
@@ -486,6 +514,7 @@ router.get("/orders", validate({ query: querySchema }), async (req, res) => {
 A 100-item cap is fine for UI but penalizes legitimate ETL clients. Upgrade trigger: add a documented `/v1/exports` async endpoint (Item C4 long-running pattern) when bulk consumers complain. Also: caps don't prevent the **per-row** size blowing up — a row with 10MB of embedded JSON × 100 = 1GB response. Pair with response size cap (10MB hard limit) and per-field truncation policy.
 
 **5. Validation method:**
+
 ```bash
 # Out-of-range must reject, not clamp
 curl -i "https://api.example.com/v1/orders?limit=999"
@@ -504,11 +533,13 @@ curl -i "https://api.example.com/v1/orders?limit=0"
 **Implicit-assumption gap:** LLMs assume "the database will handle it" or "Postgres has a default LIMIT" — neither is true. **Path-of-least-resistance:** LLMs generate `db.query("SELECT * FROM x WHERE ... LIMIT $limit")` and let `$limit` come from the query string with no validation, because adding a Zod schema is extra scaffolding. **Tutorial-era preference:** demo APIs rarely cap because the demo only has 10 rows.
 
 **7. Sources (≥2 Tier-1 primary):**
-- OWASP API Security Top 10 (2023): API4 — Unrestricted Resource Consumption — https://owasp.org/API-Security/editions/2023/en/0xa4-unrestricted-resource-consumption/ — Tier 1
-- GitHub REST API: "Per-page maximum is 100" — https://docs.github.com/en/rest/guides/using-pagination-in-the-rest-api — Tier 1
-- Stripe API Reference: pagination documents `limit` capped at 100 — https://docs.stripe.com/api/pagination — Tier 1
+
+- OWASP API Security Top 10 (2023): API4 — Unrestricted Resource Consumption — <https://owasp.org/API-Security/editions/2023/en/0xa4-unrestricted-resource-consumption/> — Tier 1
+- GitHub REST API: "Per-page maximum is 100" — <https://docs.github.com/en/rest/guides/using-pagination-in-the-rest-api> — Tier 1
+- Stripe API Reference: pagination documents `limit` capped at 100 — <https://docs.stripe.com/api/pagination> — Tier 1
 
 **8. Cross-references:**
+
 - Pairs with: Item 5 (Cursor pagination), Item 23 (Body size limits — same blast-radius logic, opposite direction)
 - See also: C4 (Long-running pattern for legitimate bulk exports)
 
@@ -524,6 +555,7 @@ curl -i "https://api.example.com/v1/orders?limit=0"
 
 **1. What exactly:**
 For any endpoint accepting `?filter[x]=`, `?sort=`, or `?fields=`:
+
 - Maintain an **explicit allowlist** of permitted columns per route.
 - Reject any field/sort key not in the allowlist with 422.
 - Never interpolate user input into ORM `where`/`orderBy` clauses; map allowlisted strings to canonical column references in code.
@@ -534,6 +566,7 @@ For any endpoint accepting `?filter[x]=`, `?sort=`, or `?fields=`:
 Without an allowlist, an attacker writes `?sort=password_hash` and discovers the column exists, or `?filter[email][contains]=admin@` to enumerate users. OWASP API3:2023 (Broken Object Property Level Authorization) and the broader "mass assignment" class both stem from accepting unfiltered user-controlled query keys. An ORM like Prisma silently accepts arbitrary keys in a `where` clause if you spread them — this has produced multiple production CVEs in OSS apps.
 
 **3. Minimum implementation:**
+
 ```typescript
 // src/lib/queryAllowlist.ts
 import { z } from "zod";
@@ -573,6 +606,7 @@ router.get("/orders", validate({ query: ordersQuerySchema }), async (req, res) =
 Hand-rolling SQL skips ORM features (joins, eager loading). For complex filters, layer this over the ORM by mapping allowlisted keys to typed builder calls (Drizzle's `eq`/`gt`/`and`). Also: as the API grows, allowlists drift from schema — add a code-gen step or runtime assertion that every allowed field exists in the model.
 
 **5. Validation method:**
+
 ```bash
 # Unknown sort field rejected
 curl -i "https://api.example.com/v1/orders?sort=password_hash"
@@ -594,11 +628,13 @@ curl -s "https://api.example.com/v1/orders?sort=amount&dir=asc&status=paid" | jq
 **Path-of-least-resistance:** the shortest Express + Prisma snippet is `prisma.order.findMany({ where: req.query })` — it works in demos and is a four-line privilege-escalation. **Tutorial-era preference:** "dynamic query builders" pre-2020 generally show this anti-pattern. **Implicit-assumption gap:** the LLM assumes any field name passed by the client is "their problem" — it isn't.
 
 **7. Sources (≥2 Tier-1 primary):**
-- OWASP API Security Top 10 (2023): API3 — Broken Object Property Level Authorization — https://owasp.org/API-Security/editions/2023/en/0xa3-broken-object-property-level-authorization/ — Tier 1
-- OWASP API Security Top 10 (2023): API1 — Broken Object Level Authorization — https://owasp.org/API-Security/editions/2023/en/0xa1-broken-object-level-authorization/ — Tier 1
-- PostgreSQL docs: SQL injection avoidance / parameterized queries — https://www.postgresql.org/docs/current/libpq-exec.html — Tier 1
+
+- OWASP API Security Top 10 (2023): API3 — Broken Object Property Level Authorization — <https://owasp.org/API-Security/editions/2023/en/0xa3-broken-object-property-level-authorization/> — Tier 1
+- OWASP API Security Top 10 (2023): API1 — Broken Object Level Authorization — <https://owasp.org/API-Security/editions/2023/en/0xa1-broken-object-level-authorization/> — Tier 1
+- PostgreSQL docs: SQL injection avoidance / parameterized queries — <https://www.postgresql.org/docs/current/libpq-exec.html> — Tier 1
 
 **8. Cross-references:**
+
 - Required for: Item 5 (Cursor pagination — sort field is part of the cursor)
 - See also: security.md (injection prevention), database.md (which fields are indexed for filter speed)
 
@@ -614,10 +650,13 @@ curl -s "https://api.example.com/v1/orders?sort=amount&dir=asc&status=paid" | jq
 
 **1. What exactly:**
 Every JSON response from every route uses one of two shapes:
+
 - **Success:**
+
   ```json
   { "data": <object|array>, "meta": { "request_id": "...", "ts": "2026-05-02T...", "page": {...optional...} } }
   ```
+
 - **Error:** RFC 9457 Problem Details (see Item 9), with `meta.request_id` mirrored.
 
 Bare arrays at the top level are forbidden (`[{...},{...}]`) — they prevent forward-compatible additions like `meta` without breaking clients. The envelope is **stable across versions**: adding a field to `meta` is non-breaking; renaming `data` is a major-version break.
@@ -626,6 +665,7 @@ Bare arrays at the top level are forbidden (`[{...},{...}]`) — they prevent fo
 Inconsistent envelopes across routes turn every client into a special case. JSON:API and Stripe both publish their envelopes for this reason. The downstream cost shows up in SDKs: writing a typed client that handles `route A returns array, route B returns {results: [...]}, route C returns {data: [...]}` produces Bugs forever. Inconsistent error envelopes also defeat shared retry/observability code on the client.
 
 **3. Minimum implementation:**
+
 ```typescript
 // src/lib/envelope.ts
 import { Response } from "express";
@@ -658,6 +698,7 @@ router.get("/users", async (req, res) => {
 Wrapping every route adds a layer of indirection that makes raw response inspection slightly noisier. For high-volume read-only endpoints, the envelope adds ~30 bytes per response — negligible at <100k RPS, measurable at >1M. Upgrade trigger: only when payload-size SLO is impacted and you're operating at edge-CDN scale.
 
 **5. Validation method:**
+
 ```bash
 # Every successful response must have data + meta.request_id
 for route in /v1/users /v1/orders /v1/invoices/inv_1; do
@@ -670,11 +711,13 @@ done
 **Path-of-least-resistance:** `res.json(rows)` is shorter than `res.json({ data: rows, meta: {...} })`. **Stack-default mismatch:** Express examples almost universally show `res.json(item)`. **Implicit-assumption gap:** the LLM treats each route in isolation, so envelopes drift route-by-route across a codebase.
 
 **7. Sources (≥2 Tier-1 primary):**
-- Stripe API Reference: response shape conventions — https://docs.stripe.com/api — Tier 1
-- JSON:API specification (top-level structure) — https://jsonapi.org/format/#document-top-level — Tier 1
-- GitHub REST API documentation: response structure conventions — https://docs.github.com/en/rest — Tier 1
+
+- Stripe API Reference: response shape conventions — <https://docs.stripe.com/api> — Tier 1
+- JSON:API specification (top-level structure) — <https://jsonapi.org/format/#document-top-level> — Tier 1
+- GitHub REST API documentation: response structure conventions — <https://docs.github.com/en/rest> — Tier 1
 
 **8. Cross-references:**
+
 - Required for: Item 9 (Problem Details errors), Item 16 (Trace-ID propagation surfaces in `meta.request_id`)
 - See also: Item 5 (Pagination metadata lives in `meta.page`)
 
@@ -690,6 +733,7 @@ done
 
 **1. What exactly:**
 Every error returns `Content-Type: application/problem+json` with the RFC 9457 shape:
+
 ```json
 {
   "type": "urn:problem:<slug>",
@@ -701,6 +745,7 @@ Every error returns `Content-Type: application/problem+json` with the RFC 9457 s
   "errors": [{ "path": "email", "code": "format", "message": "..." }]
 }
 ```
+
 - `type` is a stable URI (or `about:blank` if generic) — clients branch on `type`, never on `title`.
 - `status` matches the HTTP status code.
 - Extension members (`errors`, `request_id`) are allowed by RFC.
@@ -711,6 +756,7 @@ Every error returns `Content-Type: application/problem+json` with the RFC 9457 s
 RFC 9457 (which obsoleted RFC 7807) is the IETF-standard error format. Without it, clients write per-route error parsers; client SDK quality collapses; observability tooling cannot consume errors structurally. A real example: when Microsoft Graph standardized on Problem Details + stable `error.code`, third-party SDK quality and support volume measurably improved — Graph documents this on their public developer docs.
 
 **3. Minimum implementation:**
+
 ```typescript
 // src/lib/problem.ts
 import { Response } from "express";
@@ -745,6 +791,7 @@ export function errorHandler(err: any, req: any, res: any, _next: any) {
 Naive `errorHandler` may leak ORM error codes (`P2025`) — keep that translation table tight and audited. The global handler must be installed **last** in the middleware stack and must catch synchronous and async errors (Express 4 pre-`asyncHandler` lets async errors slip through — wrap routes or use Express 5).
 
 **5. Validation method:**
+
 ```bash
 # Unknown route: must be 404 problem+json
 curl -i https://api.example.com/v1/no-such-path | grep -E '^(HTTP|Content-Type)'
@@ -763,11 +810,13 @@ curl -X POST https://api.example.com/v1/_force_500 | jq -e '.detail | not'
 **Training-data underrepresentation:** RFC 9457 (2023) and even its predecessor RFC 7807 (2016) are barely represented in tutorials. **Path-of-least-resistance:** LLMs default to `res.status(500).json({ error: 'Internal Error' })` — three lines, no spec compliance. **Outdated-pattern preference:** LLMs replicate the "express error middleware with `{ message: err.message }`" example from the Express docs, which leaks stack traces and uses non-standard shape.
 
 **7. Sources (≥2 Tier-1 primary):**
-- RFC 9457: Problem Details for HTTP APIs — https://www.rfc-editor.org/rfc/rfc9457.html — Tier 1
-- RFC 9110: HTTP Semantics (status code section) — https://www.rfc-editor.org/rfc/rfc9110.html — Tier 1
-- OWASP API Security Top 10 (2023): API8 — Security Misconfiguration (don't leak stack traces) — https://owasp.org/API-Security/editions/2023/en/0xa8-security-misconfiguration/ — Tier 1
+
+- RFC 9457: Problem Details for HTTP APIs — <https://www.rfc-editor.org/rfc/rfc9457.html> — Tier 1
+- RFC 9110: HTTP Semantics (status code section) — <https://www.rfc-editor.org/rfc/rfc9110.html> — Tier 1
+- OWASP API Security Top 10 (2023): API8 — Security Misconfiguration (don't leak stack traces) — <https://owasp.org/API-Security/editions/2023/en/0xa8-security-misconfiguration/> — Tier 1
 
 **8. Cross-references:**
+
 - Pairs with: Item 8 (envelope), Item 10 (status code discipline), Item 2 (validation errors fill `errors[]`)
 - See also: security.md (information disclosure)
 
@@ -782,6 +831,7 @@ curl -X POST https://api.example.com/v1/_force_500 | jq -e '.detail | not'
 **Triggers when:** always
 
 **1. What exactly:**
+
 - **4xx** = the client did something wrong; retrying without changes will not help.
   - 400: malformed request (un-parseable JSON, etc.)
   - 401: not authenticated
@@ -807,6 +857,7 @@ curl -X POST https://api.example.com/v1/_force_500 | jq -e '.detail | not'
 Status codes are the only structured signal that propagates through every layer (load balancer, CDN, browser cache, monitoring, SDK retry logic). RFC 9110 §15 mandates the 4xx/5xx distinction. When violated, every retry policy in the system silently breaks: the client retries on a 200 (no signal to retry), or backs off forever on a 4xx that is actually a server bug. Cloudflare's published retry semantics, AWS SDK retry classifiers, and stdlib `urllib3.Retry` all branch on the 4xx/5xx boundary — violations make your API uncacheable and unobservable.
 
 **3. Minimum implementation:**
+
 ```typescript
 // src/lib/errors.ts
 export class AppError extends Error {
@@ -835,6 +886,7 @@ export const Unavailable = (reason: string) => new AppError("urn:problem:unavail
 The 401-vs-403-vs-404 choice is a security trade-off (404-hiding leaks less but makes debugging harder). Document the policy per resource family. Also: clients sometimes treat 5xx as transient and retry forever — pair with Item 4 (capped attempts) and Item 26 (retry budgets).
 
 **5. Validation method:**
+
 ```bash
 # Validation failure must be 4xx not 5xx
 curl -sw '\n%{http_code}\n' -X POST -H "Content-Type: application/json" -d '{}' \
@@ -854,11 +906,13 @@ grep -rE 'res\.status\(200\)\.json\(.*error' src/ && echo "FOUND ANTI-PATTERN"
 **Tutorial-era preference:** Many Express tutorials use `res.status(200).json({ success: false, error: 'Bad input' })` to "be friendly to clients." **Outdated-pattern preference:** GraphQL-influenced thinking ("always 200, errors in body") leaks into REST handlers. **Implicit-assumption gap:** LLMs use `throw new Error('...')` for both validation and DB outages, which a default handler turns into 500 — washing out the 4xx/5xx distinction.
 
 **7. Sources (≥2 Tier-1 primary):**
-- RFC 9110: HTTP Semantics, §15 (Response Status Codes) — https://www.rfc-editor.org/rfc/rfc9110.html#name-status-codes — Tier 1
-- MDN: HTTP response status codes — https://developer.mozilla.org/en-US/docs/Web/HTTP/Status — Tier 1
-- AWS Builders Library: "Timeouts, retries, and backoff with jitter" (retry-classification by status) — https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/ — Tier 1
+
+- RFC 9110: HTTP Semantics, §15 (Response Status Codes) — <https://www.rfc-editor.org/rfc/rfc9110.html#name-status-codes> — Tier 1
+- MDN: HTTP response status codes — <https://developer.mozilla.org/en-US/docs/Web/HTTP/Status> — Tier 1
+- AWS Builders Library: "Timeouts, retries, and backoff with jitter" (retry-classification by status) — <https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/> — Tier 1
 
 **8. Cross-references:**
+
 - Pairs with: Item 9 (Problem Details), Item 4 (Retries — must read 5xx vs 4xx), Item 11 (rate-limit returns 429)
 
 **9. Estimated time to retrofit (if added later instead of Day 1):**
@@ -872,6 +926,7 @@ grep -rE 'res\.status\(200\)\.json\(.*error' src/ && echo "FOUND ANTI-PATTERN"
 **Triggers when:** always
 
 **1. What exactly:**
+
 - Every authenticated endpoint enforces **per-tenant** + **per-IP** rate limits using a **token bucket** (refill rate + burst capacity) backed by Redis.
 - Default: 100 req/s sustained, 200 burst per tenant; 30 req/s per IP.
 - Endpoint-class overrides: write endpoints lower (e.g., 10 req/s per tenant); export endpoints lower still.
@@ -887,6 +942,7 @@ grep -rE 'res\.status\(200\)\.json\(.*error' src/ && echo "FOUND ANTI-PATTERN"
 The first abuse incident is always a customer running a `for` loop or a public-facing form that gets scraped. Stripe's 2017 "Scaling your API with rate limiters" article explains why this is non-negotiable: without limits, one customer can starve every other tenant's capacity. Cloudflare publishes detailed rate-limit patterns for the same reason — limits are the difference between an annoying day and an outage. Per-IP is required because per-tenant alone allows a single tenant's compromised key to be used from 1000 IPs.
 
 **3. Minimum implementation:**
+
 ```typescript
 // src/middleware/ratelimit.ts
 import Redis from "ioredis";
@@ -937,12 +993,14 @@ app.use("/v1/", rateLimit({ capacity: 60, refillPerSec: 30, keyFn: r => `ip:${r.
 ```
 
 **4. Failure modes of the minimum implementation:**
+
 - Single Redis becomes a SPOF — at 10k+ RPS aggregate use Redis Cluster or per-region clusters.
 - Per-IP limiting with reverse proxies requires `req.ip` to come from `X-Forwarded-For` (configure `app.set('trust proxy', N)`).
 - Tenant-only limits don't stop one tenant's compromised key from running 1000 hot keys → also enforce per-API-key.
 - Token bucket allows bursts up to capacity; for stricter pacing, use a sliding window instead — Stripe's blog covers the trade-off.
 
 **5. Validation method:**
+
 ```bash
 # Hammer one tenant; assert 429 + Retry-After surfaces
 for i in $(seq 1 500); do
@@ -959,12 +1017,14 @@ curl -i -H "Authorization: Bearer $T" https://api.example.com/v1/orders 2>&1 | g
 **Path-of-least-resistance:** LLMs reach for `express-rate-limit` with default in-memory store — silently broken across multiple pods. **Training-data underrepresentation:** the IETF RateLimit headers draft is post-training for many models. **Implicit-assumption gap:** LLMs add per-IP only and miss per-tenant; or per-tenant only and miss per-IP — the dual-axis requirement isn't in tutorials.
 
 **7. Sources (≥2 Tier-1 primary):**
-- Stripe Engineering: "Scaling your API with rate limiters" (Paul Tarjan) — https://stripe.com/blog/rate-limiters — Tier 1
-- Cloudflare blog: rate limiting fundamentals — https://blog.cloudflare.com/counting-things-a-lot-of-different-things/ — Tier 1
-- IETF draft: "RateLimit header fields for HTTP" — https://datatracker.ietf.org/doc/draft-ietf-httpapi-ratelimit-headers/ — Tier 1
-- AWS Builders Library: "Using load shedding to avoid overload" — https://aws.amazon.com/builders-library/using-load-shedding-to-avoid-overload/ — Tier 1
+
+- Stripe Engineering: "Scaling your API with rate limiters" (Paul Tarjan) — <https://stripe.com/blog/rate-limiters> — Tier 1
+- Cloudflare blog: rate limiting fundamentals — <https://blog.cloudflare.com/counting-things-a-lot-of-different-things/> — Tier 1
+- IETF draft: "RateLimit header fields for HTTP" — <https://datatracker.ietf.org/doc/draft-ietf-httpapi-ratelimit-headers/> — Tier 1
+- AWS Builders Library: "Using load shedding to avoid overload" — <https://aws.amazon.com/builders-library/using-load-shedding-to-avoid-overload/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: F3 (Backpressure / load shedding — system-wide complement), F4 (Bulkhead per-tenant)
 - Required by: Item 10 (429 status discipline)
 
@@ -980,6 +1040,7 @@ curl -i -H "Authorization: Bearer $T" https://api.example.com/v1/orders 2>&1 | g
 
 **1. What exactly:**
 For every endpoint receiving inbound webhooks:
+
 1. **Capture raw body bytes** before any JSON parsing (Express: route-specific `express.raw()`).
 2. **Verify HMAC signature** using a constant-time comparison (`crypto.timingSafeEqual`).
 3. **Enforce timestamp tolerance** — reject if `|now - signed_timestamp| > 300s` (prevents replay).
@@ -988,6 +1049,7 @@ For every endpoint receiving inbound webhooks:
 6. **Never trust** any payload field for auth — only the signature.
 
 **2. Why mandatory (failure mode):**
+
 - **Without HMAC verify:** any attacker can POST forged webhooks; treat as authenticated input → privilege escalation.
 - **Without timestamp tolerance:** a captured webhook can be replayed forever.
 - **Without idempotency:** every provider retries on 5xx (or even on slow 2xx), causing duplicate processing — Stripe documents this as a primary support category for integrators.
@@ -996,6 +1058,7 @@ For every endpoint receiving inbound webhooks:
 Stripe, GitHub, Shopify, and Twilio all publish HMAC + timestamp + idempotency conventions; ignoring them produces real production incidents documented in their integrator forums.
 
 **3. Minimum implementation:**
+
 ```typescript
 // src/routes/webhooks.ts
 import { Router } from "express";
@@ -1034,11 +1097,13 @@ r.post("/webhooks/stripe", express.raw({ type: "application/json", limit: "1mb" 
 ```
 
 **4. Failure modes of the minimum implementation:**
+
 - A queue outage between insert and enqueue leaves the event "received but not processed". Use a transactional outbox (item F1) or insert + background sweeper.
 - Single secret rotation requires accepting two secrets during the window — add a `secrets[]` loop.
 - Logging the raw body risks logging PII — redact before logging.
 
 **5. Validation method:**
+
 ```bash
 # Forged signature must reject
 curl -i -X POST -H "Stripe-Signature: t=$(date +%s),v1=deadbeef" -d '{"id":"evt_x"}' https://api.example.com/v1/webhooks/stripe
@@ -1060,11 +1125,13 @@ time curl -X POST -H "Stripe-Signature: ..." ... /v1/webhooks/stripe  # <500ms
 **Path-of-least-resistance:** the LLM happily adds `app.use(express.json())` globally, which **consumes the request stream** before HMAC verification can see raw bytes. The fix (route-specific `express.raw`) is one of the most-asked Stripe-integration support questions and rarely handled correctly in generated code. **Implicit-assumption gap:** the LLM verifies the signature but skips the timestamp tolerance and idempotency check. **Tutorial-era preference:** half of Stripe-integration tutorials process webhooks synchronously, breaking the 2xx-fast contract.
 
 **7. Sources (≥2 Tier-1 primary):**
-- Stripe Docs: "Verify webhook signatures" — https://docs.stripe.com/webhooks#verify-events — Tier 1
-- GitHub Docs: "Validating webhook deliveries" — https://docs.github.com/en/webhooks/using-webhooks/validating-webhook-deliveries — Tier 1
-- Shopify Webhooks documentation — https://shopify.dev/docs/apps/build/webhooks/subscribe/https — Tier 1
+
+- Stripe Docs: "Verify webhook signatures" — <https://docs.stripe.com/webhooks#verify-events> — Tier 1
+- GitHub Docs: "Validating webhook deliveries" — <https://docs.github.com/en/webhooks/using-webhooks/validating-webhook-deliveries> — Tier 1
+- Shopify Webhooks documentation — <https://shopify.dev/docs/apps/build/webhooks/subscribe/https> — Tier 1
 
 **8. Cross-references:**
+
 - Required by: Item 13 (async offload), C3 (outbound webhook delivery — same patterns mirrored)
 - See also: security.md (replay attacks, signing key rotation)
 
@@ -1079,6 +1146,7 @@ time curl -X POST -H "Stripe-Signature: ..." ... /v1/webhooks/stripe  # <500ms
 **Triggers when:** always
 
 **1. What exactly:**
+
 - Inline budget per request: **300ms p99** for non-trivial APIs (varies by SLO; pick one and enforce it).
 - Any work that can exceed the budget — image processing, third-party calls with retries, fan-out to >3 services, email sending, analytics ingestion, PDF generation — is **enqueued**, not awaited.
 - Async pattern: Item C4 (202 + status endpoint) for client-visible work; fire-and-forget for invisible work.
@@ -1089,6 +1157,7 @@ time curl -X POST -H "Stripe-Signature: ..." ... /v1/webhooks/stripe  # <500ms
 Synchronous offload via in-process `setTimeout` loses jobs on every deploy and SIGTERM (Item 17). AWS Builders' "Avoiding insurmountable queue backlogs" article documents how inline overflow leads to queue depths nobody can drain. Real example: a "send welcome email" call runs inline; SMTP times out; the request hangs 30s; the user clicks again; 2 emails sent; rinse, repeat — a worker can spend its entire shift cleaning up the backlog.
 
 **3. Minimum implementation:**
+
 ```typescript
 // src/infra/queue.ts (BullMQ)
 import { Queue, Worker, JobsOptions } from "bullmq";
@@ -1123,11 +1192,13 @@ router.post("/users", validate({ body: createUser }), async (req, res) => {
 ```
 
 **4. Failure modes of the minimum implementation:**
+
 - Redis is now in the job-system critical path; outage = no async work. Mitigate with persistent Redis (AOF + RDB), or push to durable queue (SQS).
 - Worker concurrency × downstream latency must stay below downstream rate limit — pair with Item 11 + Item 26.
 - "Fire-and-forget" without monitoring → silent data loss. Always add a queue-depth alert and a DLQ.
 
 **5. Validation method:**
+
 ```bash
 # Trigger 1000 user creates; assert API p99 < 500ms regardless of email throughput:
 ab -n 1000 -c 50 -p body.json -T application/json https://api.example.com/v1/users
@@ -1142,11 +1213,13 @@ psql -c "SELECT count(*) FROM users WHERE created_at > now() - interval '5 minut
 **Path-of-least-resistance:** `await sendEmail(...)` is one line; setting up a queue is many. **Implicit-assumption gap:** LLMs use `setImmediate(() => sendEmail(...))` thinking it's "async" — it's still in-process and dies on SIGTERM. **Tutorial-era preference:** Express tutorials almost universally show synchronous handlers that "do the thing" inline.
 
 **7. Sources (≥2 Tier-1 primary):**
-- AWS Builders Library: "Avoiding insurmountable queue backlogs" — https://aws.amazon.com/builders-library/avoiding-insurmountable-queue-backlogs/ — Tier 1
-- Google SRE Book Ch. 21: "Handling Overload" — https://sre.google/sre-book/handling-overload/ — Tier 1
-- AWS Builders Library: "Reliability, constant work, and a good cup of coffee" — https://aws.amazon.com/builders-library/reliability-and-constant-work/ — Tier 1
+
+- AWS Builders Library: "Avoiding insurmountable queue backlogs" — <https://aws.amazon.com/builders-library/avoiding-insurmountable-queue-backlogs/> — Tier 1
+- Google SRE Book Ch. 21: "Handling Overload" — <https://sre.google/sre-book/handling-overload/> — Tier 1
+- AWS Builders Library: "Reliability, constant work, and a good cup of coffee" — <https://aws.amazon.com/builders-library/reliability-and-constant-work/> — Tier 1
 
 **8. Cross-references:**
+
 - Requires: Item 1 (jobs are idempotent), Item 17 (graceful shutdown drains workers)
 - See also: C4 (Long-running pattern), F2 (Job priority queues), F3 (Backpressure)
 
@@ -1161,6 +1234,7 @@ psql -c "SELECT count(*) FROM users WHERE created_at > now() - interval '5 minut
 **Triggers when:** always (any row that can be updated by more than one concurrent process)
 
 **1. What exactly:**
+
 - Every mutable table has a `version int NOT NULL DEFAULT 0` column.
 - Every UPDATE includes `WHERE id = $1 AND version = $2` and sets `version = version + 1`.
 - 0 rows affected → throw `ConflictError` → 409 Problem Details `urn:problem:stale-write`.
@@ -1171,6 +1245,7 @@ psql -c "SELECT count(*) FROM users WHERE created_at > now() - interval '5 minut
 Concurrent updates without versioning produce **lost updates**: User A reads `{name: "A", count: 10}`, User B reads same, A writes `{count: 11}`, B writes `{count: 11}` — the second increment vanishes. DDIA Ch. 7 names this and prescribes optimistic locking as the default cure for the read-modify-write pattern. Without it, every checkout flow, every quota counter, every collaborative-edit field silently corrupts data — and corruption bugs are statistically rare enough that they're filed under "weird customer report" until a serious incident.
 
 **3. Minimum implementation:**
+
 ```typescript
 // schema (Drizzle)
 import { pgTable, uuid, text, integer, timestamp } from "drizzle-orm/pg-core";
@@ -1208,11 +1283,13 @@ router.patch("/orders/:id", validate({ body: patchSchema }), async (req, res) =>
 ```
 
 **4. Failure modes of the minimum implementation:**
+
 - Many concurrent writers on the same row → "thundering retry" (every client conflicts every time). Mitigate with shorter critical sections or move to per-row queue.
 - The version column alone doesn't enforce **causal** consistency across rows — for "transfer N from account A to B", use a transaction with row-level locking (SELECT ... FOR UPDATE).
 - Clients must echo the version; if they read from a cache that's lagged, every write 409s. Pair with cache-invalidation discipline (Item C6).
 
 **5. Validation method:**
+
 ```bash
 # Race two updates from same starting version, expect one to 409
 V=$(curl -s /v1/orders/123 | jq -r '.data.version')
@@ -1228,11 +1305,13 @@ psql -c "SELECT version FROM orders WHERE id='123';"  # version increased by exa
 **Implicit-assumption gap:** LLMs assume "the database handles concurrency" — Postgres provides MVCC for snapshot reads but **not** lost-update prevention for read-modify-write. **Training-data underrepresentation:** version columns are well-known in JPA/Hibernate/Rails (`lock_version`) but rarely shown in JS/TypeScript ORM tutorials. **Path-of-least-resistance:** writing the WHERE clause with `id` only is shorter than `id AND version`.
 
 **7. Sources (≥2 Tier-1 primary):**
+
 - DDIA Ch. 7: Transactions — Lost-update prevention via "Compare-and-set" — Tier 1
-- PostgreSQL docs: "13.5 Explicit Locking" — https://www.postgresql.org/docs/current/explicit-locking.html — Tier 1
-- AWS Builders Library: "Avoiding fallback in distributed systems" (consistency under retry) — https://aws.amazon.com/builders-library/avoiding-fallback-in-distributed-systems/ — Tier 1
+- PostgreSQL docs: "13.5 Explicit Locking" — <https://www.postgresql.org/docs/current/explicit-locking.html> — Tier 1
+- AWS Builders Library: "Avoiding fallback in distributed systems" (consistency under retry) — <https://aws.amazon.com/builders-library/avoiding-fallback-in-distributed-systems/> — Tier 1
 
 **8. Cross-references:**
+
 - Pairs with: Item 1 (idempotency for safe retries), Item 4 (retries must respect 409 as non-retryable)
 - See also: database.md (when pessimistic locking is correct), C2 (distributed locks)
 
@@ -1247,6 +1326,7 @@ psql -c "SELECT version FROM orders WHERE id='123';"  # version increased by exa
 **Triggers when:** always (any externally-consumed API)
 
 **1. What exactly:**
+
 - Versioned path prefix: `/v1/...`, `/v2/...`. **Not** `Accept: application/vnd.x.v2+json`, **not** `?version=2`.
 - Major version = breaking change (renamed/removed fields, type changes, removed endpoints).
 - Minor changes (new optional fields, new endpoints) ship inside the same major version, governed by tolerant readers (clients ignore unknown fields).
@@ -1261,6 +1341,7 @@ psql -c "SELECT version FROM orders WHERE id='123';"  # version increased by exa
 Without versioning, every breaking change is a coordinated migration with every customer simultaneously — operationally impossible past 100 customers. Stripe documents their version-pinning model (per-account version selection) precisely because they can't migrate the world at once. URL-prefix is preferred over header versioning because it surfaces in logs, CDN cache keys, browser history, and is reachable by curl-with-no-headers — operationally cheap to debug.
 
 **3. Minimum implementation:**
+
 ```typescript
 // src/app.ts
 import express from "express";
@@ -1290,11 +1371,13 @@ export function deprecation(opts: { sunsetDate: string; successor: string }) {
 ```
 
 **4. Failure modes of the minimum implementation:**
+
 - Three live versions concurrently = 3x test surface. Cap at 2 (current + previous in deprecation).
 - Per-endpoint deprecation (instead of whole-version) is harder to communicate but sometimes necessary — emit per-route `Deprecation` headers.
 - "Major version forever" is an anti-pattern of its own — Stripe's per-call-version-pin works at their scale; smaller teams should sunset.
 
 **5. Validation method:**
+
 ```bash
 # Current version returns no Deprecation header
 curl -sI https://api.example.com/v2/users | grep -i deprecation || echo "no deprecation, good"
@@ -1311,12 +1394,14 @@ curl -sI https://api.example.com/v1/users | grep -iE "deprecation|sunset|link"
 **Training-data underrepresentation:** RFC 9745 (Deprecation header) was finalized 2024; RFC 8594 (Sunset) less common in tutorials. LLMs default to no versioning at all or inline `?v=` query parameter. **Path-of-least-resistance:** versioning requires architectural commitment (separate routers, migration of shared models) — LLMs sidestep by writing one router. **Implicit-assumption gap:** the LLM treats v1 as the "current and only" version forever.
 
 **7. Sources (≥2 Tier-1 primary):**
-- RFC 9745: The Deprecation HTTP Response Header Field — https://www.rfc-editor.org/rfc/rfc9745.html — Tier 1
-- RFC 8594: The Sunset HTTP Header Field — https://www.rfc-editor.org/rfc/rfc8594.html — Tier 1
-- Stripe API docs: API versioning model — https://docs.stripe.com/api/versioning — Tier 1
-- RFC 8288: Web Linking — https://www.rfc-editor.org/rfc/rfc8288.html — Tier 1
+
+- RFC 9745: The Deprecation HTTP Response Header Field — <https://www.rfc-editor.org/rfc/rfc9745.html> — Tier 1
+- RFC 8594: The Sunset HTTP Header Field — <https://www.rfc-editor.org/rfc/rfc8594.html> — Tier 1
+- Stripe API docs: API versioning model — <https://docs.stripe.com/api/versioning> — Tier 1
+- RFC 8288: Web Linking — <https://www.rfc-editor.org/rfc/rfc8288.html> — Tier 1
 
 **8. Cross-references:**
+
 - See also: architect.md (versioning strategy as architecture decision)
 - Pairs with: Item 9 (Sunset → 410 must use Problem Details)
 
@@ -1331,6 +1416,7 @@ curl -sI https://api.example.com/v1/users | grep -iE "deprecation|sunset|link"
 **Triggers when:** always
 
 **1. What exactly:**
+
 - On request entry: read `traceparent` (W3C Trace Context) and `tracestate`. If absent or malformed, generate a new `traceparent` with a fresh `trace-id` (16 bytes) and `parent-id` (8 bytes).
 - Attach to request context (Node `AsyncLocalStorage`).
 - Surface as `X-Request-Id` response header (and `meta.request_id` in body).
@@ -1341,6 +1427,7 @@ curl -sI https://api.example.com/v1/users | grep -iE "deprecation|sunset|link"
 Without a single ID linking all logs/metrics/traces of one request, debugging a multi-service incident requires manual correlation by timestamp — which fails under load. Google SRE Workbook Ch. 16 (Canarying Releases) and the Trace Context spec both formalize this as the foundation of distributed observability. The actual cost shows up during outages: 5 minutes vs 5 hours to isolate "one tenant's bad request triggered a fanout to a slow upstream."
 
 **3. Minimum implementation:**
+
 ```typescript
 // src/middleware/traceContext.ts
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -1388,11 +1475,13 @@ export const log = new Proxy(baseLogger, {
 ```
 
 **4. Failure modes of the minimum implementation:**
+
 - Hand-rolled W3C parser is fine for the basics but doesn't handle `tracestate` propagation — for full distributed tracing, switch to OpenTelemetry SDK.
 - Queue propagation: must include `traceparent` in job metadata; default workers don't.
 - Cross-process AsyncLocalStorage gaps: child_process / worker_threads don't inherit; serialize trace context manually.
 
 **5. Validation method:**
+
 ```bash
 # Inject a known traceparent and verify it surfaces in logs and downstream
 TP="00-0123456789abcdef0123456789abcdef-fedcba9876543210-01"
@@ -1406,11 +1495,13 @@ grep '0123456789abcdef0123456789abcdef' /var/log/app.json | jq -r .span_id | sor
 **Training-data underrepresentation:** W3C Trace Context (2020) is rarely in 2018-era tutorials; LLMs default to "generate a UUID per request and call it `requestId`" — which doesn't propagate in the standard format and breaks integration with OpenTelemetry. **Implicit-assumption gap:** LLMs add the request ID to inbound logs but not to outbound calls or queue messages. **Stack-default mismatch:** AsyncLocalStorage usage is non-trivial in Node and rarely shown in samples.
 
 **7. Sources (≥2 Tier-1 primary):**
-- W3C Recommendation: Trace Context — https://www.w3.org/TR/trace-context/ — Tier 1
-- Google SRE Workbook Ch. 16: Canarying Releases (observability foundation) — https://sre.google/workbook/canarying-releases/ — Tier 1
-- OpenTelemetry specification: Context Propagation — https://opentelemetry.io/docs/specs/otel/context/ — Tier 1
+
+- W3C Recommendation: Trace Context — <https://www.w3.org/TR/trace-context/> — Tier 1
+- Google SRE Workbook Ch. 16: Canarying Releases (observability foundation) — <https://sre.google/workbook/canarying-releases/> — Tier 1
+- OpenTelemetry specification: Context Propagation — <https://opentelemetry.io/docs/specs/otel/context/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: sre.md (logging stack, sampling), Item 8 (envelope `meta.request_id`)
 
 **9. Estimated time to retrofit (if added later instead of Day 1):**
@@ -1425,6 +1516,7 @@ grep '0123456789abcdef0123456789abcdef' /var/log/app.json | jq -r .span_id | sor
 
 **1. What exactly:**
 On SIGTERM:
+
 1. Mark process **not ready** (readiness probe returns 503 — see Item 18).
 2. Stop accepting new connections (`server.close()`).
 3. Wait for in-flight requests to complete with a deadline (e.g., 25s app-side drain budget — fits inside platform's `terminationGracePeriodSeconds`, which has a **canonical floor of 30s minimum** per `core/_conflict-resolutions.md`; the rule is `terminationGracePeriodSeconds ≥ app.shutdownTimeout + 10s`).
@@ -1437,6 +1529,7 @@ On SIGTERM during deploy: time between "unready" and "stop listening" must be �
 Twelve-Factor #9 (Disposability) and Kubernetes Pod lifecycle docs both prescribe this. Without it: every deploy drops the in-flight requests of every pod being replaced — a 100-pod deploy with 50 RPS each becomes 5000 dropped requests per rolling step. AWS Builders' "Going faster with continuous delivery" frames graceful shutdown as the first thing to fix when deploys produce user-facing errors.
 
 **3. Minimum implementation:**
+
 ```typescript
 // src/server.ts
 import http from "node:http";
@@ -1474,11 +1567,13 @@ setTimeout(() => process.exit(1), 25_000).unref();
 ```
 
 **4. Failure modes of the minimum implementation:**
+
 - Long-running streaming responses or SSE will time out — for those, send a "going-away" event before the timeout.
 - BullMQ workers: closing mid-job depends on the job being interruptible; long jobs need checkpointing.
 - The 6s "preStop" wait must be tuned to the platform — Kubernetes prefers a `preStop` lifecycle hook that does this without changing app code.
 
 **5. Validation method:**
+
 ```bash
 # Send N concurrent requests with sleep route, then SIGTERM the server
 ( for i in {1..100}; do curl -s https://api.example.com/v1/_sleep?ms=20000 & done )
@@ -1494,11 +1589,13 @@ grep -cE '"status":(502|503)' access.log  # 0
 **Implicit-assumption gap:** LLMs assume "Express handles it" or "Kubernetes handles it" — neither does without explicit code. **Training-data underrepresentation:** simple "express server with `app.listen`" tutorials never show signal handling. **Path-of-least-resistance:** adding a graceful shutdown handler is ~30 lines of extra scaffolding the LLM omits.
 
 **7. Sources (≥2 Tier-1 primary):**
-- The Twelve-Factor App: IX. Disposability — https://12factor.net/disposability — Tier 1
-- AWS Builders Library: "Going faster with continuous delivery" — https://aws.amazon.com/builders-library/going-faster-with-continuous-delivery/ — Tier 1
-- Kubernetes documentation: "Termination of Pods" — https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/#pod-termination — Tier 1
+
+- The Twelve-Factor App: IX. Disposability — <https://12factor.net/disposability> — Tier 1
+- AWS Builders Library: "Going faster with continuous delivery" — <https://aws.amazon.com/builders-library/going-faster-with-continuous-delivery/> — Tier 1
+- Kubernetes documentation: "Termination of Pods" — <https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/#pod-termination> — Tier 1
 
 **8. Cross-references:**
+
 - Required by: Item 13 (job workers must drain), Item 18 (readiness signal)
 - See also: devops.md (`terminationGracePeriodSeconds`, deploy strategy)
 
@@ -1514,6 +1611,7 @@ grep -cE '"status":(502|503)' access.log  # 0
 
 **1. What exactly:**
 Two endpoints, never share a handler:
+
 - `GET /healthz` (liveness) — returns 200 **iff** the process is alive enough to make progress. **No** dependency checks. **No** DB call. Failure → orchestrator restarts the pod.
 - `GET /readyz` (readiness) — returns 200 **iff** the process can serve traffic right now. Includes lightweight checks of critical dependencies (DB ping with 200ms timeout; cache ping; queue connection alive). Returns 503 during startup, 503 during shutdown drain (Item 17), 503 if a critical dep is unreachable. Failure → load balancer removes from rotation but pod stays running.
 - Probes never log at INFO level — they'd flood logs.
@@ -1526,6 +1624,7 @@ Two endpoints, never share a handler:
 A single endpoint conflates two opposite intents: if `/health` checks the DB and the DB is slow, every pod restarts simultaneously, the DB is now overwhelmed by reconnects, and the outage compounds. AWS Builders' "Implementing health checks" by David Yanacek details exactly this failure: "deep health checks" on liveness amplified outages at AWS. Kubernetes documentation prescribes the same separation.
 
 **3. Minimum implementation:**
+
 ```typescript
 // src/routes/health.ts
 import { Router } from "express";
@@ -1563,11 +1662,13 @@ setReady(true);
 ```
 
 **4. Failure modes of the minimum implementation:**
+
 - "Critical deps" set drifts — keep it minimal (DB + queue at most). Don't check optional services.
 - Cascading readiness: if every pod's readiness is gated on the DB, a brief DB blip removes every pod from the LB. AWS recommends "fail open" for shared deps — return 200 readiness if the dep failure is uncorrelated to the pod's ability to serve.
 - Probes need to remain fast even under app load — use a separate listener thread/port if necessary.
 
 **5. Validation method:**
+
 ```bash
 # Liveness must NEVER touch the DB
 psql -c "SELECT count(*) FROM pg_stat_activity WHERE query ~ 'SELECT 1' AND application_name='health';"  # 0 from liveness
@@ -1585,11 +1686,13 @@ curl -i https://api.example.com/readyz | head -1   # HTTP/1.1 503
 **Path-of-least-resistance:** LLMs generate one `/health` endpoint and call it done. **Implicit-assumption gap:** the difference between liveness and readiness is subtle — LLMs collapse them. **Tutorial-era preference:** Express tutorials often show a single `/health` returning `{status: 'ok'}`, which is operationally a footgun.
 
 **7. Sources (≥2 Tier-1 primary):**
-- AWS Builders Library: "Implementing health checks" (David Yanacek) — https://aws.amazon.com/builders-library/implementing-health-checks/ — Tier 1
-- Kubernetes documentation: "Configure Liveness, Readiness and Startup Probes" — https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/ — Tier 1
-- Google SRE Book Ch. 22: "Addressing Cascading Failures" — https://sre.google/sre-book/addressing-cascading-failures/ — Tier 1
+
+- AWS Builders Library: "Implementing health checks" (David Yanacek) — <https://aws.amazon.com/builders-library/implementing-health-checks/> — Tier 1
+- Kubernetes documentation: "Configure Liveness, Readiness and Startup Probes" — <https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/> — Tier 1
+- Google SRE Book Ch. 22: "Addressing Cascading Failures" — <https://sre.google/sre-book/addressing-cascading-failures/> — Tier 1
 
 **8. Cross-references:**
+
 - Required by: Item 17 (graceful shutdown flips readiness)
 - See also: sre.md (synthetic monitoring), devops.md (probe configuration)
 
@@ -1605,6 +1708,7 @@ curl -i https://api.example.com/readyz | head -1   # HTTP/1.1 503
 
 **1. What exactly:**
 Every third-party integration sits behind an `Adapter` interface that the rest of the app uses. The adapter:
+
 - Owns its **timeouts** (per-vendor; Stripe ≠ Twilio ≠ OpenAI).
 - Owns its **retry policy** (max attempts, backoff base, retryable status set per vendor — e.g., OpenAI documents specific retry-eligible codes).
 - Owns its **rate-limit etiquette** (honors `Retry-After`, respects vendor-published RPM/RPS).
@@ -1619,6 +1723,7 @@ Every third-party integration sits behind an `Adapter` interface that the rest o
 Calling third-party APIs directly leaks vendor types and error codes throughout the codebase. When a vendor changes their error format (Stripe has updated theirs twice; OpenAI's error structure shifted in 2024), every call site breaks. Cross-vendor failure handling becomes inconsistent: a 429 from one vendor backs off, the same 429 from another vendor crashes. AWS Builders' "Avoiding fallback in distributed systems" notes that **ad-hoc per-call resilience** is worse than no resilience at all — uniformity is the win.
 
 **3. Minimum implementation:**
+
 ```typescript
 // src/integrations/payments/adapter.ts
 export interface PaymentsAdapter {
@@ -1656,11 +1761,13 @@ export class StripeAdapter implements PaymentsAdapter {
 ```
 
 **4. Failure modes of the minimum implementation:**
+
 - The interface lags vendor capabilities — adding e.g. `subscription` requires a new method on the interface and on every implementation. Use sparse interfaces (one per use case) rather than one mega-interface.
 - Error taxonomy can be too coarse; per-vendor specific codes (e.g., `card_declined` → user-facing message) need a separate mapping layer above the adapter.
 - Without per-vendor circuit breakers (Item C1), one slow vendor still slows callers — pair with C1.
 
 **5. Validation method:**
+
 ```bash
 # Static check: routes must not import from stripe/sendgrid/openai directly
 grep -rE "from ['\"]stripe['\"]|require\(['\"]stripe['\"]\)" src/routes/ && echo "VIOLATION"
@@ -1673,11 +1780,13 @@ grep -rE "from ['\"]stripe['\"]|require\(['\"]stripe['\"]\)" src/routes/ && echo
 **Path-of-least-resistance:** the LLM does `import Stripe from 'stripe'; const s = new Stripe(...);` directly inside a route handler — three lines, ships in tutorials, forever. **Implicit-assumption gap:** the LLM assumes vendor SDKs handle retries; some do (Stripe `maxNetworkRetries`), some don't (OpenAI), but defaults are usually wrong for your latency budget. **Stack-default mismatch:** vendor SDKs throw vendor-specific exception types that the LLM forwards as 500s.
 
 **7. Sources (≥2 Tier-1 primary):**
-- AWS Builders Library: "Avoiding fallback in distributed systems" — https://aws.amazon.com/builders-library/avoiding-fallback-in-distributed-systems/ — Tier 1
-- AWS Builders Library: "Challenges with distributed systems" (Jacob Gabrielson) — https://aws.amazon.com/builders-library/challenges-with-distributed-systems/ — Tier 1
-- Stripe Docs: "Network retries and idempotency" — https://docs.stripe.com/api/idempotent_requests — Tier 1
+
+- AWS Builders Library: "Avoiding fallback in distributed systems" — <https://aws.amazon.com/builders-library/avoiding-fallback-in-distributed-systems/> — Tier 1
+- AWS Builders Library: "Challenges with distributed systems" (Jacob Gabrielson) — <https://aws.amazon.com/builders-library/challenges-with-distributed-systems/> — Tier 1
+- Stripe Docs: "Network retries and idempotency" — <https://docs.stripe.com/api/idempotent_requests> — Tier 1
 
 **8. Cross-references:**
+
 - Pairs with: Item 1 (idempotency keys), Item 3 (timeouts), Item 4 (retries), Item 26 (retry budgets), C1 (circuit breakers)
 - See also: architect.md (vendor lock-in mitigation as an architectural concern)
 
@@ -1693,10 +1802,12 @@ grep -rE "from ['\"]stripe['\"]|require\(['\"]stripe['\"]\)" src/routes/ && echo
 
 **1. What exactly:**
 Bulk endpoints (`POST /v1/orders/bulk` with body `{items: [...]}`):
+
 - Maximum 100 items per request (configurable per resource).
 - Each item processed independently in its own subtransaction (or a savepoint within a single tx — design choice).
 - Response status: **207 Multi-Status** when at least one item succeeded and at least one failed; **200** when all succeeded; **422** when validation rejected the whole envelope before processing.
 - Body shape:
+
   ```json
   {
     "results": [
@@ -1706,6 +1817,7 @@ Bulk endpoints (`POST /v1/orders/bulk` with body `{items: [...]}`):
     "summary": { "total": 2, "succeeded": 1, "failed": 1 }
   }
   ```
+
 - Order preserved by index. No reordering.
 - Each successful item in a bulk response **must** be individually idempotent (so a partial-failure retry of the entire bulk doesn't double-create).
 
@@ -1713,6 +1825,7 @@ Bulk endpoints (`POST /v1/orders/bulk` with body `{items: [...]}`):
 All-or-nothing bulk endpoints force clients to retry the entire batch on a single bad item — quadratic latency, wasted DB work, and data hostage to a single bad row. Microsoft Graph batch, Shopify bulk operations, and SCIM 2.0 all standardized on per-item status. RFC 4918 §13 defines 207 Multi-Status for this purpose. Without partial-success: clients implement "send 100 → fail → split into 50 → fail → split into 25 → ..." — operationally horrible.
 
 **3. Minimum implementation:**
+
 ```typescript
 // src/routes/orders.bulk.ts
 const itemSchema = z.object({ amountCents: z.number().int().positive(), currency: z.enum(["USD","EUR","GBP"]), externalRef: z.string().min(1) }).strict();
@@ -1742,11 +1855,13 @@ router.post("/orders/bulk", validate({ body: bulkSchema }), async (req, res) => 
 ```
 
 **4. Failure modes of the minimum implementation:**
+
 - Per-item subtransactions on the same connection serialize — under high concurrency this becomes the bottleneck. Solution: connection-per-item (bounded pool) or batched-INSERT with per-row error capture.
 - Memory: 100 items × N KB per item × concurrency can saturate heap. Cap total payload size at e.g. 1 MB.
 - Cross-item dependencies (`item[1] depends on item[0].id`) violate the per-item independence assumption — those must be sequential and rolled back as a group.
 
 **5. Validation method:**
+
 ```bash
 # Send batch with one duplicate; expect 207 + per-item errors
 curl -i -X POST -H "Content-Type: application/json" -H "Idempotency-Key: $K" \
@@ -1762,11 +1877,13 @@ curl -s ... | jq -e '(.data.summary.failed == 0 and ($status == "200")) or (.dat
 **Implicit-assumption gap:** LLMs generate `await Promise.all(items.map(processOne))` and let one rejection fail the whole batch. **Training-data underrepresentation:** 207 Multi-Status appears in ~0% of REST tutorials; LLMs default to 200 or 500. **Path-of-least-resistance:** building a per-item result envelope is more code than wrapping in `Promise.allSettled` — but `allSettled` alone doesn't give clients a status code branch.
 
 **7. Sources (≥2 Tier-1 primary):**
-- RFC 4918: "HTTP Extensions for Web Distributed Authoring and Versioning (WebDAV)" — §13 (207 Multi-Status) — https://www.rfc-editor.org/rfc/rfc4918.html — Tier 1
-- Shopify Engineering: "Bulk operations" — https://shopify.dev/docs/api/usage/bulk-operations/queries — Tier 1
-- RFC 7644: SCIM 2.0 Bulk Operations — https://www.rfc-editor.org/rfc/rfc7644.html#section-3.7 — Tier 1
+
+- RFC 4918: "HTTP Extensions for Web Distributed Authoring and Versioning (WebDAV)" — §13 (207 Multi-Status) — <https://www.rfc-editor.org/rfc/rfc4918.html> — Tier 1
+- Shopify Engineering: "Bulk operations" — <https://shopify.dev/docs/api/usage/bulk-operations/queries> — Tier 1
+- RFC 7644: SCIM 2.0 Bulk Operations — <https://www.rfc-editor.org/rfc/rfc7644.html#section-3.7> — Tier 1
 
 **8. Cross-references:**
+
 - Requires: Item 1 (per-item idempotency for safe retry), Item 9 (per-item errors use Problem Details)
 - See also: F1 (Saga / outbox for cross-service bulk consistency)
 
@@ -1781,6 +1898,7 @@ curl -s ... | jq -e '(.data.summary.failed == 0 and ($status == "200")) or (.dat
 **Triggers when:** always (any endpoint that returns objects with related entities)
 
 **1. What exactly:**
+
 - For any list endpoint that returns related entities (e.g., orders with their line-items, users with roles), **never** issue per-row queries inside a `for ... of` loop.
 - Use one of:
   1. **Eager loading via ORM** — Prisma `include`, Drizzle `with`, raw `JOIN` + reshaping.
@@ -1792,6 +1910,7 @@ curl -s ... | jq -e '(.data.summary.failed == 0 and ($status == "200")) or (.dat
 N+1 is the #1 ORM-performance bug in production codebases. A "list 100 orders" endpoint that does a `findUnique` for each order's customer issues 1 + 100 = 101 queries. At 50 RPS that's 5050 queries/sec — well past most Postgres connection pools. Notion's 2021 sharding article explicitly cited N+1 elimination as a precondition for handling growth. The Facebook DataLoader pattern was published precisely to fix this. The bug is silent in dev (10 rows = barely noticeable) and explosive in prod (10k rows = pool exhaustion).
 
 **3. Minimum implementation:**
+
 ```typescript
 // src/lib/dataloader.ts (per-request)
 import DataLoader from "dataloader";
@@ -1831,12 +1950,14 @@ const ordersWithCustomer = await prisma.order.findMany({
 ```
 
 **4. Failure modes of the minimum implementation:**
+
 - DataLoader caches **per request**; a long-running request with stale data will hand out the cached value forever — disable caching for write-after-read flows.
 - `maxBatchSize` too high → single query times out or hits Postgres `bind_message` argument limit. 200 is conservative for Postgres.
 - ORM eager loading does fewer queries but loads more data — nested 3-level eager loads can pull megabytes per request.
 - Doesn't help cross-service N+1; for that, see Item F1 (Saga/outbox).
 
 **5. Validation method:**
+
 ```bash
 # In Postgres, enable per-statement logging
 psql -c "ALTER SYSTEM SET log_min_duration_statement = 0;"
@@ -1855,11 +1976,13 @@ npx eslint --rule 'no-await-in-loop: error' src/
 **Path-of-least-resistance:** `for (const o of orders) { o.customer = await db.user.findUnique({ where: { id: o.customer_id } }); }` is the natural way to write the loop, and the LLM produces it because each iteration "looks fine in isolation." **Training-data underrepresentation:** DataLoader is a Facebook GraphQL pattern and rarely shown in REST contexts. **Implicit-assumption gap:** the LLM assumes ORMs auto-batch — they don't.
 
 **7. Sources (≥2 Tier-1 primary):**
-- DataLoader (graphql/dataloader, Facebook) — https://github.com/graphql/dataloader — Tier 1
-- Notion Engineering: "Sharding Postgres at Notion" (call out of N+1 as a precondition) — https://www.notion.com/blog/sharding-postgres-at-notion — Tier 1
-- AWS Builders Library: "Caching challenges and strategies" (request-scoped caches) — https://aws.amazon.com/builders-library/caching-challenges-and-strategies/ — Tier 1
+
+- DataLoader (graphql/dataloader, Facebook) — <https://github.com/graphql/dataloader> — Tier 1
+- Notion Engineering: "Sharding Postgres at Notion" (call out of N+1 as a precondition) — <https://www.notion.com/blog/sharding-postgres-at-notion> — Tier 1
+- AWS Builders Library: "Caching challenges and strategies" (request-scoped caches) — <https://aws.amazon.com/builders-library/caching-challenges-and-strategies/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: database.md (composite indexes, query plans), Item 5 (paginated list is the most common N+1 victim)
 
 **9. Estimated time to retrofit (if added later instead of Day 1):**
@@ -1873,6 +1996,7 @@ npx eslint --rule 'no-await-in-loop: error' src/
 **Triggers when:** always (any feature accepting file uploads)
 
 **1. What exactly:**
+
 - Client requests upload via `POST /v1/uploads` with `{filename, contentType, sizeHint}`.
 - Server returns a **pre-signed URL** (S3-compatible: AWS S3, R2, GCS-XML) plus required upload constraints:
   - `content-type` must match exactly.
@@ -1887,6 +2011,7 @@ npx eslint --rule 'no-await-in-loop: error' src/
 Streaming bytes through a Node.js process for a 100 MB upload occupies the event loop for the duration; one slow uploader pins a worker. Multipart parsing in Node has been a CVE source repeatedly (`busboy`, `multer` advisories). API gateway / CloudFront in front of your service typically caps body size at 6–10 MB (API Gateway hard limit is 10 MB), so larger uploads are impossible without bypassing the gateway. AWS Builders' caching/upload patterns and S3 docs both prescribe pre-signed URLs as the canonical path; vendor lock-in is minimal because every S3-compatible store supports the same signing flow.
 
 **3. Minimum implementation:**
+
 ```typescript
 // src/routes/uploads.ts
 import { S3Client, PutObjectCommand, HeadObjectCommand } from "@aws-sdk/client-s3";
@@ -1922,12 +2047,14 @@ router.post("/uploads/:id/complete", async (req, res) => {
 ```
 
 **4. Failure modes of the minimum implementation:**
+
 - Pre-signed URL doesn't enforce `content-length-range` for direct PUT — only POST policies do. For strict enforcement, use a **POST policy** with `["content-length-range", min, max]`. Otherwise rely on the post-upload HEAD check.
 - Cross-origin issues: bucket needs CORS configured for your origin.
 - A failed upload mid-flight leaves a `pending` row forever — add a sweeper that expires entries older than 24h.
 - Don't use the client's filename as the key (path traversal, encoding hostility); generate server-side.
 
 **5. Validation method:**
+
 ```bash
 # Init upload
 INIT=$(curl -s -X POST -H "Content-Type: application/json" -H "Authorization: Bearer $T" \
@@ -1948,11 +2075,13 @@ curl -i -X POST -H "Content-Type: application/octet-stream" --data-binary @big.b
 **Tutorial-era preference:** every 2018 Express + multer tutorial proxies the bytes through Node. **Path-of-least-resistance:** pre-signed URL flow involves 2 endpoints, S3 SDK, IAM policy, CORS — 5x the scaffolding of `app.use(multer().single('file'))`. **Implicit-assumption gap:** LLMs treat large uploads the same as small ones — both go through `req.body`.
 
 **7. Sources (≥2 Tier-1 primary):**
-- AWS S3 Documentation: "Uploading objects using presigned URLs" — https://docs.aws.amazon.com/AmazonS3/latest/userguide/PresignedUrlUploadObject.html — Tier 1
-- AWS API Gateway Documentation: payload size limit (10 MB) — https://docs.aws.amazon.com/apigateway/latest/developerguide/limits.html — Tier 1
-- Cloudflare R2 Docs: presigned URLs (S3-compatible) — https://developers.cloudflare.com/r2/api/s3/presigned-urls/ — Tier 1
+
+- AWS S3 Documentation: "Uploading objects using presigned URLs" — <https://docs.aws.amazon.com/AmazonS3/latest/userguide/PresignedUrlUploadObject.html> — Tier 1
+- AWS API Gateway Documentation: payload size limit (10 MB) — <https://docs.aws.amazon.com/apigateway/latest/developerguide/limits.html> — Tier 1
+- Cloudflare R2 Docs: presigned URLs (S3-compatible) — <https://developers.cloudflare.com/r2/api/s3/presigned-urls/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: security.md (object key sanitization, virus scanning), Item 23 (body size limits prevent the alt path)
 
 **9. Estimated time to retrofit (if added later instead of Day 1):**
@@ -1966,6 +2095,7 @@ curl -i -X POST -H "Content-Type: application/octet-stream" --data-binary @big.b
 **Triggers when:** always
 
 **1. What exactly:**
+
 - **No** global `app.use(express.json())` without a `limit`.
 - Default JSON body limit: **100 KB**.
 - Documented bulk endpoints may raise to 1 MB.
@@ -1978,6 +2108,7 @@ curl -i -X POST -H "Content-Type: application/octet-stream" --data-binary @big.b
 Without limits, a malicious client posts a 1 GB JSON, Node parses it (OOM), event loop blocked, pod dies. OWASP API4:2023 "Unrestricted Resource Consumption" lists this as a top risk. A real example: many services have learned this the hard way through DDoS via JSON bombs (deeply nested arrays that explode at parse time). Even non-malicious cases — a customer accidentally `JSON.stringify`-ing their entire DB — produce hours-long incidents.
 
 **3. Minimum implementation:**
+
 ```typescript
 // src/app.ts
 import express from "express";
@@ -2011,11 +2142,13 @@ app.use((err: any, req: any, res: any, next: any) => {
 ```
 
 **4. Failure modes of the minimum implementation:**
+
 - 100 KB is too low for some legitimate use cases (graph payloads, analytics ingest); document overrides per route.
 - Reverse proxies may strip size limits if misconfigured; verify at every layer (NGINX `client_max_body_size`, ALB target body size, etc.).
 - `strict: true` rejects non-object bodies (`true`, `42`); intentional, but be aware.
 
 **5. Validation method:**
+
 ```bash
 # Generate 200KB body and POST to a default-limit route → 413
 head -c 200000 /dev/urandom | base64 | jq -Rs '{data:.}' > big.json
@@ -2032,11 +2165,13 @@ curl -i -X POST -H "Content-Type: application/json" -d @bulk.json https://api.ex
 **Path-of-least-resistance:** `app.use(express.json())` is the tutorial line. The `{limit: '100kb'}` argument is rare in tutorials, common in postmortems. **Implicit-assumption gap:** LLMs trust that "the platform handles it" — Node has no default body limit. **Tutorial-era preference:** body-parser default was 100kb but `express.json()` documentation is less prominent.
 
 **7. Sources (≥2 Tier-1 primary):**
-- OWASP API Security Top 10 (2023): API4 — Unrestricted Resource Consumption — https://owasp.org/API-Security/editions/2023/en/0xa4-unrestricted-resource-consumption/ — Tier 1
-- Cloudflare blog: defense-in-depth body size limits — https://blog.cloudflare.com/preventing-malicious-request-loops/ — Tier 1
-- Express.js documentation: `express.json()` options — https://expressjs.com/en/api.html#express.json — Tier 1
+
+- OWASP API Security Top 10 (2023): API4 — Unrestricted Resource Consumption — <https://owasp.org/API-Security/editions/2023/en/0xa4-unrestricted-resource-consumption/> — Tier 1
+- Cloudflare blog: defense-in-depth body size limits — <https://blog.cloudflare.com/preventing-malicious-request-loops/> — Tier 1
+- Express.js documentation: `express.json()` options — <https://expressjs.com/en/api.html#express.json> — Tier 1
 
 **8. Cross-references:**
+
 - Pairs with: Item 22 (pre-signed URLs for legitimate large payloads), Item 27 (slow-client/conn limits)
 - See also: devops.md (proxy/CDN body-size config)
 
@@ -2051,6 +2186,7 @@ curl -i -X POST -H "Content-Type: application/json" -d @bulk.json https://api.ex
 **Triggers when:** always
 
 **1. What exactly:**
+
 - Compute a request deadline at boundary entry: `deadline = now + max_route_budget` (e.g., now + 2s). May be supplied by the client as `Request-Deadline: 1500` (milliseconds) — clamped server-side.
 - Pass `AbortSignal.timeout(remainingMs)` (or `AbortSignal.any([reqSignal, timeoutSignal])`) into every downstream call: `fetch`, DB driver (where supported), child queries.
 - When client disconnects (`req.on('close')` while not finished), abort all downstream work — don't waste cycles on a result nobody will read.
@@ -2061,6 +2197,7 @@ curl -i -X POST -H "Content-Type: application/json" -d @bulk.json https://api.ex
 Without deadline propagation, a slow upstream consumes worker time even after the client gave up. Google SRE Book Ch. 22 prescribes deadline propagation as the "single most important technique to prevent cascading failures." The cost: a 30s worker thread pinned on work for a request the client abandoned 25s ago means 5 abandoned-but-still-running requests fill the pool in seconds.
 
 **3. Minimum implementation:**
+
 ```typescript
 // src/middleware/deadline.ts
 import { Request, Response, NextFunction } from "express";
@@ -2094,11 +2231,13 @@ router.get("/orders/:id", deadline({ maxMs: 1500 }), async (req, res) => {
 ```
 
 **4. Failure modes of the minimum implementation:**
+
 - node-postgres pre-version 8.13 doesn't respect AbortSignal; rely on `statement_timeout` (Item 3) instead.
 - Synchronous CPU work (heavy JSON parse, image transform) doesn't honor AbortSignal — cancellation is collaborative only at await points.
 - Without proper plumbing, a "ghost" request continues to mutate state after abort. For mutations, ensure idempotency (Item 1) so retried-after-abort is safe.
 
 **5. Validation method:**
+
 ```bash
 # Disconnect client mid-request; assert server stops doing work
 ( curl -s --max-time 0.1 https://api.example.com/v1/_slow?ms=5000 || true )
@@ -2114,11 +2253,13 @@ time curl -H "Request-Deadline: 500" https://api.example.com/v1/_slow?ms=2000
 **Training-data underrepresentation:** AbortSignal-based deadline propagation is a 2022+ Node feature; most Express examples predate it. **Implicit-assumption gap:** LLMs use `AbortSignal.timeout(5000)` for individual fetches but never link them to a request-level deadline. **Path-of-least-resistance:** plumbing `signal` through every function signature is many lines of churn for an "invisible" benefit.
 
 **7. Sources (≥2 Tier-1 primary):**
-- Google SRE Book Ch. 22: "Addressing Cascading Failures" (deadline propagation) — https://sre.google/sre-book/addressing-cascading-failures/ — Tier 1
-- Node.js documentation: AbortSignal — https://nodejs.org/api/globals.html#class-abortsignal — Tier 1
-- AWS Builders Library: "Timeouts, retries, and backoff with jitter" — https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/ — Tier 1
+
+- Google SRE Book Ch. 22: "Addressing Cascading Failures" (deadline propagation) — <https://sre.google/sre-book/addressing-cascading-failures/> — Tier 1
+- Node.js documentation: AbortSignal — <https://nodejs.org/api/globals.html#class-abortsignal> — Tier 1
+- AWS Builders Library: "Timeouts, retries, and backoff with jitter" — <https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/> — Tier 1
 
 **8. Cross-references:**
+
 - Requires: Item 3 (timeouts), Item 4 (retries respect remaining deadline), Item 17 (graceful shutdown), Item 19 (adapters propagate signal)
 
 **9. Estimated time to retrofit (if added later instead of Day 1):**
@@ -2132,6 +2273,7 @@ time curl -H "Request-Deadline: 500" https://api.example.com/v1/_slow?ms=2000
 **Triggers when:** always
 
 **1. What exactly:**
+
 - Reject any non-JSON `Content-Type` on JSON routes with **415 Unsupported Media Type**. (Webhook routes accept what their provider sends.)
 - Reject mismatched charset (only `utf-8` accepted): `Content-Type: application/json; charset=ascii` → 415.
 - Reject any `Accept` header that doesn't include `application/json`, `application/*`, or `*/*` → **406 Not Acceptable**.
@@ -2142,6 +2284,7 @@ time curl -H "Request-Deadline: 500" https://api.example.com/v1/_slow?ms=2000
 Accepting any Content-Type means a `text/html` body silently round-trips as JSON parsing failure → confusing 500. CSRF defenses depend on rejecting non-JSON Content-Types when CSRF tokens aren't required (one common pattern: "JSON-only APIs are CSRF-safe iff Content-Type is enforced"). Without `nosniff`, browsers may content-type-sniff a stored XSS into HTML rendering. RFC 9110 §8 and OWASP REST Cheat Sheet both prescribe explicit Content-Type negotiation.
 
 **3. Minimum implementation:**
+
 ```typescript
 // src/middleware/contentType.ts
 import { Request, Response, NextFunction } from "express";
@@ -2180,11 +2323,13 @@ app.use((req, res, next) => { res.setHeader("X-Content-Type-Options", "nosniff")
 ```
 
 **4. Failure modes of the minimum implementation:**
+
 - Content-Type check is bypassed if the route uses `express.raw` (e.g., webhooks); audit per route.
 - Many legacy clients send `application/json` without charset — the regex above accepts that. If your downstream parsers are utf-8-only, document and enforce.
 - 406 on missing Accept is occasionally too strict; many clients omit Accept entirely. The `*/*` allowance covers this.
 
 **5. Validation method:**
+
 ```bash
 # Wrong Content-Type → 415
 curl -i -X POST -H "Content-Type: text/plain" -d "hi" https://api.example.com/v1/users
@@ -2204,11 +2349,13 @@ curl -sI https://api.example.com/v1/users | grep -iE "x-powered-by|x-content-typ
 **Path-of-least-resistance:** `app.use(express.json())` parses any body that happens to be valid JSON regardless of Content-Type — feels permissive. **Training-data underrepresentation:** 415/406 status codes are rarely shown in tutorials; LLMs use 400 generically. **Implicit-assumption gap:** the LLM trusts that the client knows what it's doing.
 
 **7. Sources (≥2 Tier-1 primary):**
-- RFC 9110: HTTP Semantics, §8 (Representation Data) — https://www.rfc-editor.org/rfc/rfc9110.html#name-representation-data — Tier 1
-- OWASP REST Security Cheat Sheet — https://cheatsheetseries.owasp.org/cheatsheets/REST_Security_Cheat_Sheet.html — Tier 1
-- OWASP Cheat Sheet: HTTP Headers — https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html — Tier 1
+
+- RFC 9110: HTTP Semantics, §8 (Representation Data) — <https://www.rfc-editor.org/rfc/rfc9110.html#name-representation-data> — Tier 1
+- OWASP REST Security Cheat Sheet — <https://cheatsheetseries.owasp.org/cheatsheets/REST_Security_Cheat_Sheet.html> — Tier 1
+- OWASP Cheat Sheet: HTTP Headers — <https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html> — Tier 1
 
 **8. Cross-references:**
+
 - See also: security.md (CORS, CSRF, helmet config), Item 9 (`application/problem+json` for errors)
 
 **9. Estimated time to retrofit (if added later instead of Day 1):**
@@ -2222,6 +2369,7 @@ curl -sI https://api.example.com/v1/users | grep -iE "x-powered-by|x-content-typ
 **Triggers when:** always (any service that calls other services with retries)
 
 **1. What exactly:**
+
 - For each external dependency, maintain a **retry budget**: a cap on the percentage of retries vs total requests in a rolling window (e.g., max 10% of base RPS may be retries).
 - Implementation options:
   - Token bucket of "retry credits" refilled at `0.10 × successRate`.
@@ -2234,6 +2382,7 @@ curl -sI https://api.example.com/v1/users | grep -iE "x-powered-by|x-content-typ
 Without a budget, a partial outage triggers a retry-amplification storm: 50% upstream failure + 3 retries = 1.5x load on a degraded dependency, ensuring it cannot recover. Google SRE Book Ch. 22 names this and prescribes "throttle retries when the upstream is failing." Envoy's retry-budget feature exists for this reason. Real cost: an upstream that would have recovered in 30 seconds is held down for hours by retry storms.
 
 **3. Minimum implementation:**
+
 ```typescript
 // src/lib/retryBudget.ts
 type Budget = { totalCount: number; retryCount: number; resetAt: number };
@@ -2270,11 +2419,13 @@ export async function withBudgetedRetry<T>(dep: string, fn: (n: number) => Promi
 ```
 
 **4. Failure modes of the minimum implementation:**
+
 - In-memory budget per pod: under high pod count, total system budget is N × per-pod; share via Redis if you need a true global cap.
 - Window-based counters can be gamed near a window edge; sliding window or token bucket is more robust at scale.
 - Tuning: `MAX_RETRY_RATIO` of 10–20% is typical; below 5% you fail too aggressively.
 
 **5. Validation method:**
+
 ```bash
 # Force upstream to fail for 10s and observe retry-vs-call ratio caps
 # Run a load test with mocked 503 upstream:
@@ -2286,11 +2437,13 @@ export async function withBudgetedRetry<T>(dep: string, fn: (n: number) => Promi
 **Training-data underrepresentation:** retry budgets are an SRE concept absent from tutorials; even Envoy's docs are post-2020. **Path-of-least-resistance:** the LLM ships `withRetry(fn)` at every call site without coordinating across them. **Implicit-assumption gap:** LLMs assume "more retries = more reliability" — not understanding the amplification effect.
 
 **7. Sources (≥2 Tier-1 primary):**
-- Google SRE Book Ch. 22: "Addressing Cascading Failures" — https://sre.google/sre-book/addressing-cascading-failures/ — Tier 1
-- Envoy documentation: Retry Budgets — https://www.envoyproxy.io/docs/envoy/latest/api-v3/config/cluster/v3/circuit_breaker.proto — Tier 1
-- AWS Builders Library: "Avoiding fallback in distributed systems" — https://aws.amazon.com/builders-library/avoiding-fallback-in-distributed-systems/ — Tier 1
+
+- Google SRE Book Ch. 22: "Addressing Cascading Failures" — <https://sre.google/sre-book/addressing-cascading-failures/> — Tier 1
+- Envoy documentation: Retry Budgets — <https://www.envoyproxy.io/docs/envoy/latest/api-v3/config/cluster/v3/circuit_breaker.proto> — Tier 1
+- AWS Builders Library: "Avoiding fallback in distributed systems" — <https://aws.amazon.com/builders-library/avoiding-fallback-in-distributed-systems/> — Tier 1
 
 **8. Cross-references:**
+
 - Requires: Item 4 (per-call retries), Item 19 (per-vendor adapter is the natural place to enforce budgets)
 - See also: C1 (circuit breakers — complementary, not redundant)
 
@@ -2306,6 +2459,7 @@ export async function withBudgetedRetry<T>(dep: string, fn: (n: number) => Promi
 
 **1. What exactly:**
 On the HTTP server:
+
 - `headersTimeout`: 10s — drop a client that sends headers slower than this.
 - `requestTimeout`: 30s — total per-request ceiling at server level (independent of route handler timeout).
 - `keepAliveTimeout`: 5s — close idle keep-alive connections.
@@ -2317,6 +2471,7 @@ On the HTTP server:
 Slowloris-style attacks (open many connections, send headers byte-by-byte) exhaust connection slots without ever sending complete requests. Without `headersTimeout`, a Node HTTP server holds the connection open indefinitely. Cloudflare's blog on connection-level attacks documents this in detail. Beyond attacks, mobile clients on bad networks legitimately hold connections open for minutes; without `requestTimeout`, those hold pool slots forever.
 
 **3. Minimum implementation:**
+
 ```typescript
 // src/server.ts
 import http from "node:http";
@@ -2339,11 +2494,13 @@ server.listen(Number(process.env.PORT ?? 3000));
 ```
 
 **4. Failure modes of the minimum implementation:**
+
 - `headersTimeout` < `keepAliveTimeout` is required (Node 18+) — otherwise reused connections fail. Setting `headersTimeout: 10000` and `keepAliveTimeout: 5000` is correct.
 - 1024 max connections × N pods may be insufficient at scale; tune to RSS / file descriptor limits.
 - Behind a reverse proxy, the proxy's keep-alive must be < server's keep-alive (otherwise proxy reuses a closed connection → 502s). NGINX `keepalive_timeout` < Node `keepAliveTimeout`.
 
 **5. Validation method:**
+
 ```bash
 # Slowloris simulation: open connection, send byte then sleep
 ( exec 3<>/dev/tcp/api.example.com/443; printf 'GET / HTTP/1.1\r\nHost: api.example.com\r\n' >&3; sleep 15; ) &
@@ -2361,12 +2518,14 @@ curl -X POST --data-binary @5gb-stream.bin https://api.example.com/v1/uploads/ju
 **Training-data underrepresentation:** these timeouts have changed defaults across Node versions and are rarely tutorialized. **Implicit-assumption gap:** LLMs assume `app.listen()` does the right thing — Node 18+ defaults are saner than Node 14, but neither bounds slow clients adequately. **Path-of-least-resistance:** the LLM omits the configuration entirely.
 
 **7. Sources (≥2 Tier-1 primary):**
-- Node.js documentation: HTTP Server timeouts — https://nodejs.org/api/http.html#serverkeepalivetimeout — Tier 1
-- Cloudflare blog: "How to stop running out of ephemeral ports" / connection management — https://blog.cloudflare.com/how-to-stop-running-out-of-ephemeral-ports-and-start-to-love-long-lived-connections/ — Tier 1
-- Cloudflare blog: Slowloris-class mitigation patterns — https://blog.cloudflare.com/slow-loris-attack/ — Tier 1
-- AWS Builders Library: "Using load shedding to avoid overload" — https://aws.amazon.com/builders-library/using-load-shedding-to-avoid-overload/ — Tier 1
+
+- Node.js documentation: HTTP Server timeouts — <https://nodejs.org/api/http.html#serverkeepalivetimeout> — Tier 1
+- Cloudflare blog: "How to stop running out of ephemeral ports" / connection management — <https://blog.cloudflare.com/how-to-stop-running-out-of-ephemeral-ports-and-start-to-love-long-lived-connections/> — Tier 1
+- Cloudflare blog: Slowloris-class mitigation patterns — <https://blog.cloudflare.com/slow-loris-attack/> — Tier 1
+- AWS Builders Library: "Using load shedding to avoid overload" — <https://aws.amazon.com/builders-library/using-load-shedding-to-avoid-overload/> — Tier 1
 
 **8. Cross-references:**
+
 - Pairs with: Item 17 (graceful shutdown — `keepAliveTimeout` matters during drain), Item 11 (rate limiting at HTTP level), F3 (admission control)
 
 **9. Estimated time to retrofit (if added later instead of Day 1):**
@@ -2380,6 +2539,7 @@ curl -X POST --data-binary @5gb-stream.bin https://api.example.com/v1/uploads/ju
 **Triggers when:** A dependency has measurable failure modes (>5% error rate over 1 minute under normal load) **OR** a recurring incident pattern of slow upstream cascading. Don't add speculatively for stable dependencies — circuit breakers add false negatives during minor blips.
 
 **1. What exactly:**
+
 - Per-dependency circuit breaker with three states: **closed** (calls pass), **open** (calls fail-fast), **half-open** (single trial call).
 - Trip rule: 50% errors over a 10s rolling window with **at least 20** sample requests (avoids tripping on small samples).
 - Open duration: 30s, then transition to half-open.
@@ -2391,6 +2551,7 @@ curl -X POST --data-binary @5gb-stream.bin https://api.example.com/v1/uploads/ju
 A dependency that's failing burns through every caller's retry budget (Item 26) and worker pool. AWS Builders' "Avoiding fallback in distributed systems" warns against ad-hoc fallbacks but explicitly endorses circuit breakers as the structured cure. Netflix's Hystrix project (now archived but well-documented) was built precisely for this. Without breakers: every degraded upstream becomes a multi-service outage.
 
 **3. Minimum implementation:**
+
 ```typescript
 // src/lib/circuitBreaker.ts (uses opossum)
 import CircuitBreaker from "opossum";
@@ -2421,11 +2582,13 @@ const stripeChargesBreaker = makeBreaker("stripe.charges", async (req: any, idem
 ```
 
 **4. Failure modes of the minimum implementation:**
+
 - In-process breaker per pod — N pods, N independent states. For coordinated behavior at scale, use a service-mesh breaker (Istio/Envoy).
 - Volume threshold of 20 may never trigger on low-traffic dependencies — they don't need breakers, they need timeouts.
 - "Fail-static" fallback (returning cached data) is a footgun for write-or-mutating endpoints — explicitly forbidden there.
 
 **5. Validation method:**
+
 ```bash
 # Force upstream to 503 for 60s; observe state transitions in logs
 # After 20 failed requests in 10s, circuit OPENs
@@ -2438,11 +2601,13 @@ grep '"circuit OPEN"' /var/log/app.json | wc -l   # >=1 during outage
 **Training-data underrepresentation:** circuit breaker is a Hystrix-era pattern; Node tutorials rarely include it. **Path-of-least-resistance:** adding `opossum` is one more dependency + per-call wrapper; the LLM sticks with raw `fetch`. **Implicit-assumption gap:** LLMs equate "retry harder" with "more reliability" — circuit breakers do the opposite.
 
 **7. Sources (≥2 Tier-1 primary):**
-- AWS Builders Library: "Avoiding fallback in distributed systems" — https://aws.amazon.com/builders-library/avoiding-fallback-in-distributed-systems/ — Tier 1
-- Netflix TechBlog: "Making the Netflix API more resilient" (Hystrix) — https://netflixtechblog.com/making-the-netflix-api-more-resilient-a8ec62159c2d — Tier 1
-- Google SRE Book Ch. 22: "Addressing Cascading Failures" — https://sre.google/sre-book/addressing-cascading-failures/ — Tier 1
+
+- AWS Builders Library: "Avoiding fallback in distributed systems" — <https://aws.amazon.com/builders-library/avoiding-fallback-in-distributed-systems/> — Tier 1
+- Netflix TechBlog: "Making the Netflix API more resilient" (Hystrix) — <https://netflixtechblog.com/making-the-netflix-api-more-resilient-a8ec62159c2d> — Tier 1
+- Google SRE Book Ch. 22: "Addressing Cascading Failures" — <https://sre.google/sre-book/addressing-cascading-failures/> — Tier 1
 
 **8. Cross-references:**
+
 - Pairs with: Item 4 (retries), Item 19 (adapter is the place to install), Item 26 (retry budget)
 - See also: F3 (Backpressure / load shedding)
 
@@ -2457,6 +2622,7 @@ grep '"circuit OPEN"' /var/log/app.json | wc -l   # >=1 during outage
 **Triggers when:** Singleton work runs across multiple processes (cron job, periodic reconciliation, leader-only handler) **AND** the work cannot be made naturally idempotent at the data layer. If you can use optimistic locking (Item 14) instead, do that — distributed locks are correctness-fragile.
 
 **1. What exactly:**
+
 - Lock acquired with `SET key <token> NX PX <ttl_ms>` where `<token>` is a unique random value.
 - Lock released with a Lua script that verifies the token matches before deleting (prevents releasing someone else's lock).
 - Lease renewal: refresh TTL at 1/3 of the lease duration if work is still running.
@@ -2468,6 +2634,7 @@ grep '"circuit OPEN"' /var/log/app.json | wc -l   # >=1 during outage
 Without locks, a cron job running in 3 pods triple-runs every minute → triple-charges, triple-emails. Without fencing tokens, a pod that GC-pauses past its lease awakens and continues writing — its writes race with the new lock holder. Martin Kleppmann's "How to do distributed locking" (2016) and DDIA Ch. 8 detail this exact failure: locks alone are not enough; the resource must reject stale operations.
 
 **3. Minimum implementation:**
+
 ```typescript
 // src/lib/distLock.ts
 import Redis from "ioredis";
@@ -2508,11 +2675,13 @@ await withLock("nightly-billing", 30_000, async (fencing) => {
 ```
 
 **4. Failure modes of the minimum implementation:**
+
 - Single Redis = SPOF; Redis cluster ≠ a real distributed lock (Kleppmann's critique of Redlock applies).
 - Lease renewal can deadlock if the work itself blocks the event loop (renewer never runs).
 - Without fencing-token enforcement at the storage layer, a paused process can still write stale data after its lease expires — the lock is **necessary but not sufficient**.
 
 **5. Validation method:**
+
 ```bash
 # Spawn 5 workers; only one runs the cron at a time
 for i in {1..5}; do node dist/cron.js & done; wait
@@ -2526,11 +2695,13 @@ grep "ran nightly-billing" /var/log/cron.json | uniq -c | tail -5
 **Training-data underrepresentation:** Kleppmann's correctness argument is post-2016 and rarely tutorialized. LLMs ship `redis.set(key, "1")` (no token, no NX, no expiry) as a "lock." **Implicit-assumption gap:** LLMs assume the lock alone is correctness; fencing tokens are not in tutorials. **Path-of-least-resistance:** Lua release script is "extra complexity" the LLM omits, leading to "release someone else's lock" bugs.
 
 **7. Sources (≥2 Tier-1 primary):**
+
 - DDIA Ch. 8: The Trouble with Distributed Systems (locks, leases, fencing tokens) — Tier 1
-- Redis documentation: `SET` command (NX, PX, EX) — https://redis.io/commands/set/ — Tier 1
-- Redis documentation: Distributed locks with Redis (the canonical writeup, includes Kleppmann's critique link) — https://redis.io/docs/latest/develop/use/patterns/distributed-locks/ — Tier 1
+- Redis documentation: `SET` command (NX, PX, EX) — <https://redis.io/commands/set/> — Tier 1
+- Redis documentation: Distributed locks with Redis (the canonical writeup, includes Kleppmann's critique link) — <https://redis.io/docs/latest/develop/use/patterns/distributed-locks/> — Tier 1
 
 **8. Cross-references:**
+
 - Alternative for: Item 14 (optimistic locking — preferred when applicable)
 - See also: architect.md (when to use a queue with at-most-once vs lock)
 
@@ -2545,6 +2716,7 @@ grep "ran nightly-billing" /var/log/cron.json | uniq -c | tail -5
 **Triggers when:** The product offers webhooks to customers (you SEND notifications outbound). Don't build this until product confirms webhook subscriber demand — but build it before the first paying customer who requested it.
 
 **1. What exactly:**
+
 - Outbound webhooks generated by a **transactional outbox**: writing to the outbox table is part of the same DB transaction as the state change (Item F1).
 - Delivery worker reads outbox, signs payload (HMAC-SHA256), POSTs to subscriber URL with timeout 5s + custom User-Agent.
 - Headers per delivery:
@@ -2561,6 +2733,7 @@ grep "ran nightly-billing" /var/log/cron.json | uniq -c | tail -5
 Inline outbound webhook delivery couples your API latency to the subscriber's reliability — one slow customer endpoint adds 5s to your API. Without retry persistence, every restart loses pending deliveries. Without signing, subscribers can't trust the origin (they accept forged data). Stripe's webhook delivery infrastructure (publicly documented) implements all of these. Real cost: customer integrations break silently when transient delivery failures aren't retried — and these are exactly the integrations that block enterprise deals.
 
 **3. Minimum implementation:**
+
 ```typescript
 // schema
 // CREATE TABLE webhook_outbox (
@@ -2622,11 +2795,13 @@ async function markDead(id: string, reason: string) {
 ```
 
 **4. Failure modes of the minimum implementation:**
+
 - A subscriber that returns 200 but takes 4.9s burns the worker pool — pair with concurrency limits and per-subscriber rate caps.
 - DLQ filling silently is the new failure mode — ensure a queue-depth alert and a customer-facing "delivery failures" page.
 - Without IP allowlist enforcement, attacker registers a subscriber URL like `http://169.254.169.254/...` to exfiltrate cloud metadata — SSRF prevention is mandatory.
 
 **5. Validation method:**
+
 ```bash
 # Subscriber returns 503 for first 3 calls, 200 on 4th; expect delivery-after-retry
 nc -l -p 9000 < canned-503-503-503-200.txt &
@@ -2642,12 +2817,14 @@ curl -X POST -H "X-Webhook-Signature: t=...,v1=BAD" -d "$BODY" https://customer.
 **Implicit-assumption gap:** LLMs implement webhooks as `await fetch(subscriberUrl, {body})` inline — no persistence, no retries, no DLQ. **Training-data underrepresentation:** SSRF prevention on subscriber URLs is rarely covered in tutorials. **Path-of-least-resistance:** building an outbox + worker + signing infrastructure is dozens of lines; the LLM ships the fetch and moves on.
 
 **7. Sources (≥2 Tier-1 primary):**
-- Stripe Engineering: "Designing webhooks" (and webhook signing docs) — https://docs.stripe.com/webhooks — Tier 1
-- GitHub Docs: webhook delivery semantics — https://docs.github.com/en/webhooks/about-webhooks — Tier 1
-- AWS Builders Library: "Avoiding insurmountable queue backlogs" (delivery worker design) — https://aws.amazon.com/builders-library/avoiding-insurmountable-queue-backlogs/ — Tier 1
-- OWASP: SSRF Prevention Cheat Sheet — https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html — Tier 1
+
+- Stripe Engineering: "Designing webhooks" (and webhook signing docs) — <https://docs.stripe.com/webhooks> — Tier 1
+- GitHub Docs: webhook delivery semantics — <https://docs.github.com/en/webhooks/about-webhooks> — Tier 1
+- AWS Builders Library: "Avoiding insurmountable queue backlogs" (delivery worker design) — <https://aws.amazon.com/builders-library/avoiding-insurmountable-queue-backlogs/> — Tier 1
+- OWASP: SSRF Prevention Cheat Sheet — <https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html> — Tier 1
 
 **8. Cross-references:**
+
 - Pairs with: F1 (Transactional outbox), Item 12 (receiver-side mirror), Item 13 (async work)
 - See also: security.md (SSRF, allowlist enforcement)
 
@@ -2662,6 +2839,7 @@ curl -X POST -H "X-Webhook-Signature: t=...,v1=BAD" -d "$BODY" https://customer.
 **Triggers when:** Any operation expected to exceed 2 seconds at p99 (PDF generation, large export, video transcode, AI inference, third-party API with multi-step orchestration). Don't apply to fast operations — `202 + poll` adds round-trips.
 
 **1. What exactly:**
+
 - `POST /v1/exports` returns immediately with **202 Accepted** + `Location: /v1/jobs/<id>` + initial body `{id, status: "queued"}`.
 - `GET /v1/jobs/:id` returns `{id, status: "queued"|"running"|"succeeded"|"failed"|"canceled", progress: 0..1, result?: ..., error?: ..., expiresAt}`.
 - Status retained ≥7 days (configurable) so clients that disconnect can reconnect.
@@ -2673,6 +2851,7 @@ curl -X POST -H "X-Webhook-Signature: t=...,v1=BAD" -d "$BODY" https://customer.
 Synchronous long requests fight every layer in the stack: ALB idle timeout (60s default), CloudFront timeout, browser fetch timeout, mobile connection drops. RFC 9110 §15.3.3 defines 202 specifically for asynchronous processing. Stripe, AWS, Google Cloud all expose long-running operations via this pattern. Without it: clients implement custom polling on top of timeout-and-retry, often double-firing.
 
 **3. Minimum implementation:**
+
 ```typescript
 // schema: jobs(id, tenant_id, kind, params, state, progress, result_pre_signed_url, error, created_at, updated_at, expires_at)
 
@@ -2699,11 +2878,13 @@ router.delete("/jobs/:id", async (req, res) => {
 ```
 
 **4. Failure modes of the minimum implementation:**
+
 - Client poll cadence not bounded → clients hammer `/jobs/:id`. Add per-tenant rate limit + recommended polling interval header (`Retry-After`).
 - Long-retained job results = storage growth. Set `expires_at` and a sweeper.
 - Worker crash mid-job leaves `state="running"` forever — set heartbeat timestamp; sweeper marks `failed` if heartbeat > 5min.
 
 **5. Validation method:**
+
 ```bash
 ID=$(curl -s -X POST -d '{"format":"csv"}' /v1/exports | jq -r .data.id)
 # Poll until done
@@ -2722,11 +2903,13 @@ sleep 1; curl -X DELETE /v1/jobs/$(jq -r .data.id ID2)
 **Path-of-least-resistance:** the LLM writes a synchronous handler that does the work and returns the result, even when "it might take a while" is in the spec. **Training-data underrepresentation:** the 202+poll pattern is rare in tutorials despite being canonical in cloud APIs. **Implicit-assumption gap:** LLMs assume "long" means "use streaming" — but streaming has its own failure modes (Item C5).
 
 **7. Sources (≥2 Tier-1 primary):**
-- RFC 9110: HTTP Semantics, §15.3.3 (202 Accepted) — https://www.rfc-editor.org/rfc/rfc9110.html#status.202 — Tier 1
-- Google Cloud API design: Long Running Operations pattern — https://google.aip.dev/151 — Tier 1
-- AWS API design patterns (e.g., Athena async queries) — https://docs.aws.amazon.com/athena/latest/APIReference/API_StartQueryExecution.html — Tier 1
+
+- RFC 9110: HTTP Semantics, §15.3.3 (202 Accepted) — <https://www.rfc-editor.org/rfc/rfc9110.html#status.202> — Tier 1
+- Google Cloud API design: Long Running Operations pattern — <https://google.aip.dev/151> — Tier 1
+- AWS API design patterns (e.g., Athena async queries) — <https://docs.aws.amazon.com/athena/latest/APIReference/API_StartQueryExecution.html> — Tier 1
 
 **8. Cross-references:**
+
 - Pairs with: Item 13 (job offload), C5 (streaming alternative), Item 22 (large result via pre-signed URL)
 
 **9. Estimated time to retrofit (if added later instead of Day 1):**
@@ -2740,6 +2923,7 @@ sleep 1; curl -X DELETE /v1/jobs/$(jq -r .data.id ID2)
 **Triggers when:** Clients need sub-second updates **AND** a 202+poll loop is too slow. Common for: AI token streaming, chat applications, live dashboards. Avoid for one-shot data fetches — streaming complicates client code.
 
 **1. What exactly:**
+
 - For unidirectional server→client → **Server-Sent Events** (`text/event-stream`).
 - For bidirectional → **WebSocket** (RFC 6455).
 - **Heartbeat / ping** every 15s — detect dead connections; clients reconnect after 30s without heartbeat.
@@ -2752,6 +2936,7 @@ sleep 1; curl -X DELETE /v1/jobs/$(jq -r .data.id ID2)
 Polling for chat-rate updates (10/s) at 100k DAU = 1M RPS just for polls. SSE/WS reduce this to a long-lived connection per user. The catch: streaming connects to every other resilience problem — without proper heartbeats, clients silently disconnect on mobile network changes; without backpressure, slow consumers OOM the server. Cloudflare's docs and the WHATWG SSE spec both detail the heartbeat + reconnect contract.
 
 **3. Minimum implementation:**
+
 ```typescript
 // SSE
 router.get("/stream/notifications", async (req, res) => {
@@ -2797,11 +2982,13 @@ wss.on("connection", ws => {
 ```
 
 **4. Failure modes of the minimum implementation:**
+
 - HTTP/1.1 connection limit per origin (~6 in browsers) — SSE counts. Use HTTP/2 to multiplex.
 - Reverse proxy buffering (nginx, ALB) defeats SSE — `X-Accel-Buffering: no` disables nginx; ALB doesn't buffer SSE in HTTP/2.
 - Sticky sessions / load balancing across instances: SSE/WS is long-lived, breaks during deploys → use deliberate disconnect-and-reconnect on shutdown (Item 17).
 
 **5. Validation method:**
+
 ```bash
 # SSE: subscribe and confirm heartbeat + event delivery
 curl -N -H "Accept: text/event-stream" https://api.example.com/v1/stream/notifications
@@ -2817,11 +3004,13 @@ curl -N -H "Accept: text/event-stream" https://api.example.com/v1/stream/notific
 **Training-data underrepresentation:** SSE specifically is rare in Express tutorials; LLMs default to WebSocket for both directions, even when SSE would be simpler. **Implicit-assumption gap:** LLMs omit heartbeats and disconnect handling. **Path-of-least-resistance:** `res.write()` without backpressure handling looks fine in dev with one client; OOMs at 1000.
 
 **7. Sources (≥2 Tier-1 primary):**
-- WHATWG: HTML Living Standard — Server-Sent Events — https://html.spec.whatwg.org/multipage/server-sent-events.html — Tier 1
-- RFC 6455: The WebSocket Protocol — https://www.rfc-editor.org/rfc/rfc6455.html — Tier 1
-- Cloudflare docs: SSE behind Cloudflare (buffering caveats) — https://developers.cloudflare.com/network/websockets/ — Tier 1
+
+- WHATWG: HTML Living Standard — Server-Sent Events — <https://html.spec.whatwg.org/multipage/server-sent-events.html> — Tier 1
+- RFC 6455: The WebSocket Protocol — <https://www.rfc-editor.org/rfc/rfc6455.html> — Tier 1
+- Cloudflare docs: SSE behind Cloudflare (buffering caveats) — <https://developers.cloudflare.com/network/websockets/> — Tier 1
 
 **8. Cross-references:**
+
 - Pairs with: Item 24 (client disconnect → abort upstream), Item 17 (graceful shutdown of long-lived connections)
 - See also: C4 (poll alternative), F3 (load shedding for connection saturation)
 
@@ -2836,6 +3025,7 @@ curl -N -H "Accept: text/event-stream" https://api.example.com/v1/stream/notific
 **Triggers when:** A GET endpoint serves >100 RPS sustained **AND** stale data within seconds is acceptable. Skip for personalized or fast-mutating responses — cache invalidation cost > cache benefit.
 
 **1. What exactly:**
+
 - Set `Cache-Control: public, max-age=60, stale-while-revalidate=300, stale-if-error=86400` (or `private` for per-user data).
 - Compute `ETag: W/"<sha256-of-canonical-body>"` (weak ETag = byte-equivalence not required, semantic equivalence is).
 - Honor `If-None-Match` request header → return **304 Not Modified** with no body.
@@ -2847,6 +3037,7 @@ curl -N -H "Accept: text/event-stream" https://api.example.com/v1/stream/notific
 Read-heavy endpoints without caching turn every page load into a DB query; trivial scaling capability is lost. AWS Builders' "Caching challenges and strategies" (Yan Cui) details the contract clients/CDNs need to cache safely. Without ETags, clients must re-download bodies they already have. Real cost: a 100KB JSON body served at 500 RPS = 50MB/s egress; with ETag + 304s, 80%+ saved.
 
 **3. Minimum implementation:**
+
 ```typescript
 // src/middleware/etag.ts
 import { createHash } from "node:crypto";
@@ -2877,11 +3068,13 @@ router.get("/v1/products/:id",
 ```
 
 **4. Failure modes of the minimum implementation:**
+
 - Mutations invalidating CDN: relies on surrogate-key API or short max-age. Long max-age + naive invalidation = stale data complaints.
 - ETag is computed by hashing the response — that requires building the response. For very large bodies, hash a digest of the underlying data instead.
 - `Authorization` in `Vary` partitions cache per-user — fine for your origin but defeats most CDN caching unless the CDN supports header-stripping for cache key.
 
 **5. Validation method:**
+
 ```bash
 # Confirm 304 path
 TAG=$(curl -sI /v1/products/abc | awk -F': ' '/ETag/ {gsub("\r","",$2); print $2}')
@@ -2901,11 +3094,13 @@ curl -sI /v1/products/abc | awk -F': ' '/ETag/ {print $2}'  # different tag
 **Training-data underrepresentation:** `stale-while-revalidate` (RFC 5861) and weak ETags are rarely in Express examples. **Implicit-assumption gap:** LLMs treat all GETs as cacheable or none — the fine-grained per-route policy is missing. **Path-of-least-resistance:** computing a stable canonicalized body hash is non-trivial; LLMs skip ETags.
 
 **7. Sources (≥2 Tier-1 primary):**
-- RFC 9111: HTTP Caching — https://www.rfc-editor.org/rfc/rfc9111.html — Tier 1
-- RFC 5861: Cache-Control extensions for stale content (`stale-while-revalidate`, `stale-if-error`) — https://www.rfc-editor.org/rfc/rfc5861.html — Tier 1
-- AWS Builders Library: "Caching challenges and strategies" — https://aws.amazon.com/builders-library/caching-challenges-and-strategies/ — Tier 1
+
+- RFC 9111: HTTP Caching — <https://www.rfc-editor.org/rfc/rfc9111.html> — Tier 1
+- RFC 5861: Cache-Control extensions for stale content (`stale-while-revalidate`, `stale-if-error`) — <https://www.rfc-editor.org/rfc/rfc5861.html> — Tier 1
+- AWS Builders Library: "Caching challenges and strategies" — <https://aws.amazon.com/builders-library/caching-challenges-and-strategies/> — Tier 1
 
 **8. Cross-references:**
+
 - Pairs with: Item 14 (version columns can drive ETag), Item 22 (pre-signed URLs for cacheable static content)
 - See also: devops.md (CDN config, surrogate keys)
 
@@ -2922,6 +3117,7 @@ curl -sI /v1/products/abc | awk -F': ' '/ETag/ {print $2}'  # different tag
 **Defer marker:** Single-service codebase. Document an explicit deferral note in the architecture doc: *"Service-to-service consistency is single-DB only; when Service B is introduced, install Transactional Outbox before any cross-service write."*
 
 **1. What exactly:**
+
 - **Transactional Outbox:** every event-emitting state change writes to an `outbox` table within the same transaction as the state change. A relay worker reads `outbox` and publishes to the broker (Kafka, SQS, RabbitMQ).
 - Outbox row: `id, aggregate_id, event_type, payload, headers, partition_key, created_at, published_at, status`.
 - Relay worker: reads `WHERE published_at IS NULL ORDER BY id LIMIT N FOR UPDATE SKIP LOCKED`, publishes, updates `published_at`. Failure → leaves row, retries on next tick.
@@ -2932,6 +3128,7 @@ curl -sI /v1/products/abc | awk -F': ' '/ETag/ {print $2}'  # different tag
 "Dual-write" — writing to DB and publishing to broker as separate operations — silently breaks: DB commit but broker publish fails (event lost), or broker publish succeeds but DB commit fails (event for state that doesn't exist). DDIA Ch. 11 ("Stream Processing") and AWS Builders' "Avoiding fallback in distributed systems" both warn against dual-writes. Outbox guarantees the broker publish is **at-least-once** with the same atomicity as the state change.
 
 **3. Minimum implementation:**
+
 ```typescript
 // schema
 // CREATE TABLE outbox (
@@ -2966,11 +3163,13 @@ async function relayLoop() {
 ```
 
 **4. Failure modes of the minimum implementation:**
+
 - "Tail of unpublished events" if relay falls behind — monitor `count(*) WHERE published_at IS NULL`.
 - Strict ordering across aggregates is impossible with outbox; ordering within a partition key works.
 - Saga compensations must themselves be idempotent — otherwise a retry of compensation worsens the inconsistency.
 
 **5. Validation method:**
+
 ```bash
 # Verify atomicity: kill relay between DB commit and broker publish; on restart, event still publishes
 psql -c "SELECT count(*) FROM outbox WHERE published_at IS NULL;"  # depth metric
@@ -2981,11 +3180,13 @@ psql -c "SELECT count(*) FROM outbox WHERE published_at IS NULL;"  # depth metri
 **Path-of-least-resistance:** LLMs write `await db.update(); await broker.publish();` as two separate awaits — the dual-write anti-pattern. **Training-data underrepresentation:** Outbox / Saga is a "patterns book" concept; only a few engineering blogs detail it for TypeScript stacks. **Implicit-assumption gap:** LLMs treat eventual consistency as "events will get there somehow."
 
 **7. Sources (≥2 Tier-1 primary):**
+
 - DDIA Ch. 11: Stream Processing (exactly-once semantics, log-based message brokers) — Tier 1
-- AWS Builders Library: "Avoiding fallback in distributed systems" — https://aws.amazon.com/builders-library/avoiding-fallback-in-distributed-systems/ — Tier 1
-- AWS Builders Library: "Reliability, constant work, and a good cup of coffee" (relay design) — https://aws.amazon.com/builders-library/reliability-and-constant-work/ — Tier 1
+- AWS Builders Library: "Avoiding fallback in distributed systems" — <https://aws.amazon.com/builders-library/avoiding-fallback-in-distributed-systems/> — Tier 1
+- AWS Builders Library: "Reliability, constant work, and a good cup of coffee" (relay design) — <https://aws.amazon.com/builders-library/reliability-and-constant-work/> — Tier 1
 
 **8. Cross-references:**
+
 - See also: architect.md (event-driven seams as architectural decision), Item 30 (outbound webhooks built on outbox)
 
 **9. Estimated time to retrofit (if added later instead of Day 1):**
@@ -3001,6 +3202,7 @@ psql -c "SELECT count(*) FROM outbox WHERE published_at IS NULL;"  # depth metri
 **Defer marker:** Single queue with FIFO. Document: *"Priority queues introduced when starvation observed in metrics — until then, FIFO is sufficient."*
 
 **1. What exactly:**
+
 - Multiple queues: `critical`, `default`, `bulk`. Workers pull with weighted selection (e.g., 70/25/5).
 - Or BullMQ `priority` option per job (1 highest).
 - Batch / bulk jobs explicitly tagged with low priority at enqueue time.
@@ -3011,6 +3213,7 @@ psql -c "SELECT count(*) FROM outbox WHERE published_at IS NULL;"  # depth metri
 Without priorities, a 100k-event backfill blocks every user-facing email for hours. AWS Builders' "Avoiding insurmountable queue backlogs" prescribes separating queues by SLO class. Real example: a free user runs `/exports?range=1y`; 100k DB pages of work; worker pool fully consumed; paying user's "send password reset" email queued behind 100k jobs.
 
 **3. Minimum implementation:**
+
 ```typescript
 // BullMQ
 import { Queue, Worker } from "bullmq";
@@ -3030,10 +3233,12 @@ new Worker("bulk",     processJob, { connection, concurrency: 2 });   // capped
 ```
 
 **4. Failure modes of the minimum implementation:**
+
 - BullMQ priority within a single queue is O(log N) on insert and best for bounded priority sets — for high-throughput, use multiple queues.
 - "Critical bin" can itself starve if all jobs map to critical — apply triage rules per job kind.
 
 **5. Validation method:**
+
 ```bash
 # Queue 100k bulk jobs; immediately enqueue 1 critical
 # Critical must complete within seconds, not after bulk finishes
@@ -3045,10 +3250,12 @@ node -e "..."
 **Implicit-assumption gap:** LLMs use one queue, no priority — works fine until starvation. **Path-of-least-resistance:** multiple queues require multiple workers and an enqueue policy decision per call site.
 
 **7. Sources (≥2 Tier-1 primary):**
-- AWS Builders Library: "Avoiding insurmountable queue backlogs" — https://aws.amazon.com/builders-library/avoiding-insurmountable-queue-backlogs/ — Tier 1
-- Google SRE Book Ch. 21: "Handling Overload" — https://sre.google/sre-book/handling-overload/ — Tier 1
+
+- AWS Builders Library: "Avoiding insurmountable queue backlogs" — <https://aws.amazon.com/builders-library/avoiding-insurmountable-queue-backlogs/> — Tier 1
+- Google SRE Book Ch. 21: "Handling Overload" — <https://sre.google/sre-book/handling-overload/> — Tier 1
 
 **8. Cross-references:**
+
 - Pairs with: Item 13 (async work), F3 (load shedding), F4 (per-tenant bulkheads)
 
 **9. Estimated time to retrofit (if added later instead of Day 1):**
@@ -3064,6 +3271,7 @@ node -e "..."
 **Defer marker:** Document: *"When sustained overload first appears, install admission control before adding more capacity."*
 
 **1. What exactly:**
+
 - Admission control at the edge: when system saturates, **reject** lower-priority work with **503 Service Unavailable** + `Retry-After: <seconds>`.
 - Saturation signal options: queue depth, CPU%, request latency p99, downstream-error-rate, semaphore (in-flight requests).
 - Per-priority shedding: critical traffic always served; bulk traffic shed first.
@@ -3075,6 +3283,7 @@ node -e "..."
 Under overload, accepting all traffic guarantees you serve **none** of it well — every request slows together until timeouts cascade. Google SRE Book Ch. 21 and AWS Builders' "Using load shedding to avoid overload" prescribe shedding as the canonical defense. Real cost: a Twitter-scale traffic spike without shedding pulls every user into a 30s timeout; with shedding, 70% see 503 + Retry-After (recoverable) and 30% see normal latency.
 
 **3. Minimum implementation:**
+
 ```typescript
 // src/middleware/admission.ts
 import { Request, Response, NextFunction } from "express";
@@ -3106,11 +3315,13 @@ setInterval(() => {
 ```
 
 **4. Failure modes of the minimum implementation:**
+
 - In-process counter: doesn't see neighbors. For coordinated shedding across pods, use mesh sidecar (Istio/Envoy admission control).
 - Static `MAX_IN_FLIGHT`: too low = wasted capacity, too high = no protection. Adaptive limit (AIMD or Netflix's concurrency limits library) responds to actual conditions.
 - Without priority classification, you shed indiscriminately and may shed your own healthcheck or revenue-critical traffic.
 
 **5. Validation method:**
+
 ```bash
 # Hammer with > MAX_IN_FLIGHT concurrent requests; confirm a band of 503s with Retry-After
 ab -n 5000 -c 500 https://api.example.com/v1/orders 2>&1 | grep -E "Failed|Non-2xx"
@@ -3121,11 +3332,13 @@ ab -n 5000 -c 500 https://api.example.com/v1/orders 2>&1 | grep -E "Failed|Non-2
 **Training-data underrepresentation:** load shedding is an SRE concept absent from web-tutorials. **Implicit-assumption gap:** LLMs treat overload as something the orchestrator handles by adding pods — true but slow; shedding is the seconds-scale defense. **Path-of-least-resistance:** the LLM never adds shedding unless explicitly asked.
 
 **7. Sources (≥2 Tier-1 primary):**
-- Google SRE Book Ch. 21: "Handling Overload" — https://sre.google/sre-book/handling-overload/ — Tier 1
-- AWS Builders Library: "Using load shedding to avoid overload" — https://aws.amazon.com/builders-library/using-load-shedding-to-avoid-overload/ — Tier 1
-- Netflix TechBlog: "Performance Under Load" / Concurrency Limits — https://netflixtechblog.medium.com/performance-under-load-3e6fa9a60581 — Tier 1
+
+- Google SRE Book Ch. 21: "Handling Overload" — <https://sre.google/sre-book/handling-overload/> — Tier 1
+- AWS Builders Library: "Using load shedding to avoid overload" — <https://aws.amazon.com/builders-library/using-load-shedding-to-avoid-overload/> — Tier 1
+- Netflix TechBlog: "Performance Under Load" / Concurrency Limits — <https://netflixtechblog.medium.com/performance-under-load-3e6fa9a60581> — Tier 1
 
 **8. Cross-references:**
+
 - Pairs with: Item 11 (rate limiting — different layer), Item 26 (retry budgets), F4 (per-tenant bulkheads)
 
 **9. Estimated time to retrofit (if added later instead of Day 1):**
@@ -3141,6 +3354,7 @@ ab -n 5000 -c 500 https://api.example.com/v1/orders 2>&1 | grep -E "Failed|Non-2
 **Defer marker:** Document: *"Per-tenant rate limits (Item 11) are first line; bulkheads added when a tenant's burst saturates a shared resource."*
 
 **1. What exactly:**
+
 - Per-tenant semaphore caps concurrent in-flight requests (e.g., 50 per tenant).
 - When a tenant exceeds: **429 Too Many Requests** with `Retry-After`, **not** 503 (it's their problem, not the system's).
 - Pair with **shuffle-sharding** for shared workers: each tenant maps to a small subset of workers; even if a tenant saturates their subset, others' subsets remain healthy.
@@ -3150,6 +3364,7 @@ ab -n 5000 -c 500 https://api.example.com/v1/orders 2>&1 | grep -E "Failed|Non-2
 A single tenant's compromised credentials, runaway bot, or legitimate batch can saturate any shared resource (DB connections, worker pool, downstream API quota). AWS Builders' "Workload isolation using shuffle-sharding" details how Route 53 isolates tenants this way. Without bulkheads: every tenant's experience tracks the worst-behaved tenant.
 
 **3. Minimum implementation:**
+
 ```typescript
 // src/middleware/perTenantConcurrency.ts
 const semaphores = new Map<string, { count: number; max: number }>();
@@ -3185,11 +3400,13 @@ function shardsFor(tenantId: string, K: number, N: number): number[] {
 ```
 
 **4. Failure modes of the minimum implementation:**
+
 - Static `DEFAULT_MAX` doesn't differentiate paying-customer vs free-tier — needs a tenant-tier mapping (DB lookup at request time).
 - In-process counter: doesn't sum across pods. For a true global cap, use Redis SCRIPT.
 - Shuffle-sharding works for stateless workers; stateful resources (per-tenant DB connections) need different isolation (separate pools).
 
 **5. Validation method:**
+
 ```bash
 # One tenant runs 200 concurrent requests; confirm 429s start at 50
 # Other tenants' requests served normally (no 503/429)
@@ -3202,11 +3419,13 @@ ab -n 50  -c 5   -H "Authorization: Bearer $TENANT_B" /v1/orders
 **Training-data underrepresentation:** shuffle-sharding is an AWS-Builders-Library-only concept; not in tutorials. **Implicit-assumption gap:** LLMs treat all tenants identically and leave isolation to the database. **Path-of-least-resistance:** per-tenant semaphores require tenant identity in middleware before the bulkhead — extra plumbing.
 
 **7. Sources (≥2 Tier-1 primary):**
-- AWS Builders Library: "Workload isolation using shuffle-sharding" (Colm MacCárthaigh) — https://aws.amazon.com/builders-library/workload-isolation-using-shuffle-sharding/ — Tier 1
-- AWS Builders Library: "Avoiding insurmountable queue backlogs" — https://aws.amazon.com/builders-library/avoiding-insurmountable-queue-backlogs/ — Tier 1
-- Google SRE Book Ch. 22: "Addressing Cascading Failures" — https://sre.google/sre-book/addressing-cascading-failures/ — Tier 1
+
+- AWS Builders Library: "Workload isolation using shuffle-sharding" (Colm MacCárthaigh) — <https://aws.amazon.com/builders-library/workload-isolation-using-shuffle-sharding/> — Tier 1
+- AWS Builders Library: "Avoiding insurmountable queue backlogs" — <https://aws.amazon.com/builders-library/avoiding-insurmountable-queue-backlogs/> — Tier 1
+- Google SRE Book Ch. 22: "Addressing Cascading Failures" — <https://sre.google/sre-book/addressing-cascading-failures/> — Tier 1
 
 **8. Cross-references:**
+
 - Pairs with: Item 11 (rate limiting), F2 (priority queues), F3 (load shedding)
 
 **9. Estimated time to retrofit (if added later instead of Day 1):**
@@ -3220,6 +3439,7 @@ ab -n 50  -c 5   -H "Authorization: Bearer $TENANT_B" /v1/orders
 **Triggers when:** always
 
 **1. What exactly:**
+
 - Any regex pattern matched against untrusted input (request body, query string, header, uploaded text, retrieved RAG document) MUST run on a linear-time engine. Two acceptable paths:
   - **Engine path:** Use `re2` / `node-re2` (Google RE2 bindings) for every `.match()` / `.test()` / `.replace()` against user input. RE2 guarantees O(n) execution and refuses to compile patterns it cannot run linearly.
   - **Lint path:** Keep V8's native `RegExp` only when the file is covered by `eslint-plugin-redos` (Hoshikawa's redos-detector backend) and `eslint-plugin-regexp` with `regexp/no-super-linear-backtrack: error` and `redos/no-vulnerable: error`, AND a per-request CPU budget kills the request before catastrophic backtracking exhausts the event loop.
@@ -3231,6 +3451,7 @@ ab -n 50  -c 5   -H "Authorization: Bearer $TENANT_B" /v1/orders
 The Cloudflare global outage of **2 July 2019** (~30 minutes worldwide, every website behind Cloudflare returning 502) was caused by a single deployed WAF rule containing the pattern `(?:(?:\"|'|\]|\}|\\|\d|(?:nan|infinity|true|false|null|undefined|symbol|math)|\`|\-|\+)+[)]*;?((?:\s|-|~|!|{}|\|\||\+)*.*(?:.*=.*)))` — a non-atomic, ambiguous group inside a `+` quantifier — which produced super-linear backtracking on adversarial input and pinned every edge worker's CPU at 100%. Cloudflare's postmortem committed to per-rule CPU budgets and to compiling rule-engine patterns through RE2 going forward. The same class wiped out **StackOverflow** on 20 July 2016 (35 minutes of homepage downtime) when a `^[\s‌]+|[\s‌]+$` regex hit a comment with several hundred thousand whitespace characters and produced O(n²) execution that starved the request thread. Single-process Node servers are particularly vulnerable: one user's request can stall every other request on the same worker because regex execution is synchronous and uninterruptible by `AbortSignal` or `setTimeout`.
 
 **3. Minimum implementation:**
+
 ```typescript
 // src/lib/safe-regex.ts
 import RE2 from "re2";
@@ -3289,12 +3510,14 @@ module.exports = {
 ```
 
 **4. Failure modes of the minimum implementation:**
+
 - RE2 compile cost is non-trivial (~200µs per pattern) — for high-RPS endpoints, cache compiled `RE2` instances by pattern string in an LRU. Without caching, a search endpoint at 1k RPS spends 20% CPU on compilation alone.
 - RE2 does not support backreferences (`\1`) or lookbehind. If a legitimate use case requires those, the pattern MUST stay in V8 native AND have a per-pattern length cap (e.g., `pattern.length < 80`) plus the lint rules above — and the input it runs against MUST be capped (e.g., 1KB). Document the exception per-call site.
 - ESLint rules catch static patterns at build time but not patterns assembled at runtime via string concatenation. Any code path that builds regex strings from variables MUST funnel through `userRegex()` regardless.
 - Per-request CPU budget via `worker_threads` and `AbortController` is theoretically possible but does not interrupt synchronous regex execution in V8 — there is no kill mechanism short of crashing the worker. RE2 is the only reliable defense.
 
 **5. Validation method:**
+
 ```bash
 # 1. Confirm RE2 rejects a known catastrophic pattern at compile time:
 node -e 'const RE2=require("re2"); try { new RE2("^(a+)+$"); console.log("FAIL: compiled"); } catch(e) { console.log("PASS:", e.message); }'
@@ -3318,13 +3541,15 @@ ab -n 1000 -c 50 "http://localhost:3000/v1/search?q=aaaaaaaaaaaaaaaaaaaaaaaa%21"
 **Training-data underrepresentation:** patterns like `^(\w+\s?)*$` (validate words) and `(.+)+` (greedy capture-all) appear in tens of thousands of tutorials, StackOverflow answers, and bootcamp exercises with zero discussion of backtracking. LLMs learn them as the "correct" idiom for input validation. **Path-of-least-resistance:** RE2 is an extra dependency with native bindings; the LLM defaults to the built-in `RegExp` because tutorials never reach for `re2`. **Implicit-assumption gap:** the LLM treats regex execution as "fast" the same way string concatenation is fast — there's no awareness in the training distribution that a 30-character pattern can hang a process for hours on a 50-character input.
 
 **7. Sources (≥2 Tier-1 primary):**
-- Cloudflare blog: "Details of the Cloudflare outage on July 2, 2019" (John Graham-Cumming) — https://blog.cloudflare.com/details-of-the-cloudflare-outage-on-july-2-2019/ — Tier 1
-- Cloudflare blog: "Why we use the Linux kernel's TCP stack" series + the WAF postmortem's regex-engine commitment to RE2 — https://blog.cloudflare.com/details-of-the-cloudflare-outage-on-july-2-2019/#root-cause — Tier 1
-- StackOverflow Engineering: "Outage Postmortem - July 20, 2016" — https://stackstatus.tumblr.com/post/147710624694/outage-postmortem-july-20-2016 — Tier 1
-- OWASP: "Regular expression Denial of Service (ReDoS)" — https://owasp.org/www-community/attacks/Regular_expression_Denial_of_Service_-_ReDoS — Tier 1
-- Google RE2 syntax + linear-time guarantee — https://github.com/google/re2/wiki/Syntax — Tier 1
+
+- Cloudflare blog: "Details of the Cloudflare outage on July 2, 2019" (John Graham-Cumming) — <https://blog.cloudflare.com/details-of-the-cloudflare-outage-on-july-2-2019/> — Tier 1
+- Cloudflare blog: "Why we use the Linux kernel's TCP stack" series + the WAF postmortem's regex-engine commitment to RE2 — <https://blog.cloudflare.com/details-of-the-cloudflare-outage-on-july-2-2019/#root-cause> — Tier 1
+- StackOverflow Engineering: "Outage Postmortem - July 20, 2016" — <https://stackstatus.tumblr.com/post/147710624694/outage-postmortem-july-20-2016> — Tier 1
+- OWASP: "Regular expression Denial of Service (ReDoS)" — <https://owasp.org/www-community/attacks/Regular_expression_Denial_of_Service_-_ReDoS> — Tier 1
+- Google RE2 syntax + linear-time guarantee — <https://github.com/google/re2/wiki/Syntax> — Tier 1
 
 **8. Cross-references:**
+
 - Pairs with: Item 9 (request validation — Zod schemas should not contain ReDoS-vulnerable string regex either), Item 23 (body size limits — input length cap is the second line of defense), Item 24 (request deadlines — note that AbortSignal does NOT interrupt synchronous regex execution).
 - Cross-ref: security.md (input handling generally) — adversarial gap A1.
 - Conflicts with: none.
@@ -3340,16 +3565,21 @@ ab -n 1000 -c 50 "http://localhost:3000/v1/search?q=aaaaaaaaaaaaaaaaaaaaaaaa%21"
 **Triggers when:** always (any cache layer — CDN, Redis, in-memory, application-level memoization — that stores tenant-scoped data)
 
 **1. What exactly:**
+
 - Every cache key for tenant-scoped data MUST include `tenant_id` as a **structured prefix or namespace**, never as a suffix or interpolated middle segment. Required shape:
+
   ```
   tenant:{tenantId}:resource:{resourceType}:id:{resourceId}[:v:{schemaVersion}]
   ```
+
 - **Forbidden** (will leak across tenants):
+
   ```
   cacheKey = `${userId}:${productId}`                    // no tenant
   cacheKey = `product:${productId}`                       // no tenant
   cacheKey = `${productId}:tenant:${tenantId}`            // tenant after — partial-match bugs leak
   ```
+
 - A `CacheKey` builder type (or factory function) makes `tenantId` a required argument so the type system rejects un-scoped keys at compile time.
 - **Cache invalidation is tenant-scoped**: never `FLUSHDB`, never `KEYS *`, never `SCAN MATCH product:*`. All invalidation patterns are anchored at `tenant:{tenantId}:*`.
 - **CDN edge caches** with `Cache-Control: private` rely on the CDN's cache-key config — the CDN cache key MUST include the authenticated tenant identifier (Cloudflare cache key custom rule, Fastly surrogate key, CloudFront cache policy with header inclusion). `Vary: Authorization` is necessary but not sufficient — partition the cache key explicitly.
@@ -3359,6 +3589,7 @@ ab -n 1000 -c 50 "http://localhost:3000/v1/search?q=aaaaaaaaaaaaaaaaaaaaaaaa%21"
 Cross-tenant cache leakage is the canonical multi-tenant SaaS data-exposure incident. **Notion 2022** experienced a status-page incident traced to cache-key composition that omitted workspace identity for a brief window after a deploy. **Salesforce 2023** disclosed a cross-tenant content disclosure rooted in a cached object reachable across orgs. AWS Builders Library "Caching challenges and strategies" (Yan Cui) explicitly enumerates *cache poisoning by key collision* as a multi-tenant hazard that the cache layer cannot detect on its own — the request handler may scope its DB query correctly, but the cache lookup happens **before** the query, on a key that was constructed without the tenant. Once a tenant-A response is stored under key `product:123`, tenant B's identical key resolves it. The first user reports "I see another company's data" and the postmortem reads the same way every time. Real cost: SOC-2 reportable incident, regulatory disclosure (depending on data class), and customer churn for B2B SaaS.
 
 **3. Minimum implementation:**
+
 ```typescript
 // src/cache/key.ts — the only sanctioned way to construct a cache key.
 export type TenantId = string & { readonly _brand: "TenantId" };
@@ -3420,6 +3651,7 @@ const product = (await getCached<Product>(key)) ?? await loadAndCache(req.tenant
 ```
 
 **4. Failure modes of the minimum implementation:**
+
 - `SCAN MATCH tenant:{id}:*` on Redis is O(N) over the keyspace. Tenants with very large cached footprints make invalidation expensive — at scale, switch to per-tenant Redis logical DB or per-tenant key-tag with the cluster's hash slot, and use `UNLINK` instead of `DEL` to avoid blocking.
 - A `CacheKey` builder enforces structure at the cache helper boundary but does not stop someone from calling `redis.set(rawString, ...)` directly — add an ESLint rule that bans `redis.get/set/del` outside `src/cache/`.
 - CDN cache keys are configured outside the application; the CacheKey type cannot reach there. Mandatory complement: a CDN cache-key policy file (Cloudflare/Fastly/CloudFront) checked into the repo, with the tenant header / cookie included in the key.
@@ -3427,6 +3659,7 @@ const product = (await getCached<Product>(key)) ?? await loadAndCache(req.tenant
 - Schema-version bump invalidates one resource type globally — fine for occasional schema changes; for high-frequency partial invalidation use surrogate-key sets stored under `tenant:{id}:tags:{tag}`.
 
 **5. Validation method:**
+
 ```bash
 # 1. Negative test: tenant A populates cache; tenant B requesting same resource ID
 #    must MISS and never see tenant A's payload.
@@ -3456,12 +3689,14 @@ curl -sI -H "Authorization: Bearer $TENANT_B_TOKEN" https://api.example.com/v1/p
 **Implicit-assumption gap:** the LLM trusts that the request handler already scoped the DB query (because the handler uses `WHERE tenant_id = $1`), and treats the cache as "just a key/value store of the result". It does not model that the cache lookup happens **before** any handler-level scoping runs — the cache layer is *outside* the security boundary the handler enforces. **Path-of-least-resistance:** the natural cache key for "fetch product by id" is `product:${id}` — adding the tenant requires extra plumbing to thread `tenantId` into every cache helper; LLMs choose the shorter form. **Training-data underrepresentation:** Redis tutorials, Express+Redis sample apps, and "build your own cache" blog posts almost universally show single-tenant key shapes; multi-tenant cache discipline is mostly an internal-engineering-blog topic at SaaS companies and rarely surfaces in the training corpus.
 
 **7. Sources (≥2 Tier-1 primary):**
-- AWS Builders Library: "Caching challenges and strategies" (Yan Cui) — https://aws.amazon.com/builders-library/caching-challenges-and-strategies/ — Tier 1
-- AWS Builders Library: "Workload isolation using shuffle-sharding" (Colm MacCárthaigh) — multi-tenant isolation primer — https://aws.amazon.com/builders-library/workload-isolation-using-shuffle-sharding/ — Tier 1
+
+- AWS Builders Library: "Caching challenges and strategies" (Yan Cui) — <https://aws.amazon.com/builders-library/caching-challenges-and-strategies/> — Tier 1
+- AWS Builders Library: "Workload isolation using shuffle-sharding" (Colm MacCárthaigh) — multi-tenant isolation primer — <https://aws.amazon.com/builders-library/workload-isolation-using-shuffle-sharding/> — Tier 1
 - DDIA Ch. 5 "Replication" + Ch. 7 "Transactions" — caching consistency boundaries — Tier 1
-- Notion Engineering blog (general) — https://www.notion.com/blog/topic/tech — Tier 1
+- Notion Engineering blog (general) — <https://www.notion.com/blog/topic/tech> — Tier 1
 
 **8. Cross-references:**
+
 - Pairs with: Item 33 (Cache-Control + ETag — `Vary: Authorization` is the HTTP-level companion), Item 11 (rate limiting — same per-tenant key discipline), Item 7 (tenant_id propagation through middleware).
 - Cross-ref: architect.md Item 18 (caching at repository boundary — composition policy lives here in backend.md), database.md Items 9–10 (tenant_id at the DB layer — cache layer is upstream and must not undo that).
 - Adversarial gap A8.
@@ -3478,6 +3713,7 @@ curl -sI -H "Authorization: Bearer $TENANT_B_TOKEN" https://api.example.com/v1/p
 **Triggers when:** Read replicas are introduced for the primary OLTP database (cross-ref database.md Item 20). Single-primary deployments without replicas are exempt — there is no replica lag to defend against.
 
 **1. What exactly:**
+
 - On every successful write, the API records the write's WAL position (Postgres: `pg_current_wal_lsn()`) and emits an opaque consistency token to the client:
   - HTTP response header: `X-Consistency-Token: <base64-encoded-LSN+expiry>`
   - The token also rides as a `Set-Cookie` (`__rw_token`) for browser clients on the same origin.
@@ -3493,6 +3729,7 @@ curl -sI -H "Authorization: Bearer $TENANT_B_TOKEN" https://api.example.com/v1/p
 The default behavior when read replicas are introduced — round-robin reads across primary+replicas, or worse, "all reads to replica" — produces "user just saved a comment, refresh, comment is missing" within the first hour of production traffic. Replica lag is normally <100ms but spikes to seconds during long writes, autovacuum, or replication-slot saturation; without read-after-write protection, every spike is a cohort of users seeing their own writes vanish. AWS RDS docs explicitly call out replica lag as user-visible without an LSN-pin pattern; PostgreSQL ships `pg_current_wal_lsn()` and `pg_last_wal_replay_lsn()` precisely so applications can implement this pattern. DDIA Ch. 5 ("Replication") names "read-your-writes consistency" as the minimum bar above eventual consistency for any user-facing system that mutates state. The naïve alternative — "stick all reads to the primary for N seconds after a write" via a session cookie — is weaker (it doesn't actually verify replica catch-up; it just hopes N seconds is enough) and burns primary capacity on reads that the replica could have served.
 
 **3. Minimum implementation:**
+
 ```typescript
 // src/db/router.ts
 import { Pool } from "pg";
@@ -3565,6 +3802,7 @@ export async function executeRead<T>(sql: string, params: any[], req: import("ex
 ```
 
 **4. Failure modes of the minimum implementation:**
+
 - One extra round-trip per read to call `pg_last_wal_replay_lsn()` on the replica. At >1k RPS, cache the replica's replay LSN with a 100–250ms TTL in memory (sample once per tick rather than per request).
 - Multiple replicas: pick the most-caught-up replica or shard token-aware. The minimum here uses one replica; production sets need a router that knows each replica's last-known replay LSN.
 - Token-less clients (third-party integrations that don't propagate the header) get default replica reads and may observe stale data — document the contract and offer a `Prefer: read-your-writes` header opt-in for clients that want primary fallback by default.
@@ -3572,6 +3810,7 @@ export async function executeRead<T>(sql: string, params: any[], req: import("ex
 - HMAC signing of tokens is not in the minimum; without it, a hostile client can pin all reads to the primary by submitting a far-future LSN. Add HMAC for any internet-facing API.
 
 **5. Validation method:**
+
 ```bash
 # 1. Write returns a consistency token.
 TOKEN=$(curl -s -i -X POST -H "Content-Type: application/json" \
@@ -3599,12 +3838,14 @@ curl -s http://localhost:9090/metrics | grep '^db_route_total{target="replica"}'
 **Training-data underrepresentation:** the LSN-pinned read pattern is documented inside operator-engineering blogs (Stripe, Linear, Discord, Heroku) but is essentially absent from the JavaScript/Node tutorial corpus. LLMs trained on `node-postgres` examples have effectively zero exposure to `pg_current_wal_lsn()` or `pg_last_wal_replay_lsn()` — the functions appear in PostgreSQL docs but rarely in application code samples. **Path-of-least-resistance:** the LLM defaults to one of two ends of the spectrum — *all reads to primary* (correct but defeats the point of replicas) or *all reads to replica* (broken read-your-writes) — because both fit a single connection-string pattern. Actually wiring a per-request decision requires plumbing an extra header through the client SDK, which is more code. **Implicit-assumption gap:** the LLM assumes "replicas are roughly in sync" the way it assumes "the network is reliable" — neither assumption survives contact with production. The pattern only appears when an operator explicitly asks "how do I prevent users from missing their own writes after I add a replica?" — and the LLM never raises the question itself.
 
 **7. Sources (≥2 Tier-1 primary):**
-- PostgreSQL docs: System Administration Functions — `pg_current_wal_lsn`, `pg_last_wal_replay_lsn` — https://www.postgresql.org/docs/current/functions-admin.html#FUNCTIONS-ADMIN-BACKUP — Tier 1
-- PostgreSQL docs: Hot Standby — replica replay semantics — https://www.postgresql.org/docs/current/hot-standby.html — Tier 1
-- AWS RDS User Guide: "Working with read replicas" (replica lag, monitoring) — https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReadRepl.html — Tier 1
+
+- PostgreSQL docs: System Administration Functions — `pg_current_wal_lsn`, `pg_last_wal_replay_lsn` — <https://www.postgresql.org/docs/current/functions-admin.html#FUNCTIONS-ADMIN-BACKUP> — Tier 1
+- PostgreSQL docs: Hot Standby — replica replay semantics — <https://www.postgresql.org/docs/current/hot-standby.html> — Tier 1
+- AWS RDS User Guide: "Working with read replicas" (replica lag, monitoring) — <https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReadRepl.html> — Tier 1
 - DDIA Ch. 5 "Replication" — read-your-writes consistency — Tier 1
 
 **8. Cross-references:**
+
 - Pairs with: Item 14 (optimistic locking — version bumps and LSN-pinning together produce a strong-enough consistency surface for most CRUD), Item 8 (response envelope — `meta.consistency_token` is the documented surface).
 - Cross-ref: database.md Item 20 (Read Replicas with Lag-Aware Routing and Read-After-Write Sentinels) — this item is the **API-layer** companion to Item 20's database-layer routing. architect.md (read-write split topology).
 - Adversarial gap A11.

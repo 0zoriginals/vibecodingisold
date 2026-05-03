@@ -18,17 +18,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **314 Mandatory / Conditional / Flag-and-Defer items** across 7 senior-engineering roles (architect, backend, database, security, devops, sre, qa).
 - **6 project-type profiles** (b2b-saas-web, b2c-saas-web, marketplace, ai-wrapper, mobile-app, internal-tool) with filtered Mandatory subsets ranging from 184 to 264 active items per profile.
 - **5 tool-distribution layers** under `integrations/`:
-    - Cursor (`.cursor/rules/*.mdc`, 10 files).
-    - Claude Code Skill (5 files).
-    - Cline (10 files).
-    - Aider (12 files).
-    - Plain prompt templates (12 files: 3 sizes × 6 profiles + audit + usage guide).
+  - Cursor (`.cursor/rules/*.mdc`, 10 files).
+  - Claude Code Skill (5 files).
+  - Cline (10 files).
+  - Aider (12 files).
+  - Plain prompt templates (12 files: 3 sizes × 6 profiles + audit + usage guide).
 - **Claude Code Plugin** (`.claude-plugin/marketplace.json` + `plugins/vibecodingisold/`):
-    - Marketplace installable via `/plugin marketplace add 0zoriginals/vibecodingisold`.
-    - Skill mirrored at `plugins/vibecodingisold/skills/vibecodingisold/`.
-    - Three slash commands: `/vibecodingisold:init`, `/vibecodingisold:audit`, `/vibecodingisold:profile`.
-    - Vendored canonical knowledge under `plugins/vibecodingisold/core/` (sync via `scripts/sync-core.ps1` / `.sh`).
-    - Smoke-test scripts (`scripts/smoke-test.ps1` / `.sh`) for post-install verification.
+  - Marketplace installable via `/plugin marketplace add 0zoriginals/vibecodingisold`.
+  - Skill mirrored at `plugins/vibecodingisold/skills/vibecodingisold/`.
+  - Three slash commands: `/vibecodingisold:init`, `/vibecodingisold:audit`, `/vibecodingisold:profile`.
+  - Vendored canonical knowledge under `plugins/vibecodingisold/core/` (sync via `scripts/sync-core.ps1` / `.sh`).
+  - Smoke-test scripts (`scripts/smoke-test.ps1` / `.sh`) for post-install verification.
 - **8 binding Numerical Contracts** in `core/_conflict-resolutions.md` (idempotency TTL, liveness timeout, terminationGracePeriodSeconds floor, webhook timestamp tolerance, vuln-scan severity gate, secret rotation cadence, RPO/RTO floors). See [Numerical Contracts](numerical-contracts.md).
 - **9 cross-role conflicts resolved** with rationale (RLS ownership, Idempotency-Key ownership, probes 3-way ownership, graceful shutdown, vulnerability scanning placement, secret management, license scanning, etc.).
 - **21 adversarial gaps** surfaced and patched in Phase 3 review.
@@ -37,11 +37,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Pre-launch marketing assets** under `launch-posts/`: HN, X, LinkedIn, Reddit drafts + comment-response templates + post-launch cadence plan.
 - **Methodology documentation** (`methodology/brain-worker-orchestration.md`, 962 lines) — full walkthrough of the brain-worker hybrid build pattern. See [Brain-Worker Pattern](../methodology/brain-worker-pattern.md).
 - **CI quality gates** (`.github/workflows/quality-gates.yml`):
-    - `validate-items.py` — 9-field item template + Tier-1 source compliance.
-    - `validate-numerical-contracts.py` — alignment check across roles.
-    - `validate-cross-references.py` — every cross-ref resolves.
-    - `validate-plugin-sync.py` — vendored core/ stays byte-identical to canonical.
-    - `validate-plugin-fresh-install.sh` — fresh-install smoke test, gated in CI on `ubuntu-latest`. A `.ps1` sibling ships for local Windows-developer parity; not currently wired into CI.
+  - `validate-items.py` — 9-field item template + Tier-1 source compliance.
+  - `validate-numerical-contracts.py` — alignment check across roles.
+  - `validate-cross-references.py` — every cross-ref resolves.
+  - `validate-plugin-sync.py` — vendored core/ stays byte-identical to canonical.
+  - `validate-plugin-fresh-install.sh` — fresh-install smoke test, gated in CI on `ubuntu-latest`. A `.ps1` sibling ships for local Windows-developer parity; not currently wired into CI.
 - **Markdown lint** workflow (`.github/workflows/markdown-lint.yml`) — markdownlint with line-length warnings non-blocking.
 - **JSON validation** workflow (`.github/workflows/json-validate.yml`) — every JSON manifest parses against schema.
 

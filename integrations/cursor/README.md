@@ -14,10 +14,12 @@ The `.mdc` files are intentionally tight (each entry is ~1-3 lines: what + why +
 ## 3-step install
 
 1. **Copy the files into your project root.** From the repo root of the project you want to apply this to, run:
+
    ```bash
    cp /path/to/vibecodingisold/integrations/cursor/.cursorrules ./
    cp -r /path/to/vibecodingisold/integrations/cursor/.cursor ./
    ```
+
    You should now have `.cursorrules` and `.cursor/rules/*.mdc` at the project root. Both can coexist; Cursor will use whichever it prefers in a given context.
 
 2. **Choose your profile.** Open `.cursor/rules/00-core-mandatory.mdc` and update the comment at the top of the file with your project profile (`b2b-saas-web`, `b2c-saas-web`, `mobile-app`, `ai-wrapper`, `marketplace`, or `internal-tool`). Some Conditional items are profile-gated; the comment is what tells the AI which ones to apply. If you don't know your profile, leave it as `b2b-saas-web` — it is the densest profile, and erring on the side of more rules is safer than fewer.

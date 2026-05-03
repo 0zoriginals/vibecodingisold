@@ -5,6 +5,7 @@ Use this prompt at the start of a project to make Aider produce a `PLAN.md` that
 ---
 
 You have access to two files in this repository:
+
 1. `CONVENTIONS.md` — the senior-engineering Mandatory Items every change in this repo must respect.
 2. The user's PRD or requirements document (the user will name it after this prompt — examples: `PRD.md`, `requirements.md`, `docs/spec.md`, or pasted directly into chat).
 

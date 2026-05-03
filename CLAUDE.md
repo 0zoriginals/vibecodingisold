@@ -175,6 +175,7 @@ Detaillierte Anweisungen in `.planning/MAINTAINER-GUIDE.md`. Kurz:
 ## Tone & Style (für Yusuf-Sessions)
 
 Aus Yusufs globaler `~/.claude/CLAUDE.md`:
+
 - Deutsch
 - Direkt, sachlich-verbindlich, kein Corporate-Padding
 - **Kein "Großartig!", "Excellent!", "Perfekt!", "Tolle Idee!"**
@@ -185,6 +186,7 @@ Aus Yusufs globaler `~/.claude/CLAUDE.md`:
 - Bei Unsicherheit: explizit sagen statt Erfolg implizieren
 
 Per-Message-Modi (Yusuf nutzt Prefixes):
+
 - `k:` → Terse-Modus, <30 Wörter
 - `r:` → Adversarial-Review-Modus, nur Findings
 - `l:` → Explanatory-Modus mit Insight-Block

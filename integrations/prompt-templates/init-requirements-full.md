@@ -42,6 +42,7 @@ current_plan_status: ___                   # idea-only | rough-notes | drafted-p
 ## ARCHITECTURE — 39 items
 
 ### Mandatory
+
 1. Stateless service tier: every handler replayable on any instance, no module-scope state.
 2. UUID v7 primary keys: time-ordered; never auto-increment, never v4.
 3. Multi-tenant model decided Day 1: shared schema + tenant_id + RLS default; alternatives need ADR.
@@ -74,6 +75,7 @@ current_plan_status: ___                   # idea-only | rough-notes | drafted-p
 39. Kill-switch / runtime feature-flag commitment: %-rollout + tenant allowlist + instant 0% kill.
 
 ### Conditional (check trigger)
+
 30. Workflow / saga engine. Trigger: ≥3 atomic steps across ≥2 external systems with compensation.
 31. Sharding strategy committed. Trigger: tenant >10% of hot table, OR table >100M rows / 200GB, OR >10k writes/s.
 32. Multi-region active-active. Trigger: users in regions >150ms RTT AND latency is product, OR data residency, OR SLO >99.99%. Floor: RPO <1min, RTO ≤5min.
@@ -82,6 +84,7 @@ current_plan_status: ___                   # idea-only | rough-notes | drafted-p
 35. Event sourcing. Trigger: regulatory immutable audit trail (SOX/HIPAA/financial) AND UPDATE destroys context.
 
 ### Flag-and-Defer
+
 36. Service mesh. Trigger: ≥5 services AND mTLS-everywhere compliance-required.
 37. Per-tenant database isolation. Trigger: contract demands physical isolation, OR tenant >25% shared infra load.
 38. Microservice extraction beyond bounded contexts. Trigger: independent scale-out is measurable bottleneck AND org chart aligns.
@@ -89,6 +92,7 @@ current_plan_status: ___                   # idea-only | rough-notes | drafted-p
 ## BACKEND / API — 40 items
 
 ### Mandatory
+
 1. Idempotency-Key middleware on every state-changing route: SHA-256 body hash, 24h TTL, 409 conflict, 60s reaper.
 2. Schema validation at boundary, reject unknown fields (Zod / pydantic / typebox).
 3. Per-call timeout on every outbound call (no bare fetch).
@@ -120,6 +124,7 @@ current_plan_status: ___                   # idea-only | rough-notes | drafted-p
 39. Tenant-scoped cache keys.
 
 ### Conditional
+
 28. Circuit breaker on external dependencies. Trigger: dependency has measurable failure modes (>5% error rate over 1min) OR recurring slow-upstream cascades.
 29. Distributed locks with fencing tokens. Trigger: singleton work across multiple processes AND not naturally idempotent.
 30. Outbound webhook delivery system. Trigger: product offers webhooks to customers.
@@ -131,12 +136,14 @@ current_plan_status: ___                   # idea-only | rough-notes | drafted-p
 40. Read-after-write consistency token (LSN-pinned reads). Trigger: read replicas in use.
 
 ### Flag-and-Defer
+
 36. Backpressure / load shedding at admission. Trigger: first overload incident OR approaching capacity (CPU >70% sustained).
 37. Per-tenant bulkhead. Trigger: first noisy-neighbor incident in multi-tenant.
 
 ## DATABASE — 43 items
 
 ### Mandatory
+
 1. Time-Ordered UUID v7 Primary Keys.
 2. TIMESTAMPTZ for all timestamps, UTC at rest.
 3. Audit columns (created_at, updated_at, created_by, updated_by); updated_at by trigger.
@@ -172,6 +179,7 @@ current_plan_status: ___                   # idea-only | rough-notes | drafted-p
 33. Backup encryption-key custody separation (cross-account / cross-KMS).
 
 ### Conditional
+
 C1. Per-tenant database isolation. Trigger: contract demands physical isolation, OR tenant >15-25% of total data.
 C2. Sharding implementation. Trigger: Postgres primary CPU >70% peak after vertical scaling, OR DB >2-4 TB, OR write throughput >10-20k TPS sustained.
 C3. Multi-region active-active database. Trigger: customers in multiple regions where >100ms RTT to primary unacceptable, OR data residency, OR sub-region failover RTO required.
@@ -181,6 +189,7 @@ C6. Partitioning automation (pg_partman). Trigger: ≥1 table partitioned by tim
 C7. Auditable elevated database access (break-glass). Trigger: prod DB access restricted AND incident response may require ad-hoc query, OR compliance control requires it.
 
 ### Flag-and-Defer
+
 F1. Multi-region active-active (Postgres-native, BDR etc.). Trigger: single primary cannot serve all-region writes within latency budget.
 F2. Temporal / bitemporal tables (SQL:2011 SYSTEM_VERSIONING). Trigger: regulatory point-in-time queries beyond backup-restore granularity.
 F3. Distributed SQL (CockroachDB / Yugabyte / Citus). Trigger: single Postgres saturated AND hand-rolled sharding maintenance drag.
@@ -188,6 +197,7 @@ F3. Distributed SQL (CockroachDB / Yugabyte / Citus). Trigger: single Postgres s
 ## SECURITY — 52 items
 
 ### Mandatory
+
 1. Argon2id password hashing (m=19MiB, t=2, p=1 minimum).
 2. OAuth 2.1 with PKCE (S256) on every authorization-code flow.
 3. Session cookie attributes: HttpOnly; Secure; SameSite; host-only; short Max-Age.
@@ -229,6 +239,7 @@ F3. Distributed SQL (CockroachDB / Yugabyte / Citus). Trigger: single Postgres s
 52. Test-data PII hygiene: no production data in dev/staging/test.
 
 ### Conditional
+
 35. NoSQL injection sanitization. Trigger: MongoDB / Mongoose / document store accepting filter objects from request.
 36. XML external-entity (XXE) hardening. Trigger: app parses XML (SOAP, SAML SSO, OOXML, SVG, RSS).
 37. mTLS between internal services. Trigger: ≥2 internal services across networks not fully controlled, OR HIPAA/PCI mandate.
@@ -240,6 +251,7 @@ F3. Distributed SQL (CockroachDB / Yugabyte / Citus). Trigger: single Postgres s
 49. Prompt injection / LLM input-output handling. Trigger: app calls any LLM on user-facing path, OR user-content feeds into LLM context.
 
 ### Flag-and-Defer
+
 42. Third-party penetration test. Trigger: pre-SOC2 Type II window, OR first enterprise contract requesting attestation, OR public availability with paying customers. Cadence: annual.
 43. Public bug-bounty program. Trigger: post-Series-A, OR ≥100k users with non-trivial PII, OR consumer-trust verticals.
 44. HSM-backed key custody / FIPS 140-3. Trigger: FIPS 140-2/-3 required, OR PCI-DSS L1.
@@ -248,6 +260,7 @@ F3. Distributed SQL (CockroachDB / Yugabyte / Citus). Trigger: single Postgres s
 ## DEVOPS / PLATFORM — 53 items
 
 ### Mandatory
+
 1. Branch protection on default branch (required reviews, required status checks, no force-push, no direct push).
 2. Trunk-based development with short-lived branches + merge queue.
 3. Conventional Commits with automated SemVer + changelog.
@@ -293,6 +306,7 @@ F3. Distributed SQL (CockroachDB / Yugabyte / Citus). Trigger: single Postgres s
 53. Out-of-band status page on a different provider, region, and DNS.
 
 ### Conditional
+
 39. Canary releases with automated rollback signal. Trigger: DAU >10k OR revenue-impacting code path OR prior incident attributed to deploy caught >5min late.
 40. Multi-region active-passive (or active-active) failover. Trigger: RTO <1h for regional outage OR contractually required global availability OR 4h-outage revenue impact >6-figure $. Floor: RPO ≤5min, RTO ≤30min.
 41. Drift detection (scheduled terraform plan against prod state). Trigger: team >5 engineers OR resource count >100 OR history of "emergency console fix".
@@ -302,6 +316,7 @@ F3. Distributed SQL (CockroachDB / Yugabyte / Citus). Trigger: single Postgres s
 45. License scanning for proprietary distribution. Trigger: software is distributed (on-prem, downloadable, mobile, container image to customers).
 
 ### Flag-and-Defer
+
 46. Service mesh. Trigger: ≥20 microservices in prod OR mTLS-everywhere contractually required.
 47. GitOps via ArgoCD or Flux. Trigger: ≥3 K8s clusters OR ≥10 engineers managing deploys OR multi-tenant clusters.
 48. Progressive delivery platform (Argo Rollouts / Flagger). Trigger: canary releases routine for >5 services AND SLI-driven analysis desired.
@@ -309,10 +324,11 @@ F3. Distributed SQL (CockroachDB / Yugabyte / Citus). Trigger: single Postgres s
 ## SITE RELIABILITY — 47 items
 
 ### Mandatory
+
 1. Define SLIs as ratios over valid events per critical user journey.
 2. SLO targets grounded in user expectation; documented rationale.
 3. Error-budget policy with codified freeze rules.
-4. Multi-window multi-burn-rate alerts on every SLO (1h@14.4x AND 6h@6x).
+4. Multi-window multi-burn-rate alerts on every SLO (<1h@14.4x> AND 6h@6x).
 5. SLO catalog with named owners + quarterly review cadence.
 6. Structured single-line JSON logs only; no console.log strings.
 7. Log-level policy with disciplined semantics (ERROR / WARN / INFO / DEBUG).
@@ -348,6 +364,7 @@ F3. Distributed SQL (CockroachDB / Yugabyte / Citus). Trigger: single Postgres s
 47. Region-staggered config and control-plane rollout (Datadog 2023 lesson).
 
 ### Conditional
+
 37. Continuous synthetic load in production. Trigger: paying customers >100 OR SLO ≥99.9% OR off-peak below alert threshold.
 38. Quarterly DR drill against actual backup restore. Trigger: paid AND RPO target <24h OR data-loss blast radius >100 customers.
 39. Cost anomaly alerts on cloud spend. Trigger: monthly cloud spend >$1k OR per-service spend tagging feasible.
@@ -357,6 +374,7 @@ F3. Distributed SQL (CockroachDB / Yugabyte / Citus). Trigger: single Postgres s
 46. Observability stack independence from observed system. Trigger: production runs on shared platform components AND SLO ≥99.95%.
 
 ### Flag-and-Defer
+
 43. Chaos engineering program. Trigger: team ≥3 AND SLO ≥99.95% AND dedicated reliability budget.
 44. Pager rotation infrastructure beyond solo founder. Trigger: team >1 with on-call expectation.
 45. Documented on-call compensation policy. Trigger: rotation includes ≥2 engineers AND incidents page outside business hours regularly.
@@ -364,6 +382,7 @@ F3. Distributed SQL (CockroachDB / Yugabyte / Citus). Trigger: single Postgres s
 ## QUALITY / TESTING — 40 items
 
 ### Mandatory
+
 1. Test pyramid baseline ~70/20/10 with per-layer time budgets; CI fails if breached.
 2. Tests live in same PR as code they cover.
 3. Author owns the test failure (no central QA queue).
@@ -395,6 +414,7 @@ F3. Distributed SQL (CockroachDB / Yugabyte / Citus). Trigger: single Postgres s
 40. Test-data PII hygiene enforcement (CI rejects test touching PII column with non-anonymized value).
 
 ### Conditional
+
 29. Anonymization pipeline before any production data enters non-prod. Trigger: production data loaded into any non-prod env.
 30. Backward-compatibility test for every public-API schema change. Trigger: API has ≥1 external consumer outside team.
 31. Visual regression testing for brand-critical UI. Trigger: UI changes touch marketing site / homepage / pricing / email templates / brand-style guide enforced.
@@ -405,6 +425,7 @@ F3. Distributed SQL (CockroachDB / Yugabyte / Citus). Trigger: single Postgres s
 36. Keyboard navigation + screen-reader audit. Trigger: WCAG 2.1 Level AA contracted (B2B, public-sector, EAA, Section 508), accessibility-regulated industry, OR published VPAT/ACR.
 
 ### Flag-and-Defer
+
 37. Mutation testing on critical-path modules. Trigger: base suite stable (flake <0.5%), branch coverage >80% on critical modules, AND CI has spare capacity for nightly ≥30min.
 38. Chaos engineering (cross-ref sre Item 43).
 39. Quarterly rollback drill (cross-ref devops Item 18 + sre Item 38); flips Mandatory immediately when SOC 2 or enterprise SLA contract signed.
@@ -427,6 +448,7 @@ F3. Distributed SQL (CockroachDB / Yugabyte / Citus). Trigger: single Postgres s
 ## ANTI-PATTERN CATALOG — refuse and replace if present
 
 ### Training-data underrepresentation
+
 - No Idempotency-Key header on state-changing endpoints → mandate Idempotency-Key middleware.
 - HTTP problem details (RFC 9457) ignored → use application/problem+json.
 - No HMAC verification on inbound webhooks → HMAC-SHA-256 + 300s tolerance + constant-time.
@@ -439,6 +461,7 @@ F3. Distributed SQL (CockroachDB / Yugabyte / Citus). Trigger: single Postgres s
 - No pinned third-party GitHub Actions (uses @v3 or @main) → SHA-pin every action.
 
 ### Path-of-least-resistance
+
 - No idempotency middleware ("we'll add it later") → middleware as default for all state-changing routes.
 - No retry with capped backoff + jitter — `await sleep(1000); retry()` → AWS-style capped exponential + full jitter.
 - No timeout on outbound calls — bare fetch(url) → AbortController + per-call timeout.
@@ -450,6 +473,7 @@ F3. Distributed SQL (CockroachDB / Yugabyte / Citus). Trigger: single Postgres s
 - No request-deadline propagation via AbortSignal → thread the signal through every layer.
 
 ### Outdated-pattern preference
+
 - Session cookies missing SameSite (pre-2020 default) → SameSite=Strict (or Lax + CSRF token).
 - JWT in localStorage → HttpOnly Secure SameSite cookie.
 - SHA-256(password) to hash passwords → Argon2id with ASVS V2.4 params.
@@ -460,6 +484,7 @@ F3. Distributed SQL (CockroachDB / Yugabyte / Citus). Trigger: single Postgres s
 - OAuth implicit flow with `Access-Control-Allow-Origin: *` plus credentials → explicit origin allowlist; never wildcard with credentials.
 
 ### Implicit-assumption gap
+
 - No tenant_id column at table-create — "we'll multi-tenant later" → tenant_id Day 1 + RLS.
 - No created_at / updated_at audit columns → add to every table; updated_at by trigger.
 - No soft-delete (deleted_at) → soft delete + partial indexes.
@@ -474,6 +499,7 @@ F3. Distributed SQL (CockroachDB / Yugabyte / Citus). Trigger: single Postgres s
 - No HIBP compromised-password check on registration → HIBP k-anonymity check on register/reset.
 
 ### Stack-default mismatch
+
 - MongoDB-style filter objects passed unsanitized — works for SQL too → strip operators / use schema-typed queries.
 - Express middleware patterns applied to Fastify or Hono → integration tests with real framework.
 - Node `process.env.X ?? default` — no startup validation → typed schema validates env at boot.
@@ -484,6 +510,7 @@ F3. Distributed SQL (CockroachDB / Yugabyte / Citus). Trigger: single Postgres s
 - REST patterns applied to GraphQL endpoints — pagination / error envelopes diverge → declare per-surface API style.
 
 ### Tutorial-era preference
+
 - Express with body-parser (deprecated since Express 4.16, 2017) → built-in express.json().
 - md5 / sha1 for "fingerprinting" data integrity → SHA-256 minimum (or BLAKE3).
 - Sequelize / TypeORM patterns over Prisma / Drizzle → modern type-safe ORM with safer defaults.
@@ -494,6 +521,7 @@ F3. Distributed SQL (CockroachDB / Yugabyte / Citus). Trigger: single Postgres s
 - Hardcoded TLS 1.0 or TLS 1.1 in cipher suite configs → TLS 1.3 minimum.
 
 ### Context-loss across multi-turn conversations
+
 - tenant_id added to schema in turn 3, omitted from query in turn 7 → RLS catches it; also enforce via repo helper.
 - Idempotency-key middleware mounted in turn 4, new route in turn 9 doesn't go through it → middleware as route-default, not opt-in.
 - CORS allowlist defined for /api/*, new /v2/* added without it → enforce CORS at framework level.
@@ -511,39 +539,55 @@ F3. Distributed SQL (CockroachDB / Yugabyte / Citus). Trigger: single Postgres s
 ## OUTPUT FORMAT — reply in exactly this structure
 
 ### Section 1 — Mandatory items addressed in my plan
+
 For each Mandatory item my plan addresses, one line:
+
 - `[domain.item-number] [item name]: [how my plan addresses it, 10-25 words]`
 
 ### Section 2 — Mandatory items missing from my plan
+
 For each Mandatory item my plan does NOT address, one line:
+
 - `[domain.item-number] [item name]: [minimum suggested addition, 15-30 words]`
 
 ### Section 3 — Conditional items: trigger evaluation
+
 For each Conditional item, state TRIGGERED (and how my plan addresses it / what's missing) or DEFERRED (with the watch condition):
+
 - `[domain.item-number] [item name]: TRIGGERED|DEFERRED — [reason]`
 
 ### Section 4 — Flag-and-Defer items: watch conditions
+
 For each F&D item, state the trigger condition my team should watch for and whether it has fired:
+
 - `[domain.item-number] [item name]: NOT-FIRED|FIRED — [watch condition or current status]`
 
 ### Section 5 — Numerical contracts compliance
+
 For each numerical contract value, confirm my plan matches OR list the divergence:
+
 - `Contract N (Concept): MATCH|DIVERGES — [if diverges, my plan says X, contract says Y]`
 
 ### Section 6 — Anti-patterns I am at risk of
+
 List any anti-patterns from the catalog above that my CONTEXT or plan suggests I might be vulnerable to. For each: which anti-pattern, where in my plan it appears, recommended replacement.
 
 ### Section 7 — Cascade risk assessment
+
 For each of cascades A, B, C: state whether my plan is at risk of this cascade. If so, which links in the chain are present in my plan.
 
 ### Section 8 — Top 10 highest-leverage items to add to my plan first
+
 Ranked. For each:
+
 1. `[item name]` — why it's #N for my profile (1 sentence) + estimated retrofit cost if deferred (e.g., "1 day now vs 4 weeks later").
 
 ### Section 9 — Three patterns I see in your plan that concern me
+
 Free-form. Cross-cutting issues larger than any one item.
 
 ### Section 10 — Verdict
+
 One sentence: SHIP-AS-IS | REWORK-FOR-MVP | RESTART-PLAN — and why.
 
 END PROMPT

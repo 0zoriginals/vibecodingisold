@@ -47,6 +47,7 @@ Additional V1 gaps: jailbreak prevention beyond input filtering, multi-agent orc
 ## PROFILE-SPECIFIC EMPHASIS
 
 For AI wrapper, the keystone items are:
+
 1. **Prompt injection is the new SQL injection.** security Item 49 is Conditional in template; flips to Mandatory immediately. Defense posture: input filtering, output validation (Zod-parse before any DB write or tool call), indirect injection defense (untrusted RAG documents cannot override system prompt), tool-use sandboxing, audit logging.
 2. **LLM vendor abstraction Day 1, not Day 200.** architect Item 25 + backend Item 19 extended to LLM vendors. 2-day investment prevents multi-quarter migration when OpenAI doesn't fit your latency, or Anthropic prices change, or you need on-prem inference for enterprise. Bake `LLMVendor` port Day 1; never let `import OpenAI from 'openai'` appear outside the adapter.
 3. **Streaming + cancellation are non-negotiable UX.** backend Item 32 flips to Mandatory. LLM IS the response. Pair with Item 24 (AbortSignal): user cancel must abort LLM call too — for UX AND to stop incurring tokens.
@@ -57,6 +58,7 @@ For AI wrapper, the keystone items are:
 ## REQUIREMENTS — Mandatory items for AI wrapper profile
 
 ### Architecture
+
 - Stateless service tier (Item 1).
 - UUID v7 PKs (Item 2).
 - Multi-tenant model decided Day 1 (Item 3) — also covers prompt-context isolation; cross-tenant prompt leakage is #1 RAG failure mode.
@@ -90,6 +92,7 @@ For AI wrapper, the keystone items are:
 - **Workflow / saga engine (Item 30) — Conditional fires immediately for agent products with >2 LLM-call steps.**
 
 ### Backend
+
 - Idempotency-Key (Item 1).
 - Schema validation at boundary (Item 2).
 - Per-call timeout on every outbound call (Item 3) — LLM calls need explicit timeouts (60s completion, 120s long-context).
@@ -124,11 +127,13 @@ For AI wrapper, the keystone items are:
 - **Streaming responses SSE/WebSocket (Item 32) — HIGHEST EMPHASIS, fires immediately for any chat/completion product.** LLM IS the response. Heartbeat + backpressure handling.
 
 ### Database
+
 - Full Mandatory set 1-33.
 - Item 27 (partitioning + BRIN) — chat message / completion-history tables grow forever; partition Day 1.
 - V1 GAP (database-side): vector store discipline (pgvector index strategy, IVF vs HNSW selection, recall tuning, dimension drift, multi-tenant isolation in vector DB).
 
 ### Security — Item 49 elevated to Mandatory
+
 - Full Mandatory set 1-34, 46, 48, 50, 51, 52.
 - **security Item 49 — Prompt injection / LLM input-output handling: Mandatory, HIGHEST EMPHASIS.** Includes:
   - Input filtering (no jailbreak prompts in user-supplied context that lands in system prompt)
@@ -142,10 +147,12 @@ For AI wrapper, the keystone items are:
 - **Conditionals fire:** Item 40 (GDPR endpoints — also coordinate with vendor's data-deletion API to delete prompts from training-eligible logs); Item 41 (cookie consent); Item 38 (passkeys for enterprise/admin).
 
 ### DevOps
+
 - Full Mandatory items 1-37, 49-53.
 - Item 53 (out-of-band status page) — DOUBLY IMPORTANT: LLM vendor outage = your product outage; status page must communicate vendor degradation.
 
 ### SRE — cost-anomaly elevated
+
 - Full Mandatory set 1-34, 47.
 - **Item 12 (histograms for latency) — HIGHEST EMPHASIS for LLM:** time-to-first-token p95/p99 is the user-perceived metric; average masks long-tail.
 - **Item 14 (business metrics + anomaly) — Mandatory:** LLM-cost-per-DAU, LLM-tokens-per-request, LLM-success-rate per vendor.
@@ -155,6 +162,7 @@ For AI wrapper, the keystone items are:
 - V1 GAP (SRE-side): per-tenant LLM-cost SLO + budget burn alarm, per-vendor success-rate SLI, per-prompt-version drift detection, hallucination-rate metric.
 
 ### QA
+
 - Full Mandatory set 1-28, 40.
 - Item 23 (doc/example code blocks must run as tests) — DOUBLY IMPORTANT for AI: prompt examples in docs MUST run in CI to catch regression.
 - Item 35 (synthetic monitors in production) — DOUBLY IMPORTANT: synthetic LLM-call probe detects vendor degradation.
@@ -194,21 +202,27 @@ For AI wrapper, the keystone items are:
 ## OUTPUT FORMAT
 
 ### Section 1 — Items addressed
+
 - `[domain.item N] [name]: [how, 10-25 words]`
 
 ### Section 2 — Items missing
+
 - `[domain.item N] [name]: [minimum addition, 15-30 words]`
 
 ### Section 3 — V1 gap acknowledgment
+
 List which of the 5 V1 gaps your project will encounter (LLM cost per tenant, RAG security, output safety filters, eval harness, prompt-version registry) and how you plan to address them in absence of a covering V1 item.
 
 ### Section 4 — Conditionals fired immediately for AI wrapper
+
 security 49 (prompt injection — Mandatory not Conditional here), backend 32 (streaming Mandatory), backend 31 (long-running async), architect 30 (saga for agents), backend 28 (circuit breaker), sre 39 (cost anomaly).
 
 ### Section 5 — Top 5 highest-leverage items for AI wrapper
+
 Profile baseline ranking: 1. prompt injection defense (security 49) → 2. streaming responses (backend 32) → 3. LLMVendor port (architect 25) → 4. per-vendor adapter (backend 19) → 5. body size + token budget (backend 23). Adjust if CONTEXT changes the ranking.
 
 ### Section 6 — Verdict
+
 SHIP-AS-IS | REWORK-FOR-MVP | RESTART-PLAN — one sentence why.
 
 END PROMPT

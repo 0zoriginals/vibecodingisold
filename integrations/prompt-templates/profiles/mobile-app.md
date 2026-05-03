@@ -47,6 +47,7 @@ Additional V1 gaps: IAP receipt validation, background-task budget, force-upgrad
 ## PROFILE-SPECIFIC EMPHASIS
 
 For mobile-app backend, the keystone items are:
+
 1. **Mobile clients are immortal contracts.** A mobile app shipped today may still run 3 years later. architect 9 + 10 + backend 15 (URL-prefix versioning + additive-only + Sunset headers) form the contract. Get it wrong Day 1 and you live with it for years.
 2. **Idempotency is not optional.** Every mobile network is flaky. Cellular handovers, WiFi-to-cellular transitions, app backgrounding mid-request — all cause client-side retries. Without architect 8 + backend 1 (Idempotency-Key on every state-changing route), you ship double-purchases by Day 1.
 3. **Server-side feature flags are the only fix path.** Mobile bug → 7-day App Store review cycle → 30-day-tail-of-users-on-old-version. The only fix in <24h is a server-side flag flip.
@@ -55,6 +56,7 @@ For mobile-app backend, the keystone items are:
 ## REQUIREMENTS — Mandatory items for mobile-backend profile
 
 ### Architecture
+
 - Stateless service tier (Item 1) — sticky sessions break on cellular handover.
 - UUID v7 PKs (Item 2).
 - Multi-tenant model decided Day 1 (Item 3) — user-account-as-tenant.
@@ -87,6 +89,7 @@ For mobile-app backend, the keystone items are:
 - Kill-switch / feature-flag commitment (Item 39) — mobile-side bug → server-flag-flip is the only <24h fix.
 
 ### Backend
+
 - Idempotency-Key on every state-changing route (Item 1) — HIGHEST EMPHASIS: mobile retries on flaky network → double-purchase if not idempotent.
 - Schema validation at boundary (Item 2).
 - Per-call timeout (Item 3).
@@ -120,9 +123,11 @@ For mobile-app backend, the keystone items are:
 - **Cache-Control + ETag + 304 (Item 33) — fires immediately for content-heavy mobile (meditation libraries, course catalogs); higher emphasis for mobile data plan + battery.**
 
 ### Database
+
 - Full Mandatory set 1-33 + Item 20 (read replicas at high DAU).
 
 ### Security — Item 2 (PKCE) is HIGHEST EMPHASIS for mobile native
+
 - Argon2id password hashing (Item 1).
 - OAuth 2.1 with PKCE on every authorization-code flow (Item 2) — HIGHEST EMPHASIS. Native mobile cannot use implicit or password-grant safely; PKCE mandatory per RFC 9700.
 - Session cookie attributes (Item 3) — applies only to web-view flows; native uses Bearer tokens.
@@ -165,15 +170,18 @@ For mobile-app backend, the keystone items are:
 - **Conditionals:** Item 47 CSRF only for web-view flows (bearer-token native exempt). Item 40 GDPR endpoints fire immediately for global. Item 41 cookie consent for web-view (mobile-native uses ATT prompt on iOS). Item 51 SRI for web-view third-party scripts.
 
 ### DevOps — backend pipeline only (mobile build pipeline is V2 GAP)
+
 - Full Mandatory items 1-37, 49-53.
 - V1 GAP (mobile-side): App Store Connect upload pipeline, Play internal-track promotion, codesigning custody (Fastlane Match / EAS Build), TestFlight / Play Internal release management, mobile-specific SBOM.
 
 ### SRE — backend SLOs only (mobile crash/ANR is V2 GAP)
+
 - Full Mandatory set 1-34, 47.
 - **Conditionals fire:** Item 38 (DR drill — data loss existential), Item 39 (cost anomaly), Item 44 (pager rotation — fires immediately for any production mobile).
 - V1 GAP (mobile-side): native crash reporting (Crashlytics / Sentry-mobile / Bugsnag), ANR-rate / slow-frames / app-start-time SLOs, per-OS-version error budgets, force-upgrade trigger SLI.
 
 ### QA — backend test pyramid (mobile E2E is V2 GAP)
+
 - Full Mandatory set 1-28, 40.
 - **Item 30 (backward-compat test for public-API) — flips effectively-Mandatory** because mobile cannot be force-updated; the API contract IS the contract.
 - **Item 34 (consumer-driven contract tests) — fires immediately** when mobile client + backend are separate deployables (always true). Pact between mobile-SDK consumer and backend provider.
@@ -209,21 +217,27 @@ For mobile-app backend, the keystone items are:
 ## OUTPUT FORMAT
 
 ### Section 1 — Items addressed
+
 - `[domain.item N] [name]: [how, 10-25 words]`
 
 ### Section 2 — Items missing
+
 - `[domain.item N] [name]: [minimum addition, 15-30 words]`
 
 ### Section 3 — Conditionals fired immediately for mobile backend
+
 Backend Item 28 (circuit breaker), Item 33 (Cache-Control + ETag), QA Item 30 (backward-compat) effectively-Mandatory, QA Item 34 (consumer-driven contracts), Item 39 (rollback drill).
 
 ### Section 4 — V1 gap acknowledgment
+
 List which of the 5 V1 gaps your project will encounter (push, app-store hooks, on-device encryption, deep links, cert pinning) and how you plan to address them in the absence of a covering V1 item.
 
 ### Section 5 — Top 5 highest-leverage items for mobile-backend
+
 Profile baseline ranking: 1. API versioning Day 1 (architect 9) → 2. Sunset headers (backend 15) → 3. Idempotency-Key (backend 1) → 4. PKCE (security 2) → 5. pre-signed URL uploads (backend 22). Adjust if CONTEXT changes the ranking.
 
 ### Section 6 — Verdict
+
 SHIP-AS-IS | REWORK-FOR-MVP | RESTART-PLAN — one sentence why.
 
 END PROMPT

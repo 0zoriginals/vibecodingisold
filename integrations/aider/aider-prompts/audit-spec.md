@@ -5,6 +5,7 @@ Use this prompt to audit an existing `PLAN.md` (or other planning document) agai
 ---
 
 You have access to two files in this repository:
+
 1. `CONVENTIONS.md` — the senior-engineering Mandatory Items every change in this repo must respect.
 2. `PLAN.md` (or another planning document the user names) — the existing plan / spec / roadmap.
 

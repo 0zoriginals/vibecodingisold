@@ -1,12 +1,14 @@
 # Verification — Software Architect
 
 ## Counts
+
 - Items total: 38
 - Mandatory: 29 (target: ≥25) ✓
 - Conditional: 6 (target: ≥5) ✓
 - Flag-and-Defer: 3 (target: ≥3) ✓
 
 ## Field compliance
+
 - Items with all 9 fields filled: 38/38 ✓
 - Items with ≥2 Tier-1 sources: 38/38 ✓
   - Items 22, 33, 35, 36 supplement with Tier-2 sources (Microsoft Azure, Martin Fowler, Confluent), but each still has ≥2 Tier-1 primaries (AWS Builders Library, DDIA, Netflix TechBlog, Linkerd, Istio, etc.). Verified per item.
@@ -43,6 +45,7 @@
 All topics from section 7 covered. None skipped.
 
 ## Adjacent topics added beyond section 7
+
 - Item 26: Job queue contract (durable, idempotent, observable, DLQ) — connects async boundary, idempotency, observability
 - Item 27: Schema-defined contracts at every boundary (Zod for in-process, OpenAPI/proto for cross-process)
 - Item 30: Workflow / saga engine (Temporal) for multi-step transactions

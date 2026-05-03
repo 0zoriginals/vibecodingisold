@@ -74,6 +74,7 @@ These are the items the V1 mobile profile explicitly **does not cover**. The pro
 **Founder's job for ShelfTrack:** Decide notification scope (expiry warnings = yes, recipe suggestions = opt-in, marketing = opt-in). Implement APNs token registration with backend storage in `device_tokens` table (already supported by the data-classification + encryption-at-rest items in `security.md` — gap is the *workflow*, not the *storage*). Document the silent-push security boundary: "we never include user-PII in notification payloads, only an opaque `notification_id` that the client redeems against the API."
 
 **Useful external references** while this gap exists in V1:
+
 - Apple HIG on notifications (especially permission-prompt timing)
 - OWASP Mobile Application Security Verification Standard (MASVS) Section 2.6
 - Firebase FCM security best practices documentation

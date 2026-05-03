@@ -7,6 +7,7 @@ not blowing up post-launch. ~310 words.
 ---
 
 **Title:**
+
 ```
 I shipped a free tool that prevents your AI-built SaaS from needing a $30k post-launch security retrofit
 ```
@@ -69,6 +70,7 @@ list you wish you'd had before you started. Reply or open an issue.
 **Closing CTA.** "Which item from this list you wish you'd had" is the indie-hacker version of the ask. The audience is heavy on "I learned this the hard way" stories and that framing surfaces them.
 
 **What NOT to include:**
+
 - Star counts, GitHub-traffic numbers, or "trending on HN" type cross-platform crowing. /r/indiehackers users actively downvote it.
 - Founder-cred language ("I'm a senior engineer at ..."). The subreddit prefers practitioner framing over title framing.
 - Explicit pricing-tier language ("the free tier covers..."). MIT-licensed forever is the entire pitch; introducing tier language muddies it.

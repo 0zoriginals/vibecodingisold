@@ -136,7 +136,7 @@ For each item, reply: "addressed" (with one-line note on how) OR "missing" (with
 
 - SLOs grounded in user expectation, not arbitrary 99.99%.
 - Error-budget policy with codified freeze rules.
-- Multi-window multi-burn-rate alerts on every SLO (1h@14.4x AND 6h@6x).
+- Multi-window multi-burn-rate alerts on every SLO (<1h@14.4x> AND 6h@6x).
 - Structured single-line JSON logs only; no console.log strings.
 - Trace-ID + tenant-ID + user-ID injected into every log line; PII redacted at logger layer.
 - Histograms for latency, never averages: p50/p95/p99.
@@ -202,21 +202,29 @@ These are the patterns AI coding tools default to. Refuse and replace.
 ## OUTPUT FORMAT — reply in exactly this structure
 
 ### Section 1 — Items addressed in my plan
+
 List each item from REQUIREMENTS that my plan addresses. One line per item:
+
 - `[item name]: [how my plan addresses it, 10-25 words]`
 
 ### Section 2 — Items missing from my plan
+
 List each item from REQUIREMENTS that my plan does NOT address. One line per item:
+
 - `[item name]: [minimum suggested addition, 10-25 words]`
 
 ### Section 3 — Conditional items I should consider triggering
+
 Based on my CONTEXT, list items NOT in the core list above that are likely Conditionals/Flag-and-Defer for my profile (e.g., GDPR endpoints if EU users, multi-region failover if SLA contract, prompt-injection defense if LLM on user path). 5-10 items max.
 
 ### Section 4 — Top 5 highest-leverage items to add to my plan first
+
 Ranked. For each:
+
 1. `[item name]` — why it's #N for my profile (1 sentence) + estimated retrofit cost if deferred (e.g., "1 day now vs 4 weeks later").
 
 ### Section 5 — Anti-patterns I am at risk of (if any)
+
 List any anti-patterns from the catalog above that my CONTEXT or plan suggests I might be vulnerable to. Empty if none.
 
 END PROMPT

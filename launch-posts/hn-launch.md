@@ -1,6 +1,7 @@
 # Hacker News — Show HN submission
 
 **Title** (76 chars, fits HN's 80-char hard limit):
+
 ```
 Show HN: vibecodingisold – 314 senior-engineering items for AI-built code
 ```
@@ -88,6 +89,7 @@ reports get prioritized over feature requests for at least the first month.
 **Closing CTA.** "Gap reports get prioritized over feature requests for at least the first month" is the move. It's specific, it commits to maintenance, it inverts the usual launch dynamic where every comment gets treated as a feature request.
 
 **What NOT to include in the body:**
+
 - Star counts or download numbers from the build phase.
 - Comparisons to competitor tools by name (mentioning OWASP / 12-Factor by name is fine; mentioning specific OSS projects is hostile).
 - Personal-branding language ("I'm a senior engineer at...").

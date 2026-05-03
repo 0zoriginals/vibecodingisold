@@ -8,6 +8,7 @@ You are launching the **profile-resolution flow** of vibecodingisold — diagnos
 ## What `profile` runs
 
 Walks the user through profile detection without generating any output file. Useful for two cases:
+
 1. The user wants to confirm which profile applies before committing to `/vibecodingisold:init`.
 2. The user is debugging a `PLAN-REQUIREMENTS.md` they suspect was generated against the wrong profile.
 

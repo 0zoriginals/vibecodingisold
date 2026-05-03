@@ -24,6 +24,7 @@ purpose: Brain decisions on the 9 cross-role conflicts identified in
 **Canonical owner:** database.md Item 10 (RLS implementation contract)
 
 **Cross-references:**
+
 - architect.md Item 3 → cross-ref to database.md Item 10 + security.md Item 8
 - security.md Item 8 → rewritten in Phase 3.5 to "RLS *and* application-scoped helper as defense in depth (Postgres profile); scoped helper alone (Conditional, non-Postgres datastore)"
 
@@ -36,6 +37,7 @@ purpose: Brain decisions on the 9 cross-role conflicts identified in
 **Decision:** Architect = the *commitment* and *data shape* (key format, TTL, body-hash semantics). Backend = the *middleware implementation* and storage path.
 
 **Canonical numbers (must match in both files):**
+
 - TTL: 24 hours minimum
 - Key format: 8-128 chars, charset `[A-Za-z0-9_-]`
 - Body-hash algorithm: SHA-256
@@ -49,11 +51,13 @@ purpose: Brain decisions on the 9 cross-role conflicts identified in
 ## B3 — Probes (3-way ownership)
 
 **Decision:**
+
 - **SRE Item 26+27** owns the *contract* (semantic distinction: liveness = process alive, readiness = ready to serve, startup = grace for slow boot)
 - **Backend Item 18** owns the *handler shape* (what each endpoint checks)
 - **DevOps Item 14** owns the *manifest tuning* (timeoutSeconds, periodSeconds, failureThreshold)
 
 **Canonical numbers (must match):**
+
 - Liveness handler timeout: <2s (handler must respond quickly)
 - Liveness probe orchestrator timeout: ≥3s, period 10s, failureThreshold 3
 - Readiness handler timeout: <2s
@@ -67,10 +71,12 @@ purpose: Brain decisions on the 9 cross-role conflicts identified in
 ## B4 — Graceful shutdown (backend vs devops)
 
 **Decision:**
+
 - **Backend Item 17** owns the *handler* (SIGTERM listener, in-flight drain, connection close).
 - **DevOps Item 15** owns the *manifest* (terminationGracePeriodSeconds, preStop hook).
 
 **Canonical numerical contract:**
+
 - `terminationGracePeriodSeconds ≥ app.shutdownTimeout + 10s`
 - App default `shutdownTimeout`: 20s
 - Therefore `terminationGracePeriodSeconds` default: 30s minimum
@@ -83,12 +89,14 @@ purpose: Brain decisions on the 9 cross-role conflicts identified in
 ## B5 — Vulnerability scanning (4 places)
 
 **Decision:**
+
 - **security.md Item 30** = canonical severity-gate policy (the *what* and *threshold*)
 - **devops.md Item 10** = image/container scanning *implementation* (Trivy/Grype in pipeline)
 - **devops.md Item 31** = automated update PR operations (Renovate/Dependabot config) — NOT a gate
 - **qa.md Item 25** = merge-gate enforcement (the same policy as security.md Item 30, but enforced at PR level)
 
 **Canonical severity-gate policy:**
+
 - HIGH+CRITICAL with available fix: BLOCK merge
 - CRITICAL without fix: BLOCK merge until exception ticket created with 14-day SLA
 - MEDIUM with fix: open auto-PR (Renovate/Dependabot)
@@ -101,10 +109,12 @@ purpose: Brain decisions on the 9 cross-role conflicts identified in
 ## B6 — Secret management (devops vs security)
 
 **Decision:**
+
 - **security.md Items 19+20** own the *what* (no plaintext anywhere, rotation policy, scanning)
 - **devops.md Item 24** owns the *delivery mechanism* (IAM role / OIDC for fetch, boot-time injection, never bake into image)
 
 **Canonical rotation policy:**
+
 - Database credentials: 90 days
 - API keys (external services): 90 days
 - Webhook signing secrets: 90 days, with grace-period dual-validation during rotation
@@ -118,6 +128,7 @@ purpose: Brain decisions on the 9 cross-role conflicts identified in
 ## B7 — License scanning (security vs devops)
 
 **Decision:** Both items remain.
+
 - **security.md Item 39** = legal-risk framing (GPL/AGPL contamination, attribution requirements)
 - **devops.md Item 45** = pipeline-gate enforcement (SPDX scan in CI), references security Item 39 for the *why*
 
@@ -133,6 +144,7 @@ purpose: Brain decisions on the 9 cross-role conflicts identified in
 - **devops.md Item 40** = active-passive failover infrastructure as the default Conditional with trigger: "when 99.95%+ availability is committed in a customer SLA"
 
 **Canonical RPO/RTO targets per profile:**
+
 - Active-passive default: RPO ≤ 5min, RTO ≤ 30min
 - Active-active: RPO < 1min, RTO ≤ 5min (but conflict-resolution policy mandatory)
 
@@ -143,6 +155,7 @@ purpose: Brain decisions on the 9 cross-role conflicts identified in
 ## B9 — Webhook idempotency (backend vs security)
 
 **Decision:**
+
 - **security.md Item 29** = signature-verification crypto contract (HMAC-SHA-256, timestamp tolerance, constant-time compare)
 - **backend.md Item 12** = receiver-handler pattern (idempotent processing, fast 2xx, replay window, queue-and-acknowledge)
 
@@ -155,24 +168,30 @@ purpose: Brain decisions on the 9 cross-role conflicts identified in
 ## Misplacement Resolutions (from Section C of adversarial review)
 
 ### C2 — Chaos engineering (qa Item 38 → sre Item 43)
+
 **Decision:** Fold qa.md Item 38 into a one-line cross-reference pointing to sre.md Item 43. Chaos engineering is operational, not pre-merge testing.
 
 **Phase 3.5 action:** qa.md gap-filler instructed to convert Item 38 into a cross-reference stub.
 
 ### C3 — Rollback drill (qa Item 39 → devops Item 18 + sre Item 38)
+
 **Decision:** Same — convert qa.md Item 39 into a cross-reference stub pointing to devops.md Item 18 (60s rollback) and sre.md Item 38 (DR drill).
 
 ### C5 — Load testing (qa Item 32 vs sre Item 30)
+
 **Decision:** Split cleanly:
+
 - **sre.md Item 30** = before-launch capacity model with realistic-traffic emphasis
 - **qa.md Item 32** = smoke-load CI gate on every release with performance budget assertion
 
 Both keep, but synthesis verifies the budget threshold is stated in qa.md only (not duplicated in sre.md).
 
 ### C4 / C7 — License scanning + image signing
+
 Cross-references only, no item moves.
 
 ### C8 — Slow-client limits (backend Item 27 + devops Item 30)
+
 Both keep, cross-reference each other.
 
 ---

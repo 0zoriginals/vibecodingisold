@@ -35,6 +35,7 @@ plan_status: ___
 ## PROFILE-SPECIFIC EMPHASIS
 
 For B2C SaaS, the keystone items are:
+
 1. **Abuse surface dominates the threat model.** Public-internet attackers daily: credential stuffing (Item 4 + Item 46 — pwned-password is highest-leverage anti-fraud control), comment spam (Item 28), scraping (Item 11 + WAF), bot signups (Items 4 + 28 + WAF). Investing in security 4 + 28 + 46 + WAF returns 100x in reduced abuse-handling cost.
 2. **Frontend performance is a retention metric.** sre Item 40 (RUM) is Mandatory-by-trigger here, not optional. p75 LCP/INP/CLS correlates with retention + SEO. Visual regression (qa 31), a11y (qa 27 + 36), source-map upload (sre 41) all elevated.
 3. **Cost variance is the operational risk.** Viral spike = $50k surprise bill if no guardrails (devops 34 + sre 39). Log/trace volume pushes multi-thousand-dollar/month at high DAU; sampling (sre 35+36) triggers immediately. Cache + ETag + cursor pagination (backend 33+5+6) buy 3-10x headroom per dollar.
@@ -44,6 +45,7 @@ For B2C SaaS, the keystone items are:
 ## REQUIREMENTS — Mandatory items for B2C SaaS profile
 
 ### Architecture
+
 - Stateless service tier (Item 1) — autoscaling against viral spikes.
 - UUID v7 PKs (Item 2) — auto-increment leaks user-count to scrapers.
 - Multi-tenant model decided Day 1 (Item 3) — "tenant" = user account; isolation discipline still applies.
@@ -76,6 +78,7 @@ For B2C SaaS, the keystone items are:
 - Kill-switch / feature-flag commitment (Item 39) — viral feature can take down infra; %-rollout + instant kill critical.
 
 ### Backend
+
 - Idempotency-Key middleware (Item 1).
 - Schema validation at boundary (Item 2).
 - Per-call timeout (Item 3).
@@ -109,25 +112,30 @@ For B2C SaaS, the keystone items are:
 - **Cache-Control + ETag for read-heavy public content (Item 33) — Conditional fires immediately for B2C public profiles, feeds, marketing pages.**
 
 ### Database
+
 - Full Mandatory set 1-33 + Item 20 (read replicas).
 - Particular emphasis: Item 4 (soft delete — "restore my deleted account" is consumer table-stakes); Item 16 (keyset pagination — feed scrolling); Item 25 (hot-row avoidance — like/view counters); Item 26 (GDPR hard-delete — frequent); Item 27 (partitioning for activity/event tables that grow forever).
 
 ### Security — densest role for B2C
+
 - Full Mandatory set 1-34, 46, 47, 48, 50, 51, 52.
 - **Particular emphasis:** Item 4 (login rate limiting — credential stuffing #1 attack); Item 6 (BOLA on /api/users/123/messages); Item 12 (SSRF — user-supplied URLs for avatar / link previews); Item 13 (XSS in UGC); Item 23+24 (file upload + image processing for avatars; ImageTragick); Item 28 (per-account + per-IP rate limit); Item 46 (HIBP — 2-3% of consumer registrations are pre-compromised).
 - **Conditionals fire immediately:** Item 40 (GDPR export/delete), Item 41 (cookie consent), Item 47 (CSRF for cookie-auth), Item 38 (passkeys for high-value).
 
 ### DevOps
+
 - Full Mandatory items 1-37, 49-53.
 - **Higher emphasis:** Item 30 (WAF + DDoS — B2C signup endpoints attacked daily), Item 34 (cost guardrails — viral spike = surprise bill).
 - **Conditionals fire:** Item 38 (anti-affinity), Item 39 (canary releases for any growing B2C), Item 40 (multi-region passive for global), Item 41 (drift detection multi-engineer), Item 42 (anonymized staging), Item 43 (off-cloud backup if compliance), Item 44 (preview envs for design review).
 
 ### SRE
+
 - Full Mandatory set 1-34, 47.
 - **Conditionals fire:** Item 35 (log sampling — high DAU), Item 36 (tail trace sampling), Item 38 (DR drill — consumer data loss existential), Item 39 (cost anomaly — viral spike), **Item 40 (RUM — Mandatory-by-trigger; Core Web Vitals matter for retention + SEO)**, Item 41 (source maps), Item 42 (capacity planning), Item 46 (observability independence), Item 37 (synthetic load for password-reset / payment paths).
 - **F&D fires immediately:** Item 44 (pager rotation — for any B2C with paying users), Item 45 (on-call comp).
 
 ### QA
+
 - Full Mandatory set 1-28, 40.
 - **Higher emphasis:** Item 31 (visual regression — design IS the product); Item 27+36 (a11y).
 - **Conditionals fire:** Item 29 (anonymization), Item 32 (load testing — viral spike history), Item 33 (DAST if GDPR scope), Item 35 (synthetic monitors for password-reset / payment), Item 34 (consumer-driven contracts when frontend deploys separately), Item 39 (rollback drill flips Mandatory once paying users + revenue exposure).
@@ -166,21 +174,27 @@ For B2C SaaS, the keystone items are:
 ## OUTPUT FORMAT
 
 ### Section 1 — Items addressed
+
 - `[domain.item N] [name]: [how, 10-25 words]`
 
 ### Section 2 — Items missing
+
 - `[domain.item N] [name]: [minimum addition, 15-30 words]`
 
 ### Section 3 — Conditionals fired immediately for B2C
+
 GDPR (security 40+41), Circuit breaker (backend 28), Cache-Control + ETag (backend 33), RUM (sre 40), pager rotation (sre 44), canary (devops 39), cost anomaly (sre 39).
 
 ### Section 4 — Top 5 highest-leverage items for B2C SaaS
+
 Profile baseline ranking: 1. HIBP pwned-password (security 46) → 2. login rate limiting (security 4) → 3. rate limiting per identity (backend 11+28) → 4. WAF + DDoS (devops 30) → 5. RUM (sre 40). Adjust if CONTEXT changes the ranking and explain.
 
 ### Section 5 — Cascade risk
+
 Particular for B2C: Cascade A (Express tutorial scaffold — JWT-in-localStorage, no rate limit on /login, no tenant_id) is the dominant risk.
 
 ### Section 6 — Verdict
+
 SHIP-AS-IS | REWORK-FOR-MVP | RESTART-PLAN — one sentence why.
 
 END PROMPT

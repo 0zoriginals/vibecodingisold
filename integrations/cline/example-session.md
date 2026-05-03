@@ -5,6 +5,7 @@
 ## Setup
 
 The user has:
+
 - Copied `integrations/cline/.clinerules` into the new project's repo root.
 - Pasted `integrations/cline/custom-instructions.md` into Cline's global Custom Instructions.
 - Opened the empty repo in their IDE with Cline active.
@@ -222,6 +223,7 @@ keys before building.
 ## Turn 6 — Cline validates assumption + executes
 
 Cline:
+
 1. Reads `@fastify/rate-limit` docs (or via the project's context7 MCP if available).
 2. Confirms plugin supports `keyGenerator` for compound keys; documents in plan.
 3. Begins scaffolding in dependency order: `package.json` → tsconfig → Fastify app skeleton → DI container → repositories → Clerk adapter → first route with idempotency middleware + rate limit + validation + audit log integrated.
@@ -242,6 +244,7 @@ Cline:
 ## Anti-patterns this prevents
 
 Without `.clinerules` + profile-loader, the same prompt would typically produce:
+
 - Express scaffold (not Fastify) with body-parser
 - No idempotency middleware ("we'll add it later")
 - No tenant_id column ("we'll multi-tenant later")

@@ -93,6 +93,7 @@ The launch is the easy part. The first two weeks decide whether vibecodingisold 
 ## Retrospective (end of Week 2)
 
 Write yourself a private retrospective. 800–1200 words. Cover:
+
 - What did the launch teach me about the audience that I didn't know on Day 0?
 - Which V1 design decisions did the audience validate? Which did they reject?
 - What's the single most important V1.x change I now believe in?

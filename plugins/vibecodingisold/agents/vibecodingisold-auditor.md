@@ -82,6 +82,7 @@ V1-gaps not acknowledged: <count>
 ## Token discipline
 
 You are token-isolated. Read only what you need:
+
 - The plan file (Read once)
 - `core/profiles/<profile-id>.md` (Read once)
 - `core/_conflict-resolutions.md` for the Numerical Contracts table (Read once)
