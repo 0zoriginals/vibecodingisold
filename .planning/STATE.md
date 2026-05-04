@@ -1,6 +1,6 @@
 ---
 type: live-state
-last_updated: 2026-05-03
+last_updated: 2026-05-04
 maintained_by: brain-terminal
 update_cadence: every Yusuf-touch + every external PR/issue
 ---
@@ -14,61 +14,74 @@ update_cadence: every Yusuf-touch + every external PR/issue
 
 ## Versionsstand
 
-- **Current Version:** V1.0.0-rc.1 — Plugin-Layer + CI/CD + Validators + Schema-Decision applied (2026-05-03), NICHT push-ready
-- **Last Commit:** `0541600` — `.planning/MEMORY.md` (Phase A Welle 1+1.5 + Plugin-Layer uncommitted, atomic commit am Ende von Phase A geplant)
-- **Phase Status:** Phase A Welle 1 + 1.5 closed → **Welle 2 (4 worked examples) IN-FLIGHT** (4 Worker parallel) → Welle 3 vorbereitet
-- **Repo Size:** ~7 MB, ~145 Files (incl. plugins/vibecodingisold/, .github/, validators), 10 Commits + Phase-A-uncommitted
-- **Active Workflow:** Phase A Welle 2 (4 worked examples) → Welle 3 (Visuals + Docs-Site + Plugin-Depth + README) → Codex-Adversarial → Public Push
+- **Current Version:** **V1.0.0 PUBLIC LIVE** — Repo public unter https://github.com/0zoriginals/vibecodingisold (push am 2026-05-03 Abend), Docs unter https://0zoriginals.github.io/vibecodingisold/
+- **Last Commit:** `1e1d738` — `ci: fix pages-deploy + markdown-lint failures from initial public push`
+- **Phase Status:** **Phase A komplett DONE + public push DONE + CI grün.** Nächste Phase: Schritt 4 der Brain-Empfehlung = 3-Subjekt-Customer-Test (Sandbox + uncarry + AutomationArchitect parallel).
+- **Repo Size:** ~7 MB, ~150 Files (incl. plugins/vibecodingisold/, .github/, validators, docs/, agents/, hooks/), 14 Commits public
+- **Active Workflow:** Post-Launch — Customer-Test (3 Subjekte parallel) + V1.x-Pipeline-Definition aus Eigennutzungs-Daten
 
-### Quality-Gate-Status (alle Validators 2026-05-03 verified)
+### Quality-Gate-Status (alle Validators + CI 2026-05-04 verified)
 
-| Validator | Status |
-|---|---|
-| Item Validator (9-Felder + Item-Type) | 314/314 valid (0 invalid, 2 stub) |
-| Numerical Contracts (8 Verträge) | All aligned across all referenced role files |
-| Cross-References | All 314 items resolve |
-| Plugin-Sync (canonical ↔ vendored) | 34/34 byte-identical |
-| Plugin Smoke-Test (PowerShell) | 0 errors / 0 warnings |
-| Plugin Fresh-Install (bash) | 0 errors / 0 warnings |
+| Validator | Status (lokal) | Status (CI) |
+|---|---|---|
+| Item Validator (9-Felder + Item-Type) | 314/314 valid (0 invalid, 2 stub) | ✅ Quality Gates 15s |
+| Numerical Contracts (8 Verträge) | All aligned | ✅ |
+| Cross-References | All 314 items resolve | ✅ |
+| Plugin-Sync (canonical ↔ vendored) | 34/34 byte-identical | ✅ |
+| Plugin Smoke-Test (bash 7-checks) | 0 errors / 0 warnings | ✅ |
+| Plugin Fresh-Install (bash) | 0 errors / 0 warnings | ✅ |
+| Markdown lint (markdownlint-cli2) | 0 errors / 129 files | ✅ 22s |
+| GH-Pages Deploy | n/a | ✅ Site live, 25s |
+| JSON Validate | n/a | ✅ 15s |
 
 ---
 
 ## Was zuletzt passiert ist
 
-**2026-05-03 (heute, Phase A Welle 1 + 1.5):** 
-- **Welle 1 (CI/CD + Validators):** 5 Validators built (`validate-items.py`, `validate-numerical-contracts.py`, `validate-cross-references.py`, `validate-plugin-sync.py`, `validate-plugin-fresh-install.{sh,ps1}`). JSON-Schema Draft 2020-12 für Item-Template (`.github/schemas/item.schema.json`). 4 GitHub Actions Workflows (`quality-gates`, `markdown-lint`, `json-validate`, `labeler`). Repo-Hygiene: SECURITY.md, SUPPORT.md, CODE_OF_CONDUCT.md (pointer-style um Filter zu vermeiden), .github/CODEOWNERS, dependabot.yml, FUNDING.yml, labels-Katalog (14 Labels).
-- **Welle 1.5 (Quality-Gate-Recovery):** 10 Numerical-Contract-Drifts gefixt durch surgical patches in 4 role-files (architect, backend, devops, sre — canonical TTL/timeout/RPO/RTO references inline). Plugin smoke-test case-sensitivity-Bug gefixt (`grep -iq` statt `-q`). Validator-Regex-Bug `\b30\b` gefixt (würde "30s" nicht matchen wegen fehlender word-boundary).
-- **Schema-Decision (Stability-First):** `**Item-Type:**` Field neu im Template, optional, default `technical`. Drei Werte: `technical | process-class | flag-and-defer-class`. Schema + Validator parsen Field, relaxieren Code-Block-Pflicht und ai_failure_mode-Keyword-Pflicht für non-technical Items (akzeptieren process-class-vocabulary). 7 Items markiert: security 42/43/44/45 + database C5 als `process-class`, database F1/F2 als `flag-and-defer-class`. Plus F2 ai_failure_mode prose erweitert für semantische Klarheit. **Result: 314/314 valid (0 invalid)**.
-- **Welle 2 (4 worked examples):** GESPAWNED parallel. Worker A (b2c-saas-web), B (marketplace), C (ai-wrapper), D (internal-tool). Briefing: `.planning/worker-briefings/v1.0-launch-readiness/welle-2-worked-examples.md`. Quality-Gates: 280-320 Zeilen, ≥80 Cross-Refs in Step 4 (60 für internal-tool), Numerical Contracts exakt, V1-Gaps explizit (für marketplace + ai-wrapper).
+**2026-05-03 (Phase A komplett + Public Push + CI):**
 
-**Yusuf-Direktive (2026-05-03):** "Maximaler Mehrwert, Versprechen halten, Struktur professionell, Qualität-Output. Repo so launchen als ginge es um 30k Stars." → Brain-Audit ergibt: Inhalt auf Niveau, Drumherum nicht. **10 Phase-A-Punkte** als 3-Wellen-Plan in `.planning/worker-briefings/v1.0-launch-readiness/00-PLAN.md`. **Sequenz finalisiert (Yusuf):** Phase A komplett bauen → public Push → Yusuf testet als externer Customer (3 Subjekte parallel: Sandbox + uncarry + AutomationArchitect, alle mit fresh `marketplace add github.com/0zoriginals/vibecodingisold`).
+- **Welle 1 (CI/CD + Validators):** 6 Validators (item, numerical-contracts, cross-references, plugin-sync, plugin-smoke-test, plugin-fresh-install). JSON-Schema Draft 2020-12. 4 GH Workflows (quality-gates, markdown-lint, json-validate, labeler). Repo-Hygiene (SECURITY/SUPPORT/CODE_OF_CONDUCT/CODEOWNERS/dependabot/FUNDING/labels-Katalog).
+- **Welle 1.5 (Schema-Decision):** Item-Type-Field (`technical | process-class | flag-and-defer-class`) — 7 Items markiert (security 42-45, database C5/F1/F2). 314/314 valid.
+- **Welle 2 (4 worked examples):** PantryPal/B2C, BoardSwap/marketplace, CaseLens/AI-wrapper, OpsConsole/internal-tool. examples/README.md index. 6 profile cross-links.
+- **Welle 3 (Visuals + Docs + Plugin-Depth + README):** 4-stage-pipeline.svg, item-density treemap, hero-gif storyboard. mkdocs-material site (16 pages, indigo, GH-Pages-Deploy). Plugin: agents/vibecodingisold-auditor.md + hooks/pre-plan-phase.md. README hero-first redesign. ROADMAP.md at repo root. Token-budget headers on profiles.
+- **Codex-Adversarial-Review:** 8 Findings (2 BLOCKER, 4 HIGH, 2 MEDIUM) — alle 8 closed in commit `24fdba0`.
+- **Atomic Commit Phase A:** `24fdba0` — `phase A: launch-readiness — schema fix + 4 worked examples + visuals + docs-site + plugin depth + codex hardening` (106 files).
+- **Public Push:** Repo erstellt via MCP plugin (`gh auth status` zeigte alten cached Namen `0zoriginalss-ux`, GitHub-API verifizierte aktuellen Login = `0zoriginals`). `git push -u origin main` 24fdba0 → origin/main.
+- **Initial CI failures:** Pages-deploy (cache:pip ohne deps-file) + markdown-lint (MD028 in 7 profile-files + MD029 in init-requirements-full.md). Beide gefixt in `1e1d738` — docs/requirements.txt als single-source-of-truth, MD029 disabled mit Begründung, MD028-blockquotes joined mit `>`-continuation, markdownlint --fix Pass auto-fixed MD031/MD032/MD034 across ~90 files.
+- **CI grün auf 1e1d738:** 4/4 Workflows success (Quality Gates 15s, JSON 15s, Markdown lint 22s, Pages deploy 25s).
+- **GH-Pages aktiviert** via `gh api -X POST repos/.../pages` — Site live unter https://0zoriginals.github.io/vibecodingisold/
+- **Repo-Settings:** 10 Topics (ai-coding, claude-code, cursor, aider, prompt-engineering, senior-engineering, mit-license, owasp-asvs, plan-first, context-engineering), Issues + Discussions enabled, Homepage = Docs-Site URL.
+- **5 personal Thread-Posts** für X/LinkedIn/Reddit drafted on demand (nicht als Files committed).
+
+**Yusuf-Direktive (2026-05-03):** "Stabil bauen, halbe Sachen verboten, sauberer goldener Faden." → drove Phase-A-Sequenz, Codex-Pass, alle 8 Findings fixen statt deferren, atomic commit, dann public push.
 
 **Phasen 0-7 (Historie):** Build-Wall-Clock ~25 Stunden mit Brain-Worker-Hybrid. Phase-7 Closeout fixte: 18 GitHub-Handle-Placeholders auf `0zoriginals` normiert, Methodology-Doc ins Repo kopiert, Profile-Item-Counts aligniert, ASVS-4.0-vs-5.0-Wording aligniert.
 
 ---
 
-## Open Items vor Public Push (sequenziell)
+## Open Items post-Launch (sequenziell)
 
-**Sequenz finalisiert (Yusuf-Direktive 2026-05-03):** Phase A komplett bauen → Codex-Adversarial-Review → Public Push → Yusuf testet als externer Customer (3 Subjekte parallel: Sandbox + uncarry + AutomationArchitect, alle mit fresh `marketplace add github.com/...`). NICHT pre-push Eigennutzung — authentic customer-install-path ist wertvoller als local-marketplace.
+Phase A + Public Push komplett DONE 2026-05-03. Aktuell: Post-Launch.
 
-**Aktuell aktiv: Phase A — Launch-Readiness Polish (Brain-Worker-Hybrid, 3 Wellen)**
+**Brain-Empfehlung (priorisiert):**
 
-Plan: `.planning/worker-briefings/v1.0-launch-readiness/00-PLAN.md`. 10 Items über 3 Wellen + 2 Quality-Gates + finaler Codex-Adversarial-Review.
+1. **3-Subjekt-Customer-Test** — Sandbox (leeres Verzeichnis, fresh marketplace add) + uncarry (existing Stage-1) + AutomationArchitect (existing Stage-1). 3 separate Claude-Code-Terminals. Goldener Real-Test ob das Plugin wie versprochen funktioniert.
+2. **Launch-Posts veröffentlichen** — 5 Personal-Thread-Drafts existieren in dieser Session (X/LinkedIn/HN/Reddit-r-ClaudeAI/Reddit-r-IndieHackers). Tue-Thu 9-11am Eastern timing per `launch-posts/launch-checklist.md`. Yusuf entscheidet Reihenfolge + Timing.
+3. **Comment-Watch erste 4h post-HN** — `launch-posts/comment-response-templates.md` als Archetypen.
+4. **Eigennutzungs-Daten** sammeln in `.planning/gaps.md` während Customer-Test läuft → V1.1-Pipeline füllen.
 
-| Welle | Status | Items |
+**Phasen 0-A (Historie):**
+
+| Phase | Status | Items |
 |---|---|---|
-| Welle 1 (CI/CD + Validators + Hygiene) | ✅ closed | 5 Validators + JSON-Schema + 4 Workflows + 9 Hygiene-Files |
-| Welle 1.5 (Quality-Gate-Recovery + Schema-Decision) | ✅ closed | 10 Numerical Contract Drifts gefixt, Item-Type-Schema kodifiziert, 314/314 valid |
-| Welle 2 (4 worked examples + synthesis) | ✅ closed | 4 examples (b2c, marketplace, ai-wrapper, internal-tool) + examples/README.md index + 6 profile cross-links |
-| Welle 3 (Visuals + Docs + Plugin-Depth + README) | 🔄 in-flight | 4 Worker parallel (G: visuals, H: docs-site, I: plugin-depth, J: README-redesign) |
-
-**Erst nach Phase A done — Public Push:**
-
-1. **GitHub-Handle einsetzen** (sed über alle Files, inkl. neuer Plugin-Manifests in `.claude-plugin/` und `plugins/vibecodingisold/.claude-plugin/`).
-2. **Hero-Visual** — fällt in Welle 3 mit Worker-Storyboard, Yusuf führt Capture aus.
-3. **GitHub-Repo + Push** — Brain-Empfehlung: erst `--private`, lokaler Install-Test aus 2. Terminal, dann `--visibility public`.
-4. **Launch-Sequenz** — `launch-posts/launch-checklist.md`. Tue-Thu 9-11am Eastern.
-5. **Comment-Watch** — erste 4h post-HN. `launch-posts/comment-response-templates.md`.
+| Phasen 0-7 (Initial Build) | ✅ closed | ~25h Wall-Clock, Brain-Worker-Hybrid, 314 items, 6 profiles, 5 integrations, methodology doc |
+| Phase A Welle 1 (CI/CD + Validators + Hygiene) | ✅ closed | 6 Validators + JSON-Schema + 4 Workflows + 9 Hygiene-Files |
+| Phase A Welle 1.5 (Schema-Decision) | ✅ closed | Item-Type-Schema, 314/314 valid |
+| Phase A Welle 2 (4 worked examples + synthesis) | ✅ closed | 4 examples + examples/README.md index + 6 profile cross-links |
+| Phase A Welle 3 (Visuals + Docs + Plugin-Depth + README) | ✅ closed | 4 Worker outputs all integrated |
+| Phase A Codex-Adversarial-Review | ✅ closed | 8 Findings (2 BLOCKER + 4 HIGH + 2 MEDIUM) all fixed |
+| Phase A Atomic Commit + Public Push | ✅ closed | `24fdba0` + `1e1d738` (CI fix) live on origin/main |
+| GH-Pages + Repo-Settings | ✅ closed | Site live, 10 Topics, Issues + Discussions enabled |
 
 ---
 
@@ -128,13 +141,16 @@ Diese Gaps sind in den jeweiligen Profile-Files und im README explizit benannt �
 
 ---
 
-## Recent Decisions (last 5)
+## Recent Decisions (last 8)
 
-1. **Pfad α (Launch jetzt + parallele Eigennutzung)** statt Pfad β (4-6 Wochen warten) — User-Wahl 2026-05-02
-2. **Methodology ins Repo kopieren** statt extern referenzieren — Closeout-Subagent Decision für OSS-Cleanness
-3. **`status: validated-by-brain` Frontmatter-Convention** für alle Role-Files (Worker setzt nicht selbst auf `validated`)
-4. **Numerical Contracts als Synthesis-Enforcement-Block** — siehe _conflict-resolutions.md
-5. **6 Project-Profiles, nicht 4 oder 8** — Cap basierend auf Markt-Coverage vs Maintenance-Aufwand
+1. **Public Push via MCP plugin nach Auth-Verify** (2026-05-03) — `gh auth status` zeigte alten cached Namen `0zoriginalss-ux`, GitHub-API-Verify (`gh api user`) bestätigte aktueller Login = `0zoriginals` (Account-Rename, gleicher Account). Push 24fdba0 → origin/main.
+2. **Codex-Adversarial-Pass vor Push, alle 8 Findings fixen** (2026-05-03) — Stability-First "halbe Sachen verboten". Aufwand ~60min für 2 BLOCKER + 4 HIGH + 2 MEDIUM. Resultat: ship-clean atomic commit.
+3. **CI-Failures sofort fixen post-push** (2026-05-03) — Pages-deploy + markdown-lint failures nach initial push. Kein Defer. Fixed in `1e1d738`, alle 4 CI grün.
+4. **MD029 disablen statt 50+ Items umnummerieren** (2026-05-03) — prompt-template-Slices preserven canonical Item-IDs als List-Prefixes (37, 38, 46, 43, ...) by design. Comment in workflow + local config. Nicht "fix", sondern "format-feature anerkannt".
+5. **Schema-Decision Process-Class-Exception** (2026-05-03) — statt 7 Items zu fixen oder Schema lockern: Item-Type-Field als first-class. 314/314 valid ohne Quality-Gate-Verlust.
+6. **Pfad α (Launch jetzt + parallele Eigennutzung)** statt Pfad β (4-6 Wochen warten) — User-Wahl 2026-05-02
+7. **Methodology ins Repo kopieren** statt extern referenzieren — Closeout-Subagent Decision für OSS-Cleanness
+8. **6 Project-Profiles, nicht 4 oder 8** — Cap basierend auf Markt-Coverage vs Maintenance-Aufwand
 
 ---
 
